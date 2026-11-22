@@ -6,7 +6,7 @@ This is a statically exported Next.js portfolio. Routes and global styles live i
 
 ## Build, Test, and Development Commands
 
-- `npm ci` installs the locked dependency set (Node 20 is used in CI).
+- `npm ci` installs the locked dependency set (Node 24 is used in CI).
 - `npm run dev` starts local development; open `http://localhost:3000/website-portfolio` because the app uses that base path.
 - `npm run build` type-checks and creates the static export in `out/`.
 - `npm run lint` runs the Next.js ESLint configuration.
