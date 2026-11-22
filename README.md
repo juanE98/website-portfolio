@@ -20,7 +20,7 @@ If the browser still shows old content after pulling new changes, clear the Next
 ## Build
 
 - `npm run build` — produce the static export in `out/`.
-- `npm start` — serve the production build (after `build`).
+- `npm run serve:e2e` — serve the static export locally under `/website-portfolio` (after `build`).
 
 ## Testing
 
