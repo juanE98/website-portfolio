@@ -1,7 +1,7 @@
 # Website Portfolio
 ![Next.js](https://img.shields.io/badge/next.js-16-%23000000.svg?style=for-the-badge&logo=next.js&logoColor=white)
 ![React](https://img.shields.io/badge/react-19-%2361DAFB.svg?style=for-the-badge&logo=react&logoColor=black)
-![TypeScript](https://img.shields.io/badge/typescript-5.7-%23007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white)
+![TypeScript](https://img.shields.io/badge/typescript-5.9-%23007ACC.svg?style=for-the-badge&logo=typescript&logoColor=white)
 ![Build Status](https://github.com/juanE98/website-portfolio/actions/workflows/deploy.yml/badge.svg)
 
 > **Note:** This project was migrated from Angular to Next.js. The original Angular project can be found at [website-portfolio-angular](https://github.com/juanE98/website-portfolio-angular).
@@ -24,7 +24,7 @@ If the browser still shows old content after pulling new changes, clear the Next
 
 ## Testing
 
-- `npm audit` - fail if any installed dependency has a known vulnerability.
+- `npm audit` - report known vulnerabilities in all dependencies. CI gates on `npm audit --omit=dev --audit-level=high`.
 - `npm run lint` - run ESLint with the Next.js Core Web Vitals and TypeScript rules.
 - `npm test` — Jest unit tests (`tests/unit/`).
 - `npm run test:e2e` — Playwright desktop and mobile regression tests (`tests/e2e/`).
@@ -44,4 +44,4 @@ GitHub Pages can't set HTTP response headers, so security headers are delivered 
 - **Content-Security-Policy** — locked-down `default-src 'self'` policy with explicit allowances for the icon CDN (`img-src`) and the FPL API origin (`connect-src`, derived from `NEXT_PUBLIC_FPL_API_URL` at build time). `'unsafe-inline'` scripts are required by Next.js hydration on a static export.
 - **Referrer-Policy** — `strict-origin-when-cross-origin`.
 
-Dependencies are kept CVE-free via `npm audit`, with an `overrides` pin in `package.json` where a transitive dependency needs a floor version.
+Dependencies are kept CVE-free via `npm audit`.
