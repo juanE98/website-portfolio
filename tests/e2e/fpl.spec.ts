@@ -26,6 +26,13 @@ test.describe('FPL Page', () => {
     await expect(footer).toBeVisible();
   });
 
+  test('should set connect-src to self', async ({ page }) => {
+    const csp = await page
+      .locator('meta[http-equiv="Content-Security-Policy"]')
+      .getAttribute('content');
+    expect(csp).toMatch(/connect-src 'self'(;|$)/);
+  });
+
   test('should display the logo', async ({ page }) => {
     const logo = page.locator('header img[alt="Logo"]');
     await expect(logo).toBeVisible();
@@ -123,7 +130,7 @@ test.describe('FPL Page Controls', () => {
 
   test.beforeEach(async ({ page }) => {
     // Mock API responses
-    await page.route('**/gameweek/latest', async (route) => {
+    await page.route('**/data/fpl/latest.json', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -131,7 +138,7 @@ test.describe('FPL Page Controls', () => {
       });
     });
 
-    await page.route('**/top?*', async (route) => {
+    await page.route('**/data/fpl/top-*.json', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -186,7 +193,7 @@ test.describe('FPL Page Data Display', () => {
 
   test.beforeEach(async ({ page }) => {
     // Mock API responses
-    await page.route('**/gameweek/latest', async (route) => {
+    await page.route('**/data/fpl/latest.json', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -194,7 +201,7 @@ test.describe('FPL Page Data Display', () => {
       });
     });
 
-    await page.route('**/top?*', async (route) => {
+    await page.route('**/data/fpl/top-*.json', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -258,7 +265,7 @@ test.describe('FPL Page State Handling', () => {
 
   test('should show valid state after loading', async ({ page }) => {
     // Mock API responses
-    await page.route('**/gameweek/latest', async (route) => {
+    await page.route('**/data/fpl/latest.json', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',
@@ -266,7 +273,7 @@ test.describe('FPL Page State Handling', () => {
       });
     });
 
-    await page.route('**/top?*', async (route) => {
+    await page.route('**/data/fpl/top-*.json', async (route) => {
       await route.fulfill({
         status: 200,
         contentType: 'application/json',

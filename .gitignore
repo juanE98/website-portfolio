@@ -15,6 +15,7 @@
 /.next/
 /out/
 /build
+/public/data/
 *.tsbuildinfo
 next-env.d.ts
 

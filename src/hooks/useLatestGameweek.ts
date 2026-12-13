@@ -1,7 +1,6 @@
 'use client';
 
 import useSWR from 'swr';
-import { FPL_API_URL } from '@/config/api';
 
 interface LatestGameweekResponse {
   gameweek: number;
@@ -22,7 +21,7 @@ const FALLBACK_GAMEWEEK = 1;
 
 export function useLatestGameweek() {
   const { data, error, isLoading } = useSWR(
-    `${FPL_API_URL}/gameweek/latest`,
+    '/website-portfolio/data/fpl/latest.json',
     fetcher,
     {
       dedupingInterval: 60 * 60 * 1000, // 1 hour - gameweek rarely changes
