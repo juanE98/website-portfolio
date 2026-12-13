@@ -23,8 +23,4 @@ Use Jest with React Testing Library for components, hooks, and data logic; name 
 
 ## Commit & Pull Request Guidelines
 
-Recent history follows Conventional Commit-style subjects such as `fix: ...`, `perf(mobile): ...`, and `chore(security): ...`. Keep the subject imperative, concise, and scoped when useful. Do not commit on behalf of the maintainer; provide a suggested commit message after tests pass. Pull requests should explain the change and validation performed, link relevant issues, and include before/after screenshots for visual work. Call out environment, CSP, or deployment changes explicitly.
-
-## Security & Configuration
-
-Keep API configuration in `NEXT_PUBLIC_FPL_API_URL`; never commit `.env.local` or secrets. When adding an external origin, update the CSP in `src/app/layout.tsx`. External links opened in a new tab must use `rel="noopener noreferrer"`.
+Recent history follows Conventional Commit-style subjects such as `fix: ...` and `perf(mobile): ...`. Keep the subject imperative, concise, and scoped when useful. Do not commit on behalf of the maintainer; provide a suggested commit message after tests pass. Pull requests should explain the change and validation performed, link relevant issues, and include before/after screenshots for visual work.

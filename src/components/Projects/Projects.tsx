@@ -17,14 +17,13 @@ from decimal import Decimal
 from typing import Any
 
 from aws_lambda_powertools import Logger
-from aws_lambda_powertools.event_handler import APIGatewayRestResolver, CORSConfig
+from aws_lambda_powertools.event_handler import APIGatewayRestResolver
 from boto3.dynamodb.conditions import Key
 
 from common.aws_clients import get_dynamodb_resource
 
 logger = Logger(service="fpl-api")
-cors = CORSConfig(allow_origin=os.getenv("CORS_ALLOW_ORIGIN", "*"))
-app = APIGatewayRestResolver(cors=cors)
+app = APIGatewayRestResolver()
 
 TABLE_NAME = os.getenv("TABLE_NAME", "fpl-predictions")
 

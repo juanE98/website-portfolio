@@ -100,9 +100,9 @@ describe('useFplPredictions', () => {
       expect(player.position).toBe('FWD');
     });
 
-    // Verify position param was passed to API
+    // Verify the position-specific file was requested
     expect(global.fetch).toHaveBeenCalledWith(
-      expect.stringContaining('position=FWD')
+      expect.stringContaining('top-FWD.json')
     );
   });
 
@@ -178,9 +178,9 @@ describe('useFplPredictions', () => {
     const positions = new Set(result.current.players.map((p) => p.position));
     expect(positions.size).toBeGreaterThan(1);
 
-    // Verify position param was NOT passed to API
+    // Verify the unfiltered file was requested
     expect(global.fetch).toHaveBeenCalledWith(
-      expect.not.stringContaining('position=')
+      expect.stringContaining('top-ALL.json')
     );
   });
 
@@ -207,19 +207,11 @@ describe('useFplPredictions', () => {
     expect(player).toHaveProperty('gameweek');
   });
 
-  it('should pass gameweek to API', async () => {
-    (global.fetch as jest.Mock).mockResolvedValue({
-      ok: true,
-      json: () => Promise.resolve(createMockResponse()),
-    });
+  it('should not fetch until the gameweek is known', () => {
+    const { result } = renderHook(() => useFplPredictions(null, 'ALL'), { wrapper });
 
-    renderHook(() => useFplPredictions(5, 'ALL'), { wrapper });
-
-    await waitFor(() => {
-      expect(global.fetch).toHaveBeenCalledWith(
-        expect.stringContaining('gameweek=5')
-      );
-    });
+    expect(result.current.loading).toBe(true);
+    expect(global.fetch).not.toHaveBeenCalled();
   });
 
   it('should provide refetch function', async () => {
@@ -291,7 +283,7 @@ describe('useFplPredictions', () => {
     expect(result.current.players).toEqual([]);
   });
 
-  it('should call fetch without headers (CORS-based auth)', async () => {
+  it('should call fetch with only the URL', async () => {
     (global.fetch as jest.Mock).mockResolvedValue({
       ok: true,
       json: () => Promise.resolve(createMockResponse()),
