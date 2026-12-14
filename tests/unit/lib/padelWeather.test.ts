@@ -10,6 +10,7 @@ import {
   parseOutlook,
   relativeDay,
   timeline,
+  updatedLabel,
   watchList,
   weatherApiBase,
   weatherApiOrigin,
@@ -290,6 +291,11 @@ describe('watchList', () => {
     expect(watchList([hour(9, 'CANCEL', ['WIND_CANCEL'], { gustKmh: 50 })])[0].why).toBe('Gusts 50 km/h.');
   });
 
+  it('says why the engine raised a low raw rain chance', () => {
+    const [card] = watchList([hour(9, 'CAUTION', ['RAIN_RISK', 'ONSHORE_FLOW', 'WETTER_TREND'], { rainPct: 28 })]);
+    expect(card.why).toBe('28% chance of rain. Onshore showers likely. Trending wetter.');
+  });
+
   it('uses plain text when the numbers are missing', () => {
     expect(watchList([hour(9, 'CANCEL', ['WIND_CANCEL'])])[0].why).toBe('Strong wind.');
   });
@@ -302,5 +308,14 @@ describe('watchList', () => {
 
   it('is empty on a clear day', () => {
     expect(watchList([hour(7, 'PLAY')])).toEqual([]);
+  });
+});
+
+describe('updatedLabel', () => {
+  const at = '2026-12-14T06:15:03Z'; // 16:15 in Brisbane
+  it('shows the Brisbane time, and flags it after an hour', () => {
+    expect(updatedLabel(at, Date.parse('2026-12-14T06:40:00Z'))).toBe('Updated 16:15');
+    expect(updatedLabel(at, Date.parse('2026-12-14T07:20:00Z'))).toBe('Updated 16:15, may be out of date');
+    expect(updatedLabel('soon')).toBeNull();
   });
 });

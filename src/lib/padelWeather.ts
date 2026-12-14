@@ -439,13 +439,28 @@ export interface WatchItem {
   todo: string;
 }
 
+const brisbaneClock = new Intl.DateTimeFormat('en-GB', {
+  timeZone: 'Australia/Brisbane',
+  hour: '2-digit',
+  minute: '2-digit',
+  hour12: false,
+});
+
+/** "Updated 16:15", flagged when the backend (every 15 minutes) has missed a few refreshes. */
+export function updatedLabel(updatedAt: string, now = Date.now()): string | null {
+  const at = Date.parse(updatedAt);
+  if (Number.isNaN(at)) return null;
+  const label = `Updated ${brisbaneClock.format(at)}`;
+  return now - at > 60 * 60 * 1000 ? `${label}, may be out of date` : label;
+}
+
 const maxOf = (a: number | null, b: number | null) => (a == null ? b : b == null ? a : Math.max(a, b));
 const minOf = (a: number | null, b: number | null) => (a == null ? b : b == null ? a : Math.min(a, b));
 const feels = (h: WeatherHour) => h.feelsLikeC ?? h.tempC;
 
 /** Caution and cancel hours grouped into back-to-back runs with the same verdict and reason. */
 export function watchList(hours: WeatherHour[], play?: PlayHours): WatchItem[] {
-  const runs: { verdict: Exclude<Verdict, 'PLAY'>; reason: string; from: number; to: number; stretch: Stretch; disagree: boolean }[] = [];
+  const runs: { verdict: Exclude<Verdict, 'PLAY'>; reason: string; from: number; to: number; stretch: Stretch; seen: Set<string> }[] = [];
   for (const h of playableHours(hours, play)) {
     if (h.verdict === 'PLAY') continue;
     const reason = mainReason(h);
@@ -458,7 +473,7 @@ export function watchList(hours: WeatherHour[], play?: PlayHours): WatchItem[] {
         from: start,
         to: start,
         stretch: { rainPct: null, rainMm: null, windKmh: null, gustKmh: null, hottest: null, coldest: null },
-        disagree: false,
+        seen: new Set(),
       };
       runs.push(run);
     }
@@ -471,13 +486,16 @@ export function watchList(hours: WeatherHour[], play?: PlayHours): WatchItem[] {
       hottest: maxOf(run.stretch.hottest, feels(h)),
       coldest: minOf(run.stretch.coldest, feels(h)),
     };
-    run.disagree ||= h.reasons.includes('MODEL_DISAGREEMENT');
+    h.reasons.forEach((r) => run.seen.add(r));
   }
 
-  return runs.map(({ verdict, reason, from, to, stretch, disagree }) => {
+  return runs.map(({ verdict, reason, from, to, stretch, seen }) => {
     const copy = REASONS[reason] ?? UNCERTAIN;
-    // A caution can sit beside a low rain chance when models disagree; say so.
-    const extra = disagree && reason !== 'MODEL_DISAGREEMENT' ? ' Models disagree.' : '';
+    // The engine raises the rain chance for these, so a card can show a low raw chance; say why.
+    let extra = '';
+    if (reason === 'RAIN_RISK' && seen.has('ONSHORE_FLOW')) extra += ' Onshore showers likely.';
+    if (reason === 'RAIN_RISK' && seen.has('WETTER_TREND')) extra += ' Trending wetter.';
+    if (seen.has('MODEL_DISAGREEMENT') && reason !== 'MODEL_DISAGREEMENT') extra += ' Models disagree.';
     return {
       verdict,
       reason,

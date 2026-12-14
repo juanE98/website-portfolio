@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { usePadelOutlook } from '@/hooks/usePadelOutlook';
 import { usePadelDay } from '@/hooks/usePadelDay';
-import { headline, playableHours, timeline, watchList, windows } from '@/lib/padelWeather';
+import { headline, updatedLabel, playableHours, timeline, watchList, windows } from '@/lib/padelWeather';
 import DayPicker from './DayPicker';
 import DaySummary from './DaySummary';
 import WatchList from './WatchList';
@@ -151,6 +151,7 @@ export default function PadelWeather() {
         <div className={styles.body}>{body}</div>
 
         <p className={styles.attribution}>
+          {current && updatedLabel(current.updatedAt) && `${updatedLabel(current.updatedAt)} · `}
           {sources.map((s) => (
             <span key={s.name}>
               {s.url ? (
