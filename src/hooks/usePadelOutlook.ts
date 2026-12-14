@@ -20,11 +20,11 @@ export interface UsePadelOutlookResult {
   retry: () => void;
 }
 
-/** `GET /outlook?location=`: the 14-day summary that drives the calendar. */
-export function usePadelOutlook(location: string): UsePadelOutlookResult {
+/** `GET /outlook?location=`: the 14-day summary that drives the calendar. A null location asks for the API's default court. */
+export function usePadelOutlook(location: string | null): UsePadelOutlookResult {
   const base = weatherApiBase();
   const { data, error, isLoading, mutate } = useSWR<Outlook, OutlookError>(
-    base ? `${base}/outlook?location=${encodeURIComponent(location)}` : null,
+    base ? `${base}/outlook${location ? `?location=${encodeURIComponent(location)}` : ''}` : null,
     (url: string) => fetchOutlookJson(url, parseOutlook),
     // Keep the previous court's outlook while another loads, so the court list stays on screen.
     { ...OUTLOOK_SWR_OPTIONS, keepPreviousData: true },

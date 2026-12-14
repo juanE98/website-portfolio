@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { usePadelOutlook } from '@/hooks/usePadelOutlook';
 import { usePadelDay } from '@/hooks/usePadelDay';
-import { DEFAULT_LOCATION, headline, playableHours, timeline, watchList, windows } from '@/lib/padelWeather';
+import { headline, playableHours, timeline, watchList, windows } from '@/lib/padelWeather';
 import DayPicker from './DayPicker';
 import DaySummary from './DaySummary';
 import WatchList from './WatchList';
@@ -26,13 +26,15 @@ function Notice({ title, children, onRetry }: { title: string; children?: React.
 const Skeleton = () => <div className={styles.skeleton} aria-hidden="true" />;
 
 export default function PadelWeather() {
-  const [location, setLocation] = useState(DEFAULT_LOCATION);
+  // Null until the visitor picks a court: the API chooses the default and the court list.
+  const [picked, setPicked] = useState<string | null>(null);
   const [selected, setSelected] = useState<string | null>(null);
-  const outlook = usePadelOutlook(location);
+  const outlook = usePadelOutlook(picked);
 
   // While another court loads, the previous court's outlook still supplies the court list.
   const shown = outlook.outlook;
-  const current = shown?.location.id === location ? shown : null;
+  const current = shown && (picked === null || shown.location.id === picked) ? shown : null;
+  const location = current?.location.id ?? picked;
   const days = current?.days ?? [];
   // Fall back to today when nothing is chosen yet, or the choice left the horizon overnight.
   const date = days.find((d) => d.date === selected)?.date ?? days[0]?.date ?? null;
@@ -99,13 +101,13 @@ export default function PadelWeather() {
 
   const locations = shown?.locations ?? [];
   const sources = shown?.sources ?? [];
-  const courtName = locations.find((l) => l.id === location)?.name;
+  const courtName = current?.location.name;
 
   return (
     <section className={styles.padelWeather}>
       <div className={styles.container}>
         <div className={styles.commandLine}>
-          <span className={styles.prompt}>$</span> padel-weather --court {location}
+          <span className={styles.prompt}>$</span> padel-weather{location && ` --court ${location}`}
         </div>
 
         <div className={styles.titleRow}>
@@ -126,7 +128,7 @@ export default function PadelWeather() {
                     type="button"
                     className={`${styles.toggle} ${l.id === location ? styles.active : ''}`}
                     aria-pressed={l.id === location}
-                    onClick={() => setLocation(l.id)}
+                    onClick={() => setPicked(l.id)}
                   >
                     {l.name}
                   </button>

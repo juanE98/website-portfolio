@@ -12,11 +12,11 @@ export interface UsePadelDayResult {
   retry: () => void;
 }
 
-/** `GET /outlook/{date}?location=`: the hourly cells for one day. Idle until `date` is set. */
-export function usePadelDay(location: string, date: string | null): UsePadelDayResult {
+/** `GET /outlook/{date}?location=`: the hourly cells for one day. Idle until both are set. */
+export function usePadelDay(location: string | null, date: string | null): UsePadelDayResult {
   const base = weatherApiBase();
   const { data, error, isLoading, mutate } = useSWR<DayOutlook, OutlookError>(
-    base && date ? `${base}/outlook/${encodeURIComponent(date)}?location=${encodeURIComponent(location)}` : null,
+    base && location && date ? `${base}/outlook/${encodeURIComponent(date)}?location=${encodeURIComponent(location)}` : null,
     (url: string) => fetchOutlookJson(url, parseDayOutlook),
     OUTLOOK_SWR_OPTIONS,
   );

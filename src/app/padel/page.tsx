@@ -5,7 +5,7 @@ import Footer from '@/components/Footer/Footer';
 
 export const metadata: Metadata = {
   title: 'Court Weather - Juan Espares',
-  description: 'When to play padel at The Gap, Brisbane, for the next two weeks.',
+  description: 'When to play padel at Brisbane courts over the next two weeks.',
 };
 
 export default function PadelPage() {

@@ -67,7 +67,7 @@ function dayFor(location: string, date: string) {
 type Handler = (url: URL) => { status: number; body: unknown };
 
 const api: Handler = (url) => {
-  const location = url.searchParams.get('location')!;
+  const location = url.searchParams.get('location') ?? 'the-gap';
   if (url.pathname === '/outlook') return { status: 200, body: outlookFor(location) };
   return { status: 200, body: dayFor(location, url.pathname.split('/').pop()!) };
 };
@@ -129,6 +129,8 @@ describe('PadelWeather', () => {
   it('shows today: the best window, past hours, things to watch and sources', async () => {
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Play 16:00–18:00' })).toBeInTheDocument();
+    // The first request lets the API pick the court; the day request uses the one it named.
+    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook`);
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook/${TODAY}?location=the-gap`);
     expect(screen.getByText('Also 19:00–20:00')).toBeInTheDocument();
     expect(screen.getByText('07:00, already past')).toBeInTheDocument();
@@ -152,7 +154,7 @@ describe('PadelWeather', () => {
 
   it('says when today has no playing hours left', async () => {
     mockApi((url) => {
-      const location = url.searchParams.get('location')!;
+      const location = url.searchParams.get('location') ?? 'the-gap';
       if (url.pathname === '/outlook') {
         const body = outlookFor(location);
         body.days[0] = { ...body.days[0], quality: null, confidence: null, counts: { PLAY: 0, CAUTION: 0, CANCEL: 0 } };
@@ -265,7 +267,7 @@ describe('PadelWeather', () => {
     mockApi(() => ({ status: 500, body: { error: 'internal error' } }));
 
     await act(async () => {
-      await revalidate(`${BASE}/outlook?location=the-gap`);
+      await revalidate(`${BASE}/outlook`);
       await revalidate(`${BASE}/outlook/${TODAY}?location=the-gap`);
     });
     expect(global.fetch).toHaveBeenCalledTimes(2);
@@ -276,7 +278,7 @@ describe('PadelWeather', () => {
   it('retries the outlook too when a day request fails, e.g. a stale day after midnight', async () => {
     let afterMidnight = false;
     mockApi((url) => {
-      const location = url.searchParams.get('location')!;
+      const location = url.searchParams.get('location') ?? 'the-gap';
       if (url.pathname === '/outlook') return { status: 200, body: outlookFor(location, afterMidnight ? TOMORROW : TODAY) };
       // The cached outlook still says today is the 15th, which the API now rejects.
       if (url.pathname.endsWith(TODAY)) return { status: 400, body: { error: 'date out of range' } };

@@ -9,7 +9,6 @@ import type {
   WeatherSource,
 } from '@/types/padelWeather';
 
-export const DEFAULT_LOCATION = 'the-gap';
 /** Used until the API sends its own `playHours`. */
 export const DEFAULT_PLAY_HOURS = { start: 7 * 60, end: 22 * 60 };
 const HOUR = 60;

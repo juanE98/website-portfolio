@@ -56,6 +56,9 @@ describe('padel weather hooks', () => {
     const { result } = renderHook(() => usePadelOutlook('the-gap'), { wrapper });
     await waitFor(() => expect(result.current.outlook).not.toBeNull());
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook?location=the-gap`);
+    const byDefault = renderHook(() => usePadelOutlook(null), { wrapper });
+    await waitFor(() => expect(byDefault.result.current.loading).toBe(false));
+    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook`);
     expect(result.current.outlook?.days[0].quality).toBe('GOOD');
     expect(result.current.error).toBeNull();
   });
