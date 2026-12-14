@@ -2,6 +2,7 @@ import type { Metadata } from 'next';
 import { Work_Sans, JetBrains_Mono } from 'next/font/google';
 import { SWRProvider } from '@/components/SWRProvider';
 import Background from '@/components/Background/Background';
+import { weatherApiOrigin } from '@/lib/padelWeather';
 import './globals.scss';
 
 const workSans = Work_Sans({
@@ -21,13 +22,17 @@ export const metadata: Metadata = {
   description: 'Personal portfolio website of Juan Espares - Software Developer',
 };
 
+// The padel weather page reads a public API from the browser; its origin is the only extra
+// connect-src entry, and only when NEXT_PUBLIC_WEATHER_API_URL is set at build time.
+const weatherOrigin = weatherApiOrigin();
+
 const contentSecurityPolicy = [
   "default-src 'self'",
   "script-src 'self' 'unsafe-inline'",
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https://cdn.simpleicons.org",
   "font-src 'self'",
-  "connect-src 'self'",
+  `connect-src 'self'${weatherOrigin ? ` ${weatherOrigin}` : ''}`,
   "object-src 'none'",
   "base-uri 'self'",
   "form-action 'self'",

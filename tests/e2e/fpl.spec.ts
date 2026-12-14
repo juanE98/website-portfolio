@@ -1,4 +1,5 @@
 import { test, expect } from '@playwright/test';
+import { WEATHER_API_ORIGIN } from './weatherApi';
 
 test.describe('FPL Page', () => {
   test.beforeEach(async ({ page }) => {
@@ -26,11 +27,13 @@ test.describe('FPL Page', () => {
     await expect(footer).toBeVisible();
   });
 
-  test('should set connect-src to self', async ({ page }) => {
+  test('should limit connect-src to self and the padel weather API', async ({ page }) => {
     const csp = await page
       .locator('meta[http-equiv="Content-Security-Policy"]')
       .getAttribute('content');
-    expect(csp).toMatch(/connect-src 'self'(;|$)/);
+    const connectSrc = csp?.split(';').map((d) => d.trim()).find((d) => d.startsWith('connect-src'));
+    // The FPL backend must never be reachable from the browser.
+    expect(connectSrc).toBe(`connect-src 'self' ${WEATHER_API_ORIGIN}`);
   });
 
   test('should display the logo', async ({ page }) => {

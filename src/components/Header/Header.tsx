@@ -17,7 +17,8 @@ export default function Header() {
   const pathname = usePathname();
 
   const isHomePage = pathname === '/';
-  const isFplPage = pathname.includes('/fpl');
+  // Feature pages show only a link back home.
+  const isFeaturePage = pathname.includes('/fpl') || pathname.includes('/padel');
 
   const openMenu = useCallback(() => {
     setMenuOpen(true);
@@ -138,7 +139,7 @@ export default function Header() {
 
       <nav className={styles.desktopMenuNav}>
         <ul>
-          {isFplPage ? (
+          {isFeaturePage ? (
             <li>
               <Link href="/" className={`${styles.navItem} ${styles.navItemActive}`}>
                 <span className={styles.navIndex}>{formatIndex(0)}</span>
@@ -189,7 +190,7 @@ export default function Header() {
           <i className="bi bi-x"></i>
         </div>
         <ul>
-          {isFplPage ? (
+          {isFeaturePage ? (
             <li onClick={closeMenu}>
               <Link href="/">
                 <span className={styles.navIndex}>{formatIndex(0)}</span>

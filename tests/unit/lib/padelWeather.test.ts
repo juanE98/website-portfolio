@@ -1,0 +1,321 @@
+import {
+  addDays,
+  calendarWeeks,
+  dayLabel,
+  headline,
+  mainReason,
+  monthLabel,
+  OutlookError,
+  parseDayOutlook,
+  parseOutlook,
+  relativeDay,
+  timeline,
+  updatedLabel,
+  watchList,
+  weatherApiBase,
+  weatherApiOrigin,
+  windows,
+} from '@/lib/padelWeather';
+import type { Verdict, WeatherHour } from '@/types/padelWeather';
+
+const DATE = '2026-12-15';
+const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
+
+/** An hourly cell starting at hour `h`. */
+function hour(h: number, verdict: Verdict, reasons: string[] = [], extra: Partial<WeatherHour> = {}): WeatherHour {
+  return {
+    start: `${DATE}T${hh(h)}`,
+    end: `${DATE}T${hh(h + 1)}`,
+    verdict,
+    confidence: 80,
+    reasons,
+    rainPct: null,
+    rainMm: null,
+    windKmh: null,
+    gustKmh: null,
+    tempC: null,
+    feelsLikeC: null,
+    ...extra,
+  };
+}
+
+describe('weatherApiBase', () => {
+  it('accepts an https base and drops trailing slashes', () => {
+    expect(weatherApiBase('https://api.example.com/prod/')).toBe('https://api.example.com/prod');
+    expect(weatherApiOrigin('https://api.example.com/prod/')).toBe('https://api.example.com');
+  });
+
+  it('is null when the env var is unset', () => {
+    const saved = process.env.NEXT_PUBLIC_WEATHER_API_URL;
+    delete process.env.NEXT_PUBLIC_WEATHER_API_URL;
+    try {
+      expect(weatherApiBase()).toBeNull();
+      expect(weatherApiOrigin()).toBeNull();
+    } finally {
+      if (saved !== undefined) process.env.NEXT_PUBLIC_WEATHER_API_URL = saved;
+    }
+  });
+
+  it.each(['', 'http://api.example.com', 'not a url', 'https://api.example.com/?x=1', 'https://u:p@api.example.com'])(
+    'rejects %p',
+    (raw) => {
+      expect(weatherApiBase(raw)).toBeNull();
+      expect(weatherApiOrigin(raw)).toBeNull();
+    },
+  );
+});
+
+describe('parseOutlook', () => {
+  const day = (date: string, extra = {}) => ({
+    date,
+    pending: false,
+    quality: 'GOOD',
+    counts: { PLAY: 11, CAUTION: 3, CANCEL: 1 },
+    confidence: 84,
+    tier: 'T2_OBS_AUGMENTED',
+    ...extra,
+  });
+  const valid = {
+    updatedAt: '2026-12-15T02:15:03Z',
+    timezone: 'Australia/Brisbane',
+    location: { id: 'the-gap', name: 'The Gap', latitude: -27.444, longitude: 152.941 },
+    locations: [
+      { id: 'the-gap', name: 'The Gap' },
+      { id: 'landers-pocket', name: 'Landers Pocket' },
+    ],
+    playHours: { start: '07:00', end: '22:00' },
+    days: [day(DATE), day(addDays(DATE, 1), { pending: true, quality: null, confidence: null, counts: { PLAY: 0, CAUTION: 0, CANCEL: 0 } })],
+    sources: [
+      { name: 'Open-Meteo', url: 'https://open-meteo.com/', attribution: 'Weather data by Open-Meteo.com', licence: 'CC BY 4.0' },
+      { name: 'Bureau of Meteorology observations', url: 'http://www.bom.gov.au/' },
+      { name: 'Evil', url: 'javascript:alert(1)' },
+      { name: 'WeatherNext', url: 'https://example.com/terms', notice: 'Experimental data.' },
+    ],
+  };
+
+  it('keeps locations, days and play hours', () => {
+    const outlook = parseOutlook(valid);
+    expect(outlook.location).toEqual({ id: 'the-gap', name: 'The Gap' });
+    expect(outlook.locations.map((l) => l.id)).toEqual(['the-gap', 'landers-pocket']);
+    expect(outlook.playHours).toEqual({ start: 420, end: 1320 });
+    expect(outlook.days[0]).toEqual({ date: DATE, pending: false, quality: 'GOOD', counts: { PLAY: 11, CAUTION: 3, CANCEL: 1 }, confidence: 84 });
+    expect(outlook.days[1].quality).toBeNull();
+  });
+
+  it('links only https sources and keeps notices as text', () => {
+    expect(parseOutlook(valid).sources).toEqual([
+      { name: 'Open-Meteo', url: 'https://open-meteo.com/', attribution: 'Weather data by Open-Meteo.com', licence: 'CC BY 4.0', notice: null },
+      { name: 'Bureau of Meteorology observations', url: null, attribution: null, licence: null, notice: null },
+      { name: 'Evil', url: null, attribution: null, licence: null, notice: null },
+      { name: 'WeatherNext', url: 'https://example.com/terms', attribution: null, licence: null, notice: 'Experimental data.' },
+    ]);
+  });
+
+  it('lists the current court even if the court list is missing', () => {
+    const { locations, ...rest } = valid;
+    expect(locations).toBeDefined();
+    expect(parseOutlook(rest).locations).toEqual([{ id: 'the-gap', name: 'The Gap' }]);
+  });
+
+  it('falls back to 07:00–22:00 for unusable play hours', () => {
+    expect(parseOutlook({ ...valid, playHours: { start: '22:00', end: '07:00' } }).playHours).toEqual({ start: 420, end: 1320 });
+  });
+
+  it.each([
+    ['not an object', 'oops'],
+    ['no days', { ...valid, days: [] }],
+    ['a bad date', { ...valid, days: [day('15/12/2026')] }],
+    ['an unknown quality', { ...valid, days: [day(DATE, { quality: 'GREAT' })] }],
+    ['fractional counts', { ...valid, days: [day(DATE, { counts: { PLAY: 1.5, CAUTION: 0, CANCEL: 0 } })] }],
+    ['a confidence over 100', { ...valid, days: [day(DATE, { confidence: 140 })] }],
+    ['an unsafe location id', { ...valid, location: { id: '../x', name: 'X' } }],
+  ])('rejects %s', (_, input) => {
+    expect(() => parseOutlook(input)).toThrow(OutlookError);
+  });
+});
+
+describe('parseDayOutlook', () => {
+  const body = {
+    location: { id: 'the-gap', name: 'The Gap' },
+    date: DATE,
+    pending: false,
+    confidence: 84,
+    hours: [
+      {
+        start: `${DATE}T16:00`,
+        end: `${DATE}T17:00`,
+        verdict: 'CAUTION',
+        score: 71,
+        confidence: 88,
+        tier: 'T2_OBS_AUGMENTED',
+        reasons: ['RAIN_RISK', 7, 'WIND_OK'],
+        rainPct: 35,
+        rainMm: 0.8,
+        windKmh: 12,
+        gustKmh: 24,
+        tempC: 27,
+        feelsLikeC: 29,
+      },
+    ],
+  };
+
+  it('keeps hours with their numbers and drops non-string reasons', () => {
+    const day = parseDayOutlook(body);
+    expect(day.locationId).toBe('the-gap');
+    expect(day.confidence).toBe(84);
+    expect(day.hours[0]).toMatchObject({ verdict: 'CAUTION', reasons: ['RAIN_RISK', 'WIND_OK'], rainPct: 35, rainMm: 0.8, gustKmh: 24, feelsLikeC: 29 });
+  });
+
+  it('treats missing or non-numeric numbers as null', () => {
+    const { rainPct, ...rest } = body.hours[0];
+    expect(rainPct).toBe(35);
+    const day = parseDayOutlook({ ...body, hours: [{ ...rest, gustKmh: 'windy' }] });
+    expect(day.hours[0].rainPct).toBeNull();
+    expect(day.hours[0].gustKmh).toBeNull();
+  });
+
+  it.each([
+    ['an unknown verdict', { verdict: 'MAYBE' }],
+    ['an end before its start', { end: `${DATE}T15:00` }],
+    ['a confidence over 100', { confidence: 140 }],
+  ])('rejects an hour with %s', (_, change) => {
+    expect(() => parseDayOutlook({ ...body, hours: [{ ...body.hours[0], ...change }] })).toThrow(OutlookError);
+  });
+});
+
+describe('dates', () => {
+  it('formats labels and relative days', () => {
+    expect(dayLabel('2026-12-17')).toBe('Thu 17 Dec');
+    expect(relativeDay(0)).toBe('Today');
+    expect(relativeDay(1)).toBe('Tomorrow');
+    expect(relativeDay(5)).toBe('In 5 days');
+    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
+  });
+
+  it('builds Monday-first weeks across a month change', () => {
+    const dates = Array.from({ length: 14 }, (_, i) => addDays('2026-12-24', i)); // Thu 24 Dec – Wed 6 Jan
+    const weeks = calendarWeeks(dates);
+    expect(weeks).toHaveLength(3);
+    expect(weeks.every((w) => w.length === 7)).toBe(true);
+    expect(weeks[0][0]).toEqual({ date: '2026-12-21', day: 21, inRange: false });
+    expect(weeks[0][3]).toEqual({ date: '2026-12-24', day: 24, inRange: true });
+    expect(weeks[2][6]).toEqual({ date: '2027-01-10', day: 10, inRange: false });
+    expect(weeks.flat().filter((c) => c.inRange)).toHaveLength(14);
+    expect(monthLabel(dates)).toBe('Dec 2026 – Jan 2027');
+    expect(monthLabel(['2026-12-15', '2026-12-28'])).toBe('December 2026');
+  });
+});
+
+describe('timeline', () => {
+  it('has one slot per hour from 07:00 to 21:00', () => {
+    const slots = timeline([], false);
+    expect(slots).toHaveLength(15);
+    expect(slots[0].start).toBe(7 * 60);
+    expect(slots[14].start).toBe(21 * 60);
+  });
+
+  it('marks hours before the first returned one as past, only today', () => {
+    const hours = [hour(16, 'PLAY'), hour(17, 'CAUTION')];
+    const today = timeline(hours, true);
+    expect(today.find((s) => s.start === 15 * 60)).toEqual({ start: 900, verdict: null, past: true });
+    expect(today.find((s) => s.start === 17 * 60)?.verdict).toBe('CAUTION');
+    expect(today.find((s) => s.start === 18 * 60)?.past).toBe(false);
+    expect(timeline(hours, false).some((s) => s.past)).toBe(false);
+    expect(timeline([], true).every((s) => s.past)).toBe(true);
+  });
+
+  it('ignores hours outside the play window', () => {
+    expect(timeline([hour(6, 'CANCEL'), hour(22, 'CANCEL')], false).every((s) => s.verdict === null)).toBe(true);
+  });
+});
+
+describe('windows and headline', () => {
+  const day = [hour(7, 'PLAY'), hour(8, 'PLAY'), hour(9, 'PLAY'), hour(10, 'CAUTION', ['RAIN_RISK']), hour(11, 'PLAY')];
+
+  it('merges back-to-back hours with the same verdict', () => {
+    expect(windows(day)).toEqual([
+      { verdict: 'PLAY', from: 420, to: 600 },
+      { verdict: 'CAUTION', from: 600, to: 660 },
+      { verdict: 'PLAY', from: 660, to: 720 },
+    ]);
+  });
+
+  it('does not merge across a missing hour, and sorts its input', () => {
+    expect(windows([hour(9, 'PLAY'), hour(7, 'PLAY')])).toEqual([
+      { verdict: 'PLAY', from: 420, to: 480 },
+      { verdict: 'PLAY', from: 540, to: 600 },
+    ]);
+  });
+
+  it('leads with the longest play window', () => {
+    expect(headline(windows(day))).toEqual({ verdict: 'PLAY', text: 'Play 07:00–10:00', also: 'Also 11:00–12:00' });
+  });
+
+  it('falls back when nothing is playable', () => {
+    expect(headline(windows([hour(7, 'CAUTION')])).text).toBe('Playable with care');
+    expect(headline(windows([hour(7, 'CANCEL')])).text).toBe('Not a playing day');
+    expect(headline([]).text).toBe('Not a playing day');
+  });
+});
+
+describe('watchList', () => {
+  it('groups runs by verdict and main reason, with the worst numbers', () => {
+    const items = watchList([
+      hour(13, 'CAUTION', ['RAIN_RISK'], { rainPct: 35, rainMm: 0.4 }),
+      hour(14, 'CANCEL', ['RAIN_RISK', 'WIND_OK'], { rainPct: 80, rainMm: 4.2 }),
+      hour(15, 'CANCEL', ['RAIN_RISK'], { rainPct: 70, rainMm: 2 }),
+      // Caution-level rain on a cancel hour: the wet court decided it.
+      hour(16, 'CANCEL', ['RAIN_RISK', 'WIND_OK', 'COURT_WET'], { rainPct: 40 }),
+      hour(17, 'CAUTION', ['COURT_DAMP']),
+      hour(18, 'PLAY'),
+      hour(19, 'CAUTION', ['WIND_CAUTION'], { windKmh: 14, gustKmh: 32 }),
+      hour(20, 'CAUTION', ['COMFORT_HOT'], { tempC: 31, feelsLikeC: 35 }),
+    ]);
+    expect(items.map((i) => [i.verdict, i.title, i.from / 60, i.to / 60, i.why, i.todo])).toEqual([
+      ['CAUTION', 'Rain', 13, 14, '35% chance of rain, up to 0.4 mm.', 'Have a backup time.'],
+      ['CANCEL', 'Rain', 14, 16, '80% chance of rain, up to 4.2 mm.', 'Don’t play.'],
+      ['CANCEL', 'Court wet', 16, 17, 'Recent rain soaked the court.', 'Don’t play.'],
+      ['CAUTION', 'Court damp', 17, 18, 'Still drying after rain.', 'Check the court first.'],
+      ['CAUTION', 'Gusty', 19, 20, 'Wind 14 km/h, gusts 32 km/h.', 'Keep lobs low.'],
+      ['CAUTION', 'Hot', 20, 21, 'Feels like 35°C.', 'Bring extra water.'],
+    ]);
+  });
+
+  it('says when models disagree beside a low rain chance', () => {
+    const [item] = watchList([hour(9, 'CAUTION', ['RAIN_RISK', 'MODEL_DISAGREEMENT'], { rainPct: 15 })]);
+    expect(item.why).toBe('15% chance of rain. Models disagree.');
+  });
+
+  it('shows average wind, which can cancel on its own, beside gusts under their limit', () => {
+    expect(watchList([hour(9, 'CANCEL', ['WIND_CANCEL'], { windKmh: 32, gustKmh: 40 })])[0].why).toBe('Wind 32 km/h, gusts 40 km/h.');
+    expect(watchList([hour(9, 'CANCEL', ['WIND_CANCEL'], { gustKmh: 50 })])[0].why).toBe('Gusts 50 km/h.');
+  });
+
+  it('says why the engine raised a low raw rain chance', () => {
+    const [card] = watchList([hour(9, 'CAUTION', ['RAIN_RISK', 'ONSHORE_FLOW', 'WETTER_TREND'], { rainPct: 28 })]);
+    expect(card.why).toBe('28% chance of rain. Onshore showers likely. Trending wetter.');
+  });
+
+  it('uses plain text when the numbers are missing', () => {
+    expect(watchList([hour(9, 'CANCEL', ['WIND_CANCEL'])])[0].why).toBe('Strong wind.');
+  });
+
+  it('falls back to an uncertain forecast for unknown reasons', () => {
+    const h = hour(10, 'CAUTION', ['ENSEMBLE_UNAVAILABLE', 'SOMETHING_NEW']);
+    expect(mainReason(h)).toBe('UNCERTAIN');
+    expect(watchList([h])[0]).toMatchObject({ title: 'Uncertain forecast', why: 'Forecasts disagree.' });
+  });
+
+  it('is empty on a clear day', () => {
+    expect(watchList([hour(7, 'PLAY')])).toEqual([]);
+  });
+});
+
+describe('updatedLabel', () => {
+  const at = '2026-12-14T06:15:03Z'; // 16:15 in Brisbane
+  it('shows the Brisbane time, and flags it after an hour', () => {
+    expect(updatedLabel(at, Date.parse('2026-12-14T06:40:00Z'))).toBe('Updated 16:15');
+    expect(updatedLabel(at, Date.parse('2026-12-14T07:20:00Z'))).toBe('Updated 16:15, may be out of date');
+    expect(updatedLabel('soon')).toBeNull();
+  });
+});

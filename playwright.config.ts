@@ -1,4 +1,5 @@
 import { defineConfig, devices } from '@playwright/test';
+import { WEATHER_API_URL } from './tests/e2e/weatherApi';
 
 const PORT = process.env.PORT ? parseInt(process.env.PORT) : 3006;
 
@@ -31,6 +32,8 @@ export default defineConfig({
     command: process.env.CI
       ? 'npm run serve:e2e'
       : 'npm run build && npm run serve:e2e',
+    // Local builds point the padel page at the mocked API origin; CI sets the same in its build step.
+    env: { NEXT_PUBLIC_WEATHER_API_URL: WEATHER_API_URL },
     url: `http://localhost:${PORT}/website-portfolio/`,
     reuseExistingServer: !process.env.CI,
     timeout: 180000,
