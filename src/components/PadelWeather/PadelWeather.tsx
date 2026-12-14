@@ -1,0 +1,171 @@
+'use client';
+
+import { useState } from 'react';
+import { usePadelOutlook } from '@/hooks/usePadelOutlook';
+import { usePadelDay } from '@/hooks/usePadelDay';
+import { DEFAULT_LOCATION, headline, playableHours, timeline, watchList, windows } from '@/lib/padelWeather';
+import DayPicker from './DayPicker';
+import DaySummary from './DaySummary';
+import WatchList from './WatchList';
+import styles from './PadelWeather.module.scss';
+
+function Notice({ title, children, onRetry }: { title: string; children?: React.ReactNode; onRetry?: () => void }) {
+  return (
+    <div className={styles.notice}>
+      <p className={styles.noticeTitle}>{title}</p>
+      {children && <p className={styles.noticeText}>{children}</p>}
+      {onRetry && (
+        <button type="button" className={styles.retry} onClick={onRetry}>
+          Try again
+        </button>
+      )}
+    </div>
+  );
+}
+
+const Skeleton = () => <div className={styles.skeleton} aria-hidden="true" />;
+
+export default function PadelWeather() {
+  const [location, setLocation] = useState(DEFAULT_LOCATION);
+  const [selected, setSelected] = useState<string | null>(null);
+  const outlook = usePadelOutlook(location);
+
+  // While another court loads, the previous court's outlook still supplies the court list.
+  const shown = outlook.outlook;
+  const current = shown?.location.id === location ? shown : null;
+  const days = current?.days ?? [];
+  // Fall back to today when nothing is chosen yet, or the choice left the horizon overnight.
+  const date = days.find((d) => d.date === selected)?.date ?? days[0]?.date ?? null;
+  const dayIndex = days.findIndex((d) => d.date === date);
+  const day = usePadelDay(location, date);
+  const dayData = day.day && day.day.date === date ? day.day : null;
+
+  const play = current?.playHours;
+  const hours = dayData ? playableHours(dayData.hours, play) : [];
+
+  let status: string;
+  let body: React.ReactNode;
+  if (outlook.unavailable) {
+    status = 'Court weather isn’t connected yet.';
+    body = <Notice title={status} />;
+  } else if (!current) {
+    // Keep showing data after a failed background refresh; only an empty cache shows the error.
+    // The notice stays up while a retry runs, so its focused Try again button isn't unmounted.
+    if (outlook.error) {
+      const notReady = outlook.error.status === 503;
+      status = notReady ? 'The outlook is being prepared.' : 'Couldn’t load the weather.';
+      body = (
+        <Notice title={status} onRetry={outlook.retry}>
+          {notReady ? 'Check back in a few minutes.' : null}
+        </Notice>
+      );
+    } else {
+      status = 'Loading the outlook…';
+      body = <Skeleton />;
+    }
+  } else if (!dayData) {
+    if (day.error) {
+      status = 'Couldn’t load this day.';
+      // A stale outlook can point at a day the API no longer serves, so refresh both.
+      body = (
+        <Notice
+          title={status}
+          onRetry={() => {
+            outlook.retry();
+            day.retry();
+          }}
+        />
+      );
+    } else {
+      status = 'Loading the day…';
+      body = <Skeleton />;
+    }
+  } else if (dayData.pending) {
+    status = 'Not forecast yet.';
+    body = <Notice title={status}>Check back soon.</Notice>;
+  } else if (hours.length === 0) {
+    status = dayIndex === 0 ? 'No playing hours left today.' : 'No hours forecast for this day.';
+    body = <Notice title={status} />;
+  } else {
+    const head = headline(windows(hours, play));
+    status = head.text;
+    body = (
+      <>
+        <DaySummary headline={head} slots={timeline(hours, dayIndex === 0, play)} confidence={dayData.confidence} />
+        <WatchList items={watchList(hours, play)} />
+      </>
+    );
+  }
+
+  const locations = shown?.locations ?? [];
+  const sources = shown?.sources ?? [];
+  const courtName = locations.find((l) => l.id === location)?.name;
+
+  return (
+    <section className={styles.padelWeather}>
+      <div className={styles.container}>
+        <div className={styles.commandLine}>
+          <span className={styles.prompt}>$</span> padel-weather --court {location}
+        </div>
+
+        <div className={styles.titleRow}>
+          <span className={styles.titlePrefix}>02.</span>
+          <h2 className={styles.titleHeading}>Court Weather</h2>
+          <span className={styles.titleHairline} aria-hidden="true" />
+          <span className={styles.titleKicker}>{courtName ? `${courtName.toUpperCase()} · ` : ''}BRISBANE</span>
+        </div>
+
+        {shown && (
+          <div className={styles.controls}>
+            {locations.length > 1 && (
+              <div className={styles.group} role="group" aria-label="Court">
+                <span className={styles.chipLabel}>COURT</span>
+                {locations.map((l) => (
+                  <button
+                    key={l.id}
+                    type="button"
+                    className={`${styles.toggle} ${l.id === location ? styles.active : ''}`}
+                    aria-pressed={l.id === location}
+                    onClick={() => setLocation(l.id)}
+                  >
+                    {l.name}
+                  </button>
+                ))}
+              </div>
+            )}
+            {date && (
+              <DayPicker
+                days={days.map((d) => ({ date: d.date, pending: d.pending, quality: d.quality }))}
+                selected={date}
+                onSelect={setSelected}
+              />
+            )}
+          </div>
+        )}
+
+        <p className={styles.srOnly} role="status">
+          {status}
+        </p>
+        <div className={styles.body}>{body}</div>
+
+        <p className={styles.attribution}>
+          {sources.map((s) => (
+            <span key={s.name}>
+              {s.url ? (
+                <a href={s.url} target="_blank" rel="noopener noreferrer">
+                  {s.attribution ?? s.name}
+                </a>
+              ) : (
+                s.attribution ?? s.name
+              )}
+              {s.licence && ` (${s.licence})`}
+              {s.notice && ` ${s.notice}`}
+              {' · '}
+            </span>
+          ))}
+          Experimental guide, not an official forecast.
+        </p>
+      </div>
+    </section>
+  );
+}
