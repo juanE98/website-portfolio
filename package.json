@@ -16,25 +16,25 @@
     "serve:e2e": "mkdir -p .serve/website-portfolio && cp -r out/. .serve/website-portfolio/ && cp serve.json .serve/ && serve .serve -p ${PORT:-3006}"
   },
   "dependencies": {
-    "bootstrap": "^5.3.3",
-    "bootstrap-icons": "^1.11.3",
-    "next": "^16.4.6",
-    "react": "^19.0.0",
-    "react-dom": "^19.0.0",
-    "swr": "^2.4.0"
+    "bootstrap": "^5.3.9",
+    "bootstrap-icons": "^1.13.2",
+    "next": "^16.5.1",
+    "react": "^19.3.1",
+    "react-dom": "^19.3.1",
+    "swr": "^2.5.1"
   },
   "devDependencies": {
-    "@playwright/test": "^1.65.1",
+    "@playwright/test": "^1.65.2",
     "@testing-library/jest-dom": "^8.0.0",
-    "@testing-library/react": "^16.0.0",
+    "@testing-library/react": "^16.3.3",
     "@types/node": "^22.0.0",
-    "@types/react": "^19.0.0",
-    "@types/react-dom": "^19.0.0",
+    "@types/react": "^19.3.3",
+    "@types/react-dom": "^19.3.0",
     "eslint": "^9.0.0",
-    "eslint-config-next": "^16.4.6",
+    "eslint-config-next": "^16.5.1",
     "jest": "^29.7.0",
-    "jest-environment-jsdom": "^30.3.0",
-    "sass": "^1.83.0",
+    "jest-environment-jsdom": "^30.5.2",
+    "sass": "^1.108.2",
     "serve": "^14.2.8",
     "ts-node": "^10.9.2",
     "typescript": "^5.7.0"
