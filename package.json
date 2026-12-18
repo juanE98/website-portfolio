@@ -38,5 +38,12 @@
     "serve": "^14.2.8",
     "ts-node": "^10.9.2",
     "typescript": "^5.7.0"
+  },
+  "overrides": {
+    "test-exclude": {
+      ".": "^8.0.0",
+      "glob": "^15.0.5",
+      "minimatch": "^11.0.13"
+    }
   }
 }
