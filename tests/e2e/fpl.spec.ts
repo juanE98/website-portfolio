@@ -36,6 +36,14 @@ test.describe('FPL Page', () => {
     expect(connectSrc).toBe(`connect-src 'self' ${WEATHER_API_ORIGIN}`);
   });
 
+  test('should not allow eval in production builds', async ({ page }) => {
+    const csp = await page
+      .locator('meta[http-equiv="Content-Security-Policy"]')
+      .getAttribute('content');
+    const scriptSrc = csp?.split(';').map((d) => d.trim()).find((d) => d.startsWith('script-src'));
+    expect(scriptSrc).toBe("script-src 'self' 'unsafe-inline'");
+  });
+
   test('should display the logo', async ({ page }) => {
     const logo = page.locator('header img[alt="Logo"]');
     await expect(logo).toBeVisible();
