@@ -36,6 +36,8 @@ function hour(h: number, verdict: Verdict, reasons: string[] = [], extra: Partia
     gustKmh: null,
     tempC: null,
     feelsLikeC: null,
+    humidityPct: null,
+    glass: null,
     ...extra,
   };
 }
@@ -173,6 +175,24 @@ describe('parseDayOutlook', () => {
     const day = parseDayOutlook({ ...body, hours: [{ ...rest, gustKmh: 'windy' }] });
     expect(day.hours[0].rainPct).toBeNull();
     expect(day.hours[0].gustKmh).toBeNull();
+  });
+
+  it('keeps humidity and the glass state', () => {
+    const parse = (extra: object) => parseDayOutlook({ ...body, hours: [{ ...body.hours[0], ...extra }] }).hours[0];
+    expect(parse({ humidityPct: 0, glass: 'DRY' })).toMatchObject({ humidityPct: 0, glass: 'DRY' });
+    expect(parse({ humidityPct: 100, glass: 'MOIST' })).toMatchObject({ humidityPct: 100, glass: 'MOIST' });
+    expect(parse({ humidityPct: null, glass: 'WET' })).toMatchObject({ humidityPct: null, glass: 'WET' });
+  });
+
+  it.each([
+    ['missing', {}],
+    ['out of range or unknown', { humidityPct: 101, glass: 'FROZEN' }],
+    ['a negative or lower-case value', { humidityPct: -1, glass: 'wet' }],
+    ['a fraction or a non-string', { humidityPct: 64.5, glass: 1 }],
+    ['a numeric string or null', { humidityPct: '64', glass: null }],
+  ])('treats humidity and glass as null when %s', (_, extra) => {
+    const [parsed] = parseDayOutlook({ ...body, hours: [{ ...body.hours[0], ...extra }] }).hours;
+    expect(parsed).toMatchObject({ verdict: 'CAUTION', humidityPct: null, glass: null });
   });
 
   it.each([
@@ -313,6 +333,11 @@ describe('watchList', () => {
   it('says why the engine raised a low raw rain chance', () => {
     const [card] = watchList([hour(9, 'CAUTION', ['RAIN_RISK', 'ONSHORE_FLOW', 'WETTER_TREND'], { rainPct: 28 })]);
     expect(card.why).toBe('28% chance of rain. Onshore showers likely. Trending wetter.');
+  });
+
+  it('shows wet glass under its own title, ahead of caution-level reasons', () => {
+    const [card] = watchList([hour(7, 'CANCEL', ['RAIN_RISK', 'COURT_DAMP', 'WIND_OK', 'GLASS_WET'], { rainPct: 35 })]);
+    expect(card).toMatchObject({ title: 'Glass wet', why: 'Condensation on the glass.', todo: 'Don’t play.' });
   });
 
   it('uses plain text when the numbers are missing', () => {

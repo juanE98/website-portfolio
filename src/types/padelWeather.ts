@@ -1,5 +1,7 @@
 export type Verdict = 'PLAY' | 'CAUTION' | 'CANCEL';
 
+export type GlassState = 'DRY' | 'MOIST' | 'WET';
+
 export type DayQuality = 'GOOD' | 'MIXED' | 'POOR';
 
 /** Brisbane local date-time without an offset, e.g. `2026-12-15T07:00`. */
@@ -52,6 +54,8 @@ export interface WeatherHour {
   gustKmh: number | null;
   tempC: number | null;
   feelsLikeC: number | null;
+  humidityPct: number | null;
+  glass: GlassState | null;
 }
 
 /** `GET /outlook/{date}?location=` */
