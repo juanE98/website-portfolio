@@ -1,0 +1,737 @@
+@use "../../styles/variables" as *;
+
+$text-bright: #f4f6f8;
+$text-soft: #cbd5e1;
+$panel: rgba(15, 23, 42, 0.5);
+$off: #475569;
+$cancel: #f87171;
+
+$mono: var(--font-jetbrains-mono), monospace;
+$sans: var(--font-work-sans), 'Work Sans', sans-serif;
+
+.padelWeather {
+  position: relative;
+  min-height: 100vh;
+}
+
+.container {
+  max-width: 1280px;
+  margin: 0 auto;
+  padding: 120px 40px 80px;
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.srOnly {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  padding: 0;
+  margin: -1px;
+  overflow: hidden;
+  clip: rect(0, 0, 0, 0);
+  white-space: nowrap;
+  border: 0;
+}
+
+// ---------------------------------------------------------------- title
+
+.commandLine {
+  font-family: $mono;
+  font-size: 13px;
+  color: $muted;
+  word-break: break-word;
+
+  .prompt {
+    color: $accent;
+  }
+}
+
+.titleRow {
+  display: flex;
+  align-items: baseline;
+  gap: 16px;
+}
+
+.titlePrefix {
+  font-family: $mono;
+  font-size: 14px;
+  color: $accent;
+  letter-spacing: 0.1em;
+}
+
+.titleHeading {
+  margin: 0;
+  font-family: gugi, serif;
+  font-size: clamp(42px, 5.5vw, 72px);
+  font-weight: 600;
+  letter-spacing: -0.025em;
+  color: $text-bright;
+  line-height: 1;
+}
+
+.titleHairline {
+  flex: 1;
+  min-width: 20px;
+  height: 1px;
+  margin-left: 12px;
+  align-self: center;
+  background: linear-gradient(90deg, rgba(34, 211, 238, 0.33), transparent);
+}
+
+.titleKicker {
+  font-family: $mono;
+  font-size: 11px;
+  color: $muted;
+  letter-spacing: 0.18em;
+  white-space: nowrap;
+}
+
+// ---------------------------------------------------------------- controls
+
+.controls {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 20px 32px;
+  align-items: center;
+  padding: 16px 20px;
+  background: $panel;
+  border: 1px solid $border;
+  border-radius: 8px;
+}
+
+.chipLabel {
+  font-family: $mono;
+  font-size: 11px;
+  color: $muted;
+  letter-spacing: 0.12em;
+}
+
+.group {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.toggle {
+  min-height: 44px;
+  padding: 0 16px;
+  font-family: $mono;
+  font-size: 13px;
+  color: $text;
+  background: transparent;
+  border: 1px solid $border;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: border-color 200ms, background 200ms;
+
+  &:hover:not(.active) {
+    border-color: rgba(34, 211, 238, 0.5);
+  }
+
+  &.active {
+    color: $bg;
+    font-weight: 600;
+    background: $accent;
+    border-color: $accent;
+  }
+}
+
+.toggle,
+.dayTrigger,
+.dayCell,
+.retry,
+.attribution a {
+  &:focus-visible {
+    outline: 2px solid $accent;
+    outline-offset: 2px;
+  }
+}
+
+// ---------------------------------------------------------------- day picker
+
+.dayPicker {
+  position: relative;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.dayTrigger {
+  min-width: 240px;
+  min-height: 52px;
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  padding: 8px 14px;
+  font-family: $mono;
+  color: $text;
+  text-align: left;
+  background: $bg;
+  border: 1px solid $border;
+  border-radius: 6px;
+  cursor: pointer;
+
+  :global(.bi-calendar3) {
+    color: $accent;
+  }
+
+  &.open {
+    border-color: rgba(34, 211, 238, 0.6);
+  }
+}
+
+.dayTriggerText {
+  flex: 1;
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.dayTriggerLabel {
+  font-size: 16px;
+  color: $text-bright;
+}
+
+.dayTriggerSub {
+  font-size: 11px;
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  color: $muted;
+}
+
+.caret {
+  color: $muted;
+}
+
+.calendar {
+  position: absolute;
+  top: calc(100% + 8px);
+  left: 44px;
+  z-index: 10;
+  width: 320px;
+  box-sizing: border-box;
+  padding: 16px;
+  background: $bg-2;
+  border: 1px solid $border;
+  border-radius: 8px;
+  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
+}
+
+.calendarHead {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px;
+  margin-bottom: 12px;
+  font-family: $mono;
+}
+
+.calendarMonth {
+  font-size: 14px;
+  color: $text-bright;
+}
+
+.legend {
+  display: flex;
+  gap: 10px;
+  font-size: 10px;
+  color: $muted;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+  }
+}
+
+.calendarGrid {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+
+  & + & {
+    margin-top: 4px;
+  }
+}
+
+.weekday {
+  font-family: $mono;
+  font-size: 11px;
+  color: $muted;
+  text-align: center;
+}
+
+.dayCell,
+.dayOff {
+  height: 44px;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  gap: 4px;
+  font-family: $mono;
+  font-size: 13px;
+  border-radius: 6px;
+}
+
+.dayOff {
+  color: $off;
+}
+
+.dayCell {
+  padding: 0;
+  color: $text;
+  background: rgba(34, 211, 238, 0.06);
+  border: 1px solid $border;
+  cursor: pointer;
+
+  &:hover:not(.selected) {
+    border-color: rgba(34, 211, 238, 0.5);
+  }
+
+  &.today {
+    border-color: rgba(34, 211, 238, 0.6);
+  }
+
+  &.selected {
+    color: $bg;
+    font-weight: 700;
+    background: $accent;
+    border-color: $accent;
+
+    .marker {
+      box-shadow: 0 0 0 1.5px $bg;
+    }
+  }
+}
+
+// Day quality: shape as well as colour (filled, half, ring), so it never relies on colour alone.
+.marker {
+  width: 7px;
+  height: 7px;
+  box-sizing: border-box;
+  border-radius: 50%;
+  display: inline-block;
+  border: 1.5px solid currentColor;
+
+  &.good {
+    color: $accent;
+    background: currentColor;
+  }
+
+  &.mixed {
+    color: $secondary;
+    background: linear-gradient(90deg, currentColor 50%, transparent 50%);
+  }
+
+  &.poor {
+    color: $cancel;
+  }
+
+  &.none {
+    visibility: hidden;
+  }
+}
+
+// ---------------------------------------------------------------- states
+
+.body {
+  display: flex;
+  flex-direction: column;
+  gap: 20px;
+}
+
+.notice {
+  padding: 28px;
+  background: $panel;
+  border: 1px solid $border;
+  border-radius: 8px;
+}
+
+.noticeTitle {
+  margin: 0;
+  font-family: $sans;
+  font-size: 18px;
+  color: $text-bright;
+}
+
+.noticeText {
+  margin: 6px 0 0;
+  font-family: $sans;
+  font-size: 15px;
+  color: $text-soft;
+}
+
+.retry {
+  margin-top: 16px;
+  min-height: 44px;
+  padding: 0 18px;
+  font-family: $mono;
+  font-size: 13px;
+  color: $text;
+  background: transparent;
+  border: 1px solid rgba(34, 211, 238, 0.5);
+  border-radius: 6px;
+  cursor: pointer;
+}
+
+.skeleton {
+  height: 220px;
+  border-radius: 8px;
+  border: 1px solid $border;
+  background: linear-gradient(90deg, $panel 0%, rgba(34, 211, 238, 0.06) 50%, $panel 100%);
+  background-size: 200% 100%;
+  animation: shimmer 1.4s linear infinite;
+}
+
+@keyframes shimmer {
+  from {
+    background-position: 200% 0;
+  }
+
+  to {
+    background-position: -200% 0;
+  }
+}
+
+// ---------------------------------------------------------------- summary
+
+.play {
+  --verdict: #{$accent};
+  --verdict-bg: rgba(34, 211, 238, 0.14);
+}
+
+.caution {
+  --verdict: #{$secondary};
+  --verdict-bg: rgba(245, 158, 11, 0.16);
+}
+
+.cancel {
+  --verdict: #{$cancel};
+  --verdict-bg: rgba(248, 113, 113, 0.16);
+}
+
+.summary {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+  padding: 28px;
+  background: $panel;
+  border: 1px solid $border;
+  border-radius: 8px;
+}
+
+.headline {
+  margin: 0;
+  font-family: gugi, serif;
+  font-size: 44px;
+  font-weight: 400;
+  line-height: 1.1;
+  color: var(--verdict);
+}
+
+.also {
+  margin: -8px 0 0;
+  font-family: $sans;
+  font-size: 16px;
+  color: $text-soft;
+}
+
+.bar {
+  display: flex;
+  gap: 3px;
+  height: 44px;
+  margin: 4px 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.slot {
+  position: relative;
+  flex: 1 1 0;
+  min-width: 0;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  border-radius: 3px;
+  background: var(--verdict-bg, transparent);
+  border-top: 3px solid var(--verdict, #{$border});
+
+  &.empty {
+    background: rgba(148, 163, 184, 0.06);
+  }
+
+  &.past {
+    opacity: 0.35;
+  }
+}
+
+.slotHour {
+  font-family: $mono;
+  font-size: 11px;
+  color: $text;
+}
+
+.barLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 16px;
+  font-family: $mono;
+  font-size: 11px;
+  color: $muted;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+  }
+}
+
+// Verdicts differ in pattern as well as colour: PLAY solid, CAUTION dashed, CANCEL hatched.
+$hatch: repeating-linear-gradient(135deg, var(--verdict) 0 2px, transparent 2px 6px);
+
+.slot.caution {
+  border-top-style: dashed;
+}
+
+.slot.cancel {
+  background-image: $hatch;
+  background-color: var(--verdict-bg);
+}
+
+.swatch {
+  width: 10px;
+  height: 10px;
+  box-sizing: border-box;
+  border-radius: 2px;
+  background: var(--verdict);
+
+  &.caution {
+    background: transparent;
+    border: 2px dashed var(--verdict);
+  }
+
+  &.cancel {
+    background: $hatch;
+    border: 1px solid var(--verdict);
+  }
+}
+
+.confidence {
+  margin: 0;
+  font-family: $mono;
+  font-size: 12px;
+  color: $muted;
+}
+
+// ---------------------------------------------------------------- watch list
+
+.watch {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.sectionLabel {
+  margin: 0;
+  font-family: $mono;
+  font-size: 11px;
+  font-weight: 500;
+  letter-spacing: 0.12em;
+  line-height: 1.4;
+  text-transform: uppercase;
+  color: $muted;
+}
+
+.calm {
+  margin: 0;
+  font-family: $sans;
+  font-size: 15px;
+  color: $text-soft;
+}
+
+.watchGrid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
+  gap: 16px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.watchCard {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  padding: 14px 18px;
+  background: $panel;
+  border: 1px solid $border;
+  border-left: 3px solid var(--verdict);
+  border-radius: 8px;
+}
+
+.watchMeta {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 10px;
+}
+
+.watchTime {
+  font-family: $mono;
+  font-size: 14px;
+  color: $text-bright;
+}
+
+.badge {
+  padding: 2px 8px;
+  font-family: $mono;
+  font-size: 11px;
+  font-weight: 700;
+  letter-spacing: 0.1em;
+  color: var(--verdict);
+  background: var(--verdict-bg);
+  border-radius: 4px;
+}
+
+.watchTitle {
+  margin: 0;
+  font-family: $sans;
+  font-size: 16px;
+  font-style: normal;
+  font-weight: 600;
+  line-height: 1.4;
+  color: $text-bright;
+}
+
+.watchText {
+  margin: 0;
+  font-family: $sans;
+  font-size: 14px;
+  line-height: 1.5;
+  color: $text-soft;
+}
+
+.todo {
+  color: $text;
+}
+
+// ---------------------------------------------------------------- attribution
+
+.attribution {
+  margin: 0;
+  font-family: $mono;
+  font-size: 11px;
+  line-height: 1.6;
+  color: $muted;
+
+  a {
+    color: $muted;
+    text-decoration: underline;
+    text-underline-offset: 2px;
+
+    &:hover {
+      color: $accent;
+    }
+  }
+}
+
+// ---------------------------------------------------------------- small screens
+
+@media (max-width: 768px) {
+  .container {
+    padding: 100px 20px 60px;
+  }
+
+  .titleRow {
+    flex-wrap: wrap;
+    gap: 10px;
+  }
+
+  .titleKicker,
+  .titleHairline {
+    display: none;
+  }
+
+  .controls {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    padding: 14px 16px;
+  }
+
+  .dayPicker {
+    flex-direction: column;
+    align-items: stretch;
+    gap: 6px;
+  }
+
+  .dayTrigger {
+    min-width: 0;
+    width: 100%;
+  }
+
+  .calendar {
+    left: 0;
+    right: 0;
+    width: auto;
+  }
+
+  .group {
+    flex-wrap: wrap;
+
+    > .chipLabel {
+      flex-basis: 100%;
+    }
+  }
+
+  .toggle {
+    flex: 1;
+    white-space: nowrap;
+    transition: none;
+  }
+
+  .summary {
+    padding: 20px;
+  }
+
+  .headline {
+    font-size: 30px;
+  }
+
+  .bar {
+    height: 32px;
+    gap: 2px;
+  }
+
+  .slotHour {
+    font-size: 10px;
+  }
+
+  .minorHour {
+    display: none;
+  }
+
+  .watchGrid {
+    grid-template-columns: 1fr;
+    gap: 12px;
+  }
+}
+
+@media (max-width: 480px) {
+  .container {
+    padding: 90px 14px 50px;
+  }
+
+  .commandLine {
+    font-size: 11px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skeleton {
+    animation: none;
+  }
+}

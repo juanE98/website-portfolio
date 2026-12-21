@@ -1,0 +1,296 @@
+import React, { useEffect } from 'react';
+import { act, fireEvent, render, screen, within } from '@testing-library/react';
+import { SWRConfig, useSWRConfig } from 'swr';
+import PadelWeather from '@/components/PadelWeather/PadelWeather';
+
+const BASE = 'https://weather.example.com';
+const TODAY = '2026-12-15';
+const TOMORROW = '2026-12-16';
+const PENDING = '2026-12-17';
+
+const COURTS = [
+  { id: 'the-gap', name: 'The Gap' },
+  { id: 'landers-pocket', name: 'Landers Pocket' },
+];
+
+const summary = (date: string, quality: string | null, pending = false) => ({
+  date,
+  pending,
+  quality,
+  counts: { PLAY: 10, CAUTION: 3, CANCEL: 2 },
+  confidence: pending ? null : 84,
+});
+
+function outlookFor(location: string, firstDay = TODAY) {
+  const days = [TODAY, TOMORROW, PENDING].filter((d) => d >= firstDay);
+  return {
+    updatedAt: '2026-12-15T02:00:00Z',
+    location: COURTS.find((c) => c.id === location),
+    locations: COURTS,
+    playHours: { start: '07:00', end: '22:00' },
+    days: days.map((d) => (d === PENDING ? summary(d, null, true) : summary(d, d === TODAY ? 'GOOD' : 'POOR'))),
+    sources: [
+      { name: 'Open-Meteo', url: 'https://open-meteo.com/', attribution: 'Weather data by Open-Meteo.com', licence: 'CC BY 4.0' },
+      { name: 'Bureau of Meteorology observations', url: 'http://www.bom.gov.au/' },
+      { name: 'WeatherNext', url: 'https://example.com/terms', notice: 'Experimental data, accessed through BigQuery.' },
+    ],
+  };
+}
+
+const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
+const cell = (date: string, h: number, verdict: string, reasons: string[] = [], extra = {}) => ({
+  start: `${date}T${hh(h)}`,
+  end: `${date}T${hh(h + 1)}`,
+  verdict,
+  score: 70,
+  confidence: 84,
+  reasons,
+  ...extra,
+});
+
+/** Today at The Gap starts at 16:00 because earlier hours have passed. */
+function dayFor(location: string, date: string) {
+  let hours;
+  if (location === 'landers-pocket') hours = [cell(date, 7, 'CAUTION', ['WIND_CAUTION'], { gustKmh: 33 })];
+  else if (date === TODAY)
+    hours = [cell(date, 16, 'PLAY'), cell(date, 17, 'PLAY'), cell(date, 18, 'CAUTION', ['WIND_CAUTION'], { gustKmh: 31 }), cell(date, 19, 'PLAY')];
+  else hours = [cell(date, 7, 'CANCEL', ['RAIN_RISK'], { rainPct: 80, rainMm: 3.1 })];
+  return {
+    location: COURTS.find((c) => c.id === location),
+    date,
+    pending: date === PENDING,
+    confidence: 84,
+    hours: date === PENDING ? [] : hours,
+  };
+}
+
+type Handler = (url: URL) => { status: number; body: unknown };
+
+const api: Handler = (url) => {
+  const location = url.searchParams.get('location') ?? 'the-gap';
+  if (url.pathname === '/outlook') return { status: 200, body: outlookFor(location) };
+  return { status: 200, body: dayFor(location, url.pathname.split('/').pop()!) };
+};
+
+function mockApi(handler: Handler = api) {
+  global.fetch = jest.fn((input: string) => {
+    const { status, body } = handler(new URL(input));
+    return Promise.resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
+  }) as jest.Mock;
+}
+
+/** SWR's mutate for the page's cache, to force a background refresh. */
+let revalidate: (key: string) => Promise<unknown>;
+function GrabMutate() {
+  const { mutate } = useSWRConfig();
+  useEffect(() => {
+    revalidate = (key) => mutate(key).catch(() => undefined);
+  }, [mutate]);
+  return null;
+}
+
+const renderPage = () =>
+  render(
+    <SWRConfig value={{ provider: () => new Map(), dedupingInterval: 0, errorRetryCount: 0 }}>
+      <GrabMutate />
+      <PadelWeather />
+    </SWRConfig>,
+  );
+
+/** Visible notices, not the screen-reader status line that repeats them. */
+const notice = (text: string) => screen.findByText(text, { selector: 'p:not([role])' });
+
+const openCalendar = async (label = /Tue 15 Dec/) => {
+  fireEvent.click(await screen.findByRole('button', { name: label }));
+  return screen.getByRole('dialog', { name: 'Choose a day' });
+};
+
+describe('PadelWeather', () => {
+  const original = process.env.NEXT_PUBLIC_WEATHER_API_URL;
+
+  beforeEach(() => {
+    process.env.NEXT_PUBLIC_WEATHER_API_URL = BASE;
+    mockApi();
+  });
+
+  afterAll(() => {
+    if (original === undefined) delete process.env.NEXT_PUBLIC_WEATHER_API_URL;
+    else process.env.NEXT_PUBLIC_WEATHER_API_URL = original;
+  });
+
+  it('says so when no API is configured', async () => {
+    delete process.env.NEXT_PUBLIC_WEATHER_API_URL;
+    renderPage();
+    expect(await notice('Court weather isn’t connected yet.')).toBeInTheDocument();
+    expect(screen.getByText('Experimental guide, not an official forecast.')).toBeInTheDocument();
+    expect(global.fetch).not.toHaveBeenCalled();
+  });
+
+  it('shows today: the best window, past hours, things to watch and sources', async () => {
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Play 16:00–18:00' })).toBeInTheDocument();
+    // The first request lets the API pick the court; the day request uses the one it named.
+    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook`);
+    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook/${TODAY}?location=the-gap`);
+    expect(screen.getByText('Also 19:00–20:00')).toBeInTheDocument();
+    expect(screen.getByText('07:00, already past')).toBeInTheDocument();
+    expect(screen.getByText('16:00, PLAY')).toBeInTheDocument();
+    expect(screen.getByText('20:00, no forecast')).toBeInTheDocument();
+    expect(screen.getByText('1 thing to watch')).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Gusty' })).toBeInTheDocument();
+    expect(screen.getByText('18:00–19:00')).toBeInTheDocument();
+    expect(screen.getByText('Gusts 31 km/h.', { exact: false })).toBeInTheDocument();
+    expect(screen.getByText('84% confidence')).toBeInTheDocument();
+    expect(screen.getByRole('status')).toHaveTextContent('Play 16:00–18:00');
+
+    const credit = screen.getByRole('link', { name: 'Weather data by Open-Meteo.com' });
+    expect(credit).toHaveAttribute('rel', 'noopener noreferrer');
+    // An http source is credited as text, never linked.
+    expect(screen.queryByRole('link', { name: 'Bureau of Meteorology observations' })).not.toBeInTheDocument();
+    expect(screen.getByText(/Bureau of Meteorology observations/)).toBeInTheDocument();
+    expect(screen.getByText(/\(CC BY 4\.0\)/)).toBeInTheDocument();
+    expect(screen.getByText(/Experimental data, accessed through BigQuery\./)).toBeInTheDocument();
+  });
+
+  it('says when today has no playing hours left', async () => {
+    mockApi((url) => {
+      const location = url.searchParams.get('location') ?? 'the-gap';
+      if (url.pathname === '/outlook') {
+        const body = outlookFor(location);
+        body.days[0] = { ...body.days[0], quality: null, confidence: null, counts: { PLAY: 0, CAUTION: 0, CANCEL: 0 } };
+        return { status: 200, body };
+      }
+      const date = url.pathname.split('/').pop()!;
+      return { status: 200, body: date === TODAY ? { ...dayFor(location, date), confidence: null, hours: [] } : dayFor(location, date) };
+    });
+    renderPage();
+    expect(await notice('No playing hours left today.')).toBeInTheDocument();
+    const dialog = await openCalendar();
+    expect(within(dialog).getByRole('button', { name: 'Tuesday 15 December, no hours left' })).toBeInTheDocument();
+  });
+
+  it('switches court', async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: 'Play 16:00–18:00' });
+    fireEvent.click(screen.getByRole('button', { name: 'Landers Pocket' }));
+    expect(screen.getByRole('button', { name: 'Landers Pocket' })).toHaveAttribute('aria-pressed', 'true');
+    expect(await screen.findByRole('heading', { name: 'Playable with care' })).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook?location=landers-pocket`);
+    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook/${TODAY}?location=landers-pocket`);
+    expect(screen.getByText('LANDERS POCKET · BRISBANE')).toBeInTheDocument();
+  });
+
+  it('picks another day from the calendar, with each day’s quality', async () => {
+    renderPage();
+    const dialog = await openCalendar();
+    expect(within(dialog).getByRole('button', { name: 'Tuesday 15 December, good day' })).toHaveFocus();
+    expect(within(dialog).getByRole('button', { name: 'Thursday 17 December, not forecast yet' })).toBeInTheDocument();
+    // Days outside the horizon are not choices.
+    expect(within(dialog).getAllByRole('button')).toHaveLength(3);
+
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Wednesday 16 December, poor day' }));
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Not a playing day' })).toBeInTheDocument();
+    expect(screen.getByText('80% chance of rain, up to 3.1 mm.', { exact: false })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Wed 16 Dec/ })).toHaveFocus();
+    // Only today has past hours.
+    expect(screen.queryByText(/already past/)).not.toBeInTheDocument();
+  });
+
+  it('closes the calendar on Escape from anywhere and returns focus', async () => {
+    renderPage();
+    await openCalendar();
+    fireEvent.keyDown(document.body, { key: 'Escape' });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Tue 15 Dec/ })).toHaveFocus();
+  });
+
+  it('closes the calendar on an outside tap or when focus leaves it', async () => {
+    renderPage();
+    await openCalendar();
+    fireEvent.pointerDown(document.body);
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+
+    const dialog = await openCalendar();
+    fireEvent.blur(within(dialog).getByRole('button', { name: /15 December/ }), {
+      relatedTarget: screen.getByRole('button', { name: 'The Gap' }),
+    });
+    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+  });
+
+  it('stays open when a click blurs the focused day without a new focus target (Safari)', async () => {
+    renderPage();
+    const dialog = await openCalendar();
+    fireEvent.blur(within(dialog).getByRole('button', { name: /15 December/ }), { relatedTarget: null });
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Wednesday 16 December, poor day' }));
+    expect(await screen.findByRole('heading', { name: 'Not a playing day' })).toBeInTheDocument();
+  });
+
+  it('shows a pending day as not forecast yet', async () => {
+    renderPage();
+    const dialog = await openCalendar();
+    fireEvent.click(within(dialog).getByRole('button', { name: 'Thursday 17 December, not forecast yet' }));
+    expect(await notice('Not forecast yet.')).toBeInTheDocument();
+  });
+
+  it('explains a 503 and recovers on retry', async () => {
+    mockApi(() => ({ status: 503, body: { error: 'outlook not ready' } }));
+    renderPage();
+    expect(await notice('The outlook is being prepared.')).toBeInTheDocument();
+    // While the retry is in flight the notice, and its focused button, stay put.
+    let release: () => void = () => undefined;
+    const ok = api;
+    global.fetch = jest.fn(
+      (input: string) =>
+        new Promise((resolve) => {
+          release = () => {
+            const { status, body } = ok(new URL(input));
+            resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
+          };
+        }),
+    ) as jest.Mock;
+    const retry = screen.getByRole('button', { name: 'Try again' });
+    retry.focus();
+    fireEvent.click(retry);
+    await act(() => Promise.resolve());
+    expect(screen.getByRole('button', { name: 'Try again' })).toHaveFocus();
+
+    mockApi();
+    await act(async () => release());
+    expect(await screen.findByRole('heading', { name: 'Play 16:00–18:00' })).toBeInTheDocument();
+  });
+
+  it('keeps showing cached data when a background refresh fails', async () => {
+    renderPage();
+    await screen.findByRole('heading', { name: 'Play 16:00–18:00' });
+    mockApi(() => ({ status: 500, body: { error: 'internal error' } }));
+
+    await act(async () => {
+      await revalidate(`${BASE}/outlook`);
+      await revalidate(`${BASE}/outlook/${TODAY}?location=the-gap`);
+    });
+    expect(global.fetch).toHaveBeenCalledTimes(2);
+    expect(screen.getByRole('heading', { name: 'Play 16:00–18:00' })).toBeInTheDocument();
+    expect(screen.queryByText(/Couldn’t load/)).not.toBeInTheDocument();
+  });
+
+  it('retries the outlook too when a day request fails, e.g. a stale day after midnight', async () => {
+    let afterMidnight = false;
+    mockApi((url) => {
+      const location = url.searchParams.get('location') ?? 'the-gap';
+      if (url.pathname === '/outlook') return { status: 200, body: outlookFor(location, afterMidnight ? TOMORROW : TODAY) };
+      // The cached outlook still says today is the 15th, which the API now rejects.
+      if (url.pathname.endsWith(TODAY)) return { status: 400, body: { error: 'date out of range' } };
+      return { status: 200, body: dayFor(location, url.pathname.split('/').pop()!) };
+    });
+    renderPage();
+    expect(await notice('Couldn’t load this day.')).toBeInTheDocument();
+
+    afterMidnight = true;
+    fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
+    // The fresh outlook starts on the 16th, so the page falls back to it.
+    expect(await screen.findByRole('heading', { name: 'Not a playing day' })).toBeInTheDocument();
+    expect(screen.getByRole('button', { name: /Wed 16 Dec/ })).toBeInTheDocument();
+  });
+});

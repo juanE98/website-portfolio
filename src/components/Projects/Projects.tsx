@@ -4,7 +4,7 @@ import { useState } from 'react';
 import Link from 'next/link';
 import styles from './Projects.module.scss';
 
-const SAMPLE_FILES: Record<string, string> = {
+const HAALAND_FILES: Record<string, string> = {
   'handler.py': `"""
 API Handler Lambda
 
@@ -116,9 +116,81 @@ this repo is where the work happens.
 `,
 };
 
-const STACK = ['Python', 'XGBoost', 'AWS Lambda', 'SageMaker', 'DynamoDB', 'SAM'];
+const WEATHER_FILES: Record<string, string> = {
+  'padelWeather.ts': `/** Back-to-back hours with the same verdict. */
+export function windows(hours: WeatherHour[], play?: PlayHours): TimeWindow[] {
+  const out: TimeWindow[] = [];
+  for (const h of playableHours(hours, play)) {
+    const start = minutesOf(h.start);
+    const prev = out[out.length - 1];
+    if (prev && prev.verdict === h.verdict && prev.to === start) {
+      prev.to = minutesOf(h.end);
+    } else {
+      out.push({ verdict: h.verdict, from: start, to: minutesOf(h.end) });
+    }
+  }
+  return out;
+}
+`,
+  'hour.json': `{
+  "start": "2026-12-23T07:00",
+  "end": "2026-12-23T08:00",
+  "verdict": "CAUTION",
+  "confidence": 77,
+  "reasons": ["RAIN_RISK", "DRIER_TREND", "WIND_OK", "COURT_DAMP"],
+  "rainPct": 69,
+  "rainMm": 0.1,
+  "windKmh": 5,
+  "gustKmh": 25,
+  "tempC": 23,
+  "feelsLikeC": 27
+}
+`,
+  'README.md': `# court-weather
 
-const REPO_URL = 'https://github.com/juanE98/auto-haaland';
+When to play padel at The Gap or Landers Pocket, Brisbane,
+over the next 14 days. Java 25 on AWS Lambda, deployed with SAM.
+
+## What it does
+- Collects Open-Meteo forecasts, BOM observations and rain radar
+- Scores every hour from 07:00 to 22:00 as PLAY, CAUTION or CANCEL
+- Accounts for rain, wind, heat, and how wet the court still is
+- Refreshes every 15 minutes and stores each day in DynamoDB
+
+## Live frontend
+The page at /padel turns those hours into play windows.
+`,
+};
+
+interface Project {
+  title: string;
+  slug: string;
+  body: string;
+  stack: string[];
+  href: string;
+  repoUrl?: string;
+  files: Record<string, string>;
+}
+
+const PROJECTS: Project[] = [
+  {
+    title: 'Auto-Haaland',
+    slug: 'auto-haaland',
+    body: 'A Python-based Fantasy Premier League prediction system. XGBoost trained on SageMaker, a Lambda pipeline crunches fixtures and form into ML features, and an API Gateway endpoint serves the predictions out of DynamoDB. The frontend below is just a view onto it.',
+    stack: ['Python', 'XGBoost', 'AWS Lambda', 'SageMaker', 'DynamoDB', 'SAM'],
+    href: '/fpl',
+    repoUrl: 'https://github.com/juanE98/auto-haaland',
+    files: HAALAND_FILES,
+  },
+  {
+    title: 'Court Weather',
+    slug: 'court-weather',
+    body: 'Tells me when to play padel at two Brisbane courts over the next 14 days. A Java service on Lambda pulls in forecasts, station observations and rain radar every 15 minutes, then a rules engine marks each hour play, caution or cancel.',
+    stack: ['Java', 'AWS Lambda', 'API Gateway', 'DynamoDB', 'SAM', 'Open-Meteo'],
+    href: '/padel',
+    files: WEATHER_FILES,
+  },
+];
 
 function fileIconLabel(name: string): string {
   const ext = name.split('.').pop() ?? '';
@@ -128,6 +200,7 @@ function fileIconLabel(name: string): string {
     yaml: 'YML',
     md: 'MD',
     json: '{ }',
+    ts: 'TS',
   };
   return map[ext] ?? '·';
 }
@@ -135,6 +208,8 @@ function fileIconLabel(name: string): string {
 function languageFor(name: string): string {
   if (name.endsWith('.py')) return 'Python';
   if (name.endsWith('.yml') || name.endsWith('.yaml')) return 'YAML';
+  if (name.endsWith('.ts')) return 'TypeScript';
+  if (name.endsWith('.json')) return 'JSON';
   return 'Markdown';
 }
 
@@ -148,9 +223,9 @@ function LineNumbers({ count }: { count: number }) {
   );
 }
 
-function FeaturedProject() {
-  const [tab, setTab] = useState<string>('handler.py');
-  const [code, setCode] = useState<Record<string, string>>(SAMPLE_FILES);
+function FeaturedProject({ project }: { project: Project }) {
+  const [tab, setTab] = useState<string>(Object.keys(project.files)[0]);
+  const [code, setCode] = useState<Record<string, string>>(project.files);
   const tabs = Object.keys(code);
 
   const update = (val: string) => {
@@ -164,34 +239,31 @@ function FeaturedProject() {
     <div className={styles.projectGrid}>
       <div className={styles.leftCol}>
         <div className={styles.featuredKicker}>Featured</div>
-        <h3 className={styles.projectTitle}>Auto-Haaland</h3>
-        <p className={styles.projectBody}>
-          A Python-based Fantasy Premier League prediction system. XGBoost
-          trained on SageMaker, a Lambda pipeline crunches fixtures and form
-          into ML features, and an API Gateway endpoint serves the predictions
-          out of DynamoDB. The frontend below is just a view onto it.
-        </p>
+        <h3 className={styles.projectTitle}>{project.title}</h3>
+        <p className={styles.projectBody}>{project.body}</p>
         <div className={styles.stackChips}>
-          {STACK.map((t) => (
+          {project.stack.map((t) => (
             <span key={t} className={styles.chip}>
               {t}
             </span>
           ))}
         </div>
         <div className={styles.actions}>
-          <Link href="/fpl" className={styles.primaryBtn}>
+          <Link href={project.href} className={styles.primaryBtn}>
             <span aria-hidden="true">↗</span>
-            <span>see it live &middot; /FPL</span>
+            <span>see it live &middot; {project.href.toUpperCase()}</span>
           </Link>
-          <a
-            href={REPO_URL}
-            target="_blank"
-            rel="noopener noreferrer"
-            className={styles.secondaryBtn}
-          >
-            <span aria-hidden="true">{'</>'}</span>
-            <span>repo on github</span>
-          </a>
+          {project.repoUrl && (
+            <a
+              href={project.repoUrl}
+              target="_blank"
+              rel="noopener noreferrer"
+              className={styles.secondaryBtn}
+            >
+              <span aria-hidden="true">{'</>'}</span>
+              <span>repo on github</span>
+            </a>
+          )}
         </div>
         <div className={styles.hint}>
           {'// '}Edit the code on the right &mdash; it&apos;s a real, focusable
@@ -204,7 +276,7 @@ function FeaturedProject() {
           <span className={`${styles.dot} ${styles.dotRed}`} />
           <span className={`${styles.dot} ${styles.dotAmber}`} />
           <span className={`${styles.dot} ${styles.dotGreen}`} />
-          <span className={styles.titleCaption}>~/projects/auto-haaland</span>
+          <span className={styles.titleCaption}>~/projects/{project.slug}</span>
         </div>
         <div className={styles.tabStrip} role="tablist">
           {tabs.map((t) => (
@@ -251,10 +323,12 @@ export default function Projects() {
           <span className={styles.indexNum}>04.</span>
           <h2 className={styles.sectionTitle}>Personal Projects</h2>
           <span className={styles.titleRule} aria-hidden="true" />
-          <span className={styles.kicker}>A FEATURED BUILD</span>
+          <span className={styles.kicker}>FEATURED BUILDS</span>
         </div>
       </div>
-      <FeaturedProject />
+      {PROJECTS.map((project) => (
+        <FeaturedProject key={project.slug} project={project} />
+      ))}
     </div>
   );
 }
