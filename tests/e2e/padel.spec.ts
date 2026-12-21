@@ -208,3 +208,13 @@ test.describe('Padel weather page on a phone', () => {
     await expect(panel).not.toContainText('Experience');
   });
 });
+
+test('the Projects section links to the padel page, below Auto-Haaland', async ({ page }) => {
+  await mockApi(page);
+  await page.goto('/website-portfolio/');
+
+  await expect(page.locator('#projects h3')).toHaveText(['Auto-Haaland', 'Court Weather']);
+  await page.locator('#projects a[href$="/padel"]').click();
+  await expect(page).toHaveURL(/\/padel$/);
+  await expect(page.getByRole('heading', { name: 'Play 17:00–22:00' })).toBeVisible();
+});
