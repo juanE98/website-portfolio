@@ -178,6 +178,26 @@ describe('PadelWeather', () => {
     }
   });
 
+  it('shows humidity and the glass state when the API sends them', async () => {
+    todayWith([
+      cell(TODAY, 16, 'PLAY', [], { humidityPct: 64, glass: 'DRY' }),
+      cell(TODAY, 17, 'CANCEL', ['GLASS_WET'], { humidityPct: null, glass: 'WET' }),
+    ]);
+    renderPage();
+    await loaded();
+    expect(detail()).toHaveTextContent('Humidity64%glass dry');
+
+    fireEvent.click(hourButton('17:00, CANCEL'));
+    expect(detail()).toHaveTextContent('Humidity–glass wet');
+    expect(screen.getByRole('heading', { name: 'Glass wet' })).toBeInTheDocument();
+  });
+
+  it('leaves humidity out when the API sends neither field', async () => {
+    renderPage();
+    await loaded();
+    expect(detail()).not.toHaveTextContent(/humidity|glass/i);
+  });
+
   it('dashes missing numbers and omits their second lines', async () => {
     renderPage();
     await loaded();

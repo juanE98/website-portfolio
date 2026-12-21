@@ -3,6 +3,9 @@
  * produced by the backend's own OutlookApiHandler (padel-platform, services/weather) with a fixed
  * clock of 16:30 Brisbane on 2026-12-14, 13 stored days per court and the 14th pending. Each file
  * is `{ status, body }`. Regenerate them when the backend's response shape changes.
+ *
+ * They predate `humidityPct` and `glass`, so they also check that the page works without them.
+ * `day-glass.json` is written by hand from the documented contract (services/weather/docs/spec.md).
  */
 import React from 'react';
 import { readFileSync } from 'fs';
@@ -70,6 +73,15 @@ describe('parsers accept real backend responses', () => {
 
     expect(parseDayOutlook(fixture('day-pending').body)).toMatchObject({ pending: true, hours: [], confidence: null });
   });
+
+  it('parses humidity and glass when sent, and leaves them null when not', () => {
+    const { hours } = parseDayOutlook(fixture('day-glass').body);
+    expect(hours.map((h) => [h.humidityPct, h.glass])).toEqual([[98, 'WET'], [91, 'MOIST'], [64, 'DRY'], [null, 'DRY']]);
+    expect(watchList(hours).map((w) => w.title)).toEqual(['Glass wet', 'Glass may fog']);
+
+    const older = parseDayOutlook(fixture('day-gap-tomorrow').body);
+    expect(older.hours.every((h) => h.humidityPct === null && h.glass === null)).toBe(true);
+  });
 });
 
 describe('the page against real backend responses', () => {
@@ -105,6 +117,14 @@ describe('the page against real backend responses', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Landers Pocket' }));
     expect(await screen.findByRole('heading', { name: 'Play 07:00–12:00' })).toBeInTheDocument();
     expect(screen.getByText('Wind 22 km/h, gusts 34 km/h.', { exact: false })).toBeInTheDocument();
+  });
+
+  it('names wet glass as the reason for a cancelled hour', async () => {
+    mockApi((url) => (url.pathname === '/outlook' ? route(url) : fixture('day-glass')));
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Glass wet' })).toBeInTheDocument();
+    expect(screen.getByText('Condensation on the glass.', { exact: false })).toBeInTheDocument();
+    expect(screen.queryByText('Uncertain forecast')).not.toBeInTheDocument();
   });
 
   it('handles the backend’s 503 and 400 bodies', async () => {

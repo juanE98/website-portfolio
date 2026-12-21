@@ -63,6 +63,8 @@ function day(location: string, d: string) {
       gustKmh: location === 'landers-pocket' ? 34 : 20,
       tempC: 27,
       feelsLikeC: 29,
+      // Only The Gap sends these, so Landers Pocket covers an API without them.
+      ...(location === 'the-gap' && { humidityPct: stormy ? 93 : 64, glass: stormy ? 'MOIST' : 'DRY' }),
     });
   }
   return { location: COURTS.find((c) => c.id === location), date: d, pending: false, confidence: 84, hours, sources: SOURCES };
@@ -117,6 +119,34 @@ test.describe('Padel weather page', () => {
     await rain.click();
     await expect(rain).toHaveAttribute('aria-pressed', 'true');
     await expect(detail).toContainText('14:00–15:00');
+  });
+
+  test('shows humidity and names wet glass as the reason', async ({ page }) => {
+    await mockApi(page);
+    await page.route(`${WEATHER_API_ORIGIN}/outlook/**`, (route) => {
+      const body = day('the-gap', TODAY);
+      const wet = { verdict: 'CANCEL', reasons: ['WIND_OK', 'GLASS_WET'], humidityPct: 98, glass: 'WET' };
+      return json(route, 200, { ...body, hours: body.hours.map((h, i) => (i === 0 ? { ...h, ...wet } : h)) });
+    });
+    await page.goto('/website-portfolio/padel');
+    const detail = page.getByRole('group', { name: 'Selected hour' });
+    await expect(detail).toContainText('64%');
+    await expect(detail).toContainText('glass dry');
+
+    await page.getByRole('button', { name: 'Glass wet', exact: true }).click();
+    await expect(detail).toContainText('98%');
+    await expect(detail).toContainText('glass wet');
+    await expect(page.getByText('Condensation on the glass.')).toBeVisible();
+    await expect(page.getByText('Uncertain forecast')).toHaveCount(0);
+  });
+
+  test('leaves humidity out when the API does not send it', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/website-portfolio/padel');
+    await page.getByRole('button', { name: 'Landers Pocket' }).click();
+    const detail = page.getByRole('group', { name: 'Selected hour' });
+    await expect(detail).toContainText('gusts 34');
+    await expect(detail).not.toContainText('Humidity');
   });
 
   test('switches court', async ({ page }) => {

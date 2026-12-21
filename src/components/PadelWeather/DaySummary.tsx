@@ -44,7 +44,8 @@ export default function DaySummary({ headline, slots, hours, confidence, selecte
   const detailId = useId();
   const selectedStart = minutesOf(selected.start);
   const withData = new Set(hours.map((h) => minutesOf(h.start)));
-  const { rainPct, rainMm, windKmh, gustKmh, tempC, feelsLikeC } = selected;
+  const { rainPct, rainMm, windKmh, gustKmh, tempC, feelsLikeC, humidityPct, glass } = selected;
+  const hasHumidity = humidityPct !== null || glass !== null;
 
   return (
     <section className={styles.summary} aria-label="Day summary">
@@ -88,10 +89,11 @@ export default function DaySummary({ headline, slots, hours, confidence, selecte
         <p className={styles.detailWhen}>
           <span>{span({ from: selectedStart, to: minutesOf(selected.end) })}</span> <strong>{selected.verdict}</strong>
         </p>
-        <dl className={styles.metrics}>
+        <dl className={`${styles.metrics} ${hasHumidity ? styles.four : ''}`}>
           <Metric label="Rain" value={rainPct} unit="%" note={rainMm === null ? null : rainMm === 0 ? 'dry' : `up to ${rainMm} mm`} />
           <Metric label="Wind" value={windKmh} unit=" km/h" note={gustKmh === null ? null : `gusts ${gustKmh}`} />
           <Metric label="Temp" value={tempC} unit="°" note={feelsLikeC === null ? null : `feels ${feelsLikeC}°`} />
+          {hasHumidity && <Metric label="Humidity" value={humidityPct} unit="%" note={glass && `glass ${glass.toLowerCase()}`} />}
         </dl>
       </div>
 

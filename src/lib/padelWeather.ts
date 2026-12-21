@@ -2,6 +2,7 @@ import type {
   CourtLocation,
   DayOutlook,
   DayQuality,
+  GlassState,
   Outlook,
   OutlookDaySummary,
   Verdict,
@@ -15,6 +16,7 @@ const HOUR = 60;
 
 const VERDICTS: Verdict[] = ['PLAY', 'CAUTION', 'CANCEL'];
 const QUALITIES: DayQuality[] = ['GOOD', 'MIXED', 'POOR'];
+const GLASS_STATES: GlassState[] = ['DRY', 'MOIST', 'WET'];
 
 // ---------------------------------------------------------------------------
 // API base URL
@@ -60,6 +62,7 @@ const isDateTime = (v: unknown): v is string => isString(v) && /^\d{4}-\d{2}-\d{
 const isClock = (v: unknown): v is string => isString(v) && /^\d{2}:\d{2}$/.test(v);
 const isPercent = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 100;
 const isVerdict = (v: unknown): v is Verdict => VERDICTS.includes(v as Verdict);
+const isGlassState = (v: unknown): v is GlassState => GLASS_STATES.includes(v as GlassState);
 const isLocationId = (v: unknown): v is string => isString(v) && /^[a-z0-9-]{1,40}$/.test(v);
 const finite = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const text = (v: unknown): string | null => (isString(v) && v.trim() ? v : null);
@@ -156,6 +159,8 @@ function parseHour(v: unknown, where: string): WeatherHour {
     gustKmh: finite(v.gustKmh),
     tempC: finite(v.tempC),
     feelsLikeC: finite(v.feelsLikeC),
+    humidityPct: isPercent(v.humidityPct) && Number.isInteger(v.humidityPct) ? v.humidityPct : null,
+    glass: isGlassState(v.glass) ? v.glass : null,
   };
 }
 
@@ -387,8 +392,8 @@ const UNCERTAIN: ReasonCopy = {
 
 /**
  * Ordered by how decisive a reason is. ponytail: the API lists reasons but not which one set the
- * verdict, so a stretch is shown under the first listed reason in this order. COURT_WET and
- * WIND_CANCEL only appear on CANCEL hours, so they lead; rain can be caution-level on a cancel hour.
+ * verdict, so a stretch is shown under the first listed reason in this order. WIND_CANCEL,
+ * COURT_WET and GLASS_WET only appear on CANCEL hours, so they lead; rain can be caution-level on a cancel hour.
  */
 const REASONS: Record<string, ReasonCopy> = {
   WIND_CANCEL: {
@@ -400,6 +405,11 @@ const REASONS: Record<string, ReasonCopy> = {
     title: 'Court wet',
     why: fixed('Recent rain soaked the court.'),
     todo: { CAUTION: 'Check the court first.', CANCEL: 'Don’t play.' },
+  },
+  GLASS_WET: {
+    title: 'Glass wet',
+    why: fixed('Condensation on the glass.'),
+    todo: { CAUTION: 'Wipe the glass first.', CANCEL: 'Don’t play.' },
   },
   RADAR_RAIN_INCOMING: {
     title: 'Rain on radar',
