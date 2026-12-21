@@ -3,10 +3,21 @@
 import { useState } from 'react';
 import { usePadelOutlook } from '@/hooks/usePadelOutlook';
 import { usePadelDay } from '@/hooks/usePadelDay';
-import { headline, updatedLabel, playableHours, timeline, watchList, windows } from '@/lib/padelWeather';
+import {
+  defaultHour,
+  Headline,
+  headline,
+  minutesOf,
+  playableHours,
+  timeline,
+  updatedLabel,
+  watchList,
+  windows,
+} from '@/lib/padelWeather';
+import type { Outlook, WeatherHour } from '@/types/padelWeather';
 import DayPicker from './DayPicker';
 import DaySummary from './DaySummary';
-import WatchList from './WatchList';
+import WatchList, { watchKey } from './WatchList';
 import styles from './PadelWeather.module.scss';
 
 function Notice({ title, children, onRetry }: { title: string; children?: React.ReactNode; onRetry?: () => void }) {
@@ -24,6 +35,52 @@ function Notice({ title, children, onRetry }: { title: string; children?: React.
 }
 
 const Skeleton = () => <div className={styles.skeleton} aria-hidden="true" />;
+
+interface DayPlanProps {
+  head: Headline;
+  /** Playable hours; never empty. */
+  hours: WeatherHour[];
+  play: Outlook['playHours'] | undefined;
+  isToday: boolean;
+  confidence: number | null;
+}
+
+/** The hour bar and watch cards, which share a selection. Keyed by court and day to reset it. */
+function DayPlan({ head, hours, play, isToday, confidence }: DayPlanProps) {
+  const [picked, setPicked] = useState<number | null>(null);
+  const [lit, setLit] = useState<string | null>(null);
+  const items = watchList(hours, play);
+  const at = (start: number | null) => hours.find((h) => minutesOf(h.start) === start);
+  // A background refresh can drop the picked hour or highlighted card; both then fall away.
+  const selected = at(picked) ?? at(defaultHour(windows(hours, play))) ?? hours[0];
+  const highlight = items.find((i) => watchKey(i) === lit);
+
+  return (
+    <>
+      <DaySummary
+        headline={head}
+        slots={timeline(hours, isToday, play)}
+        hours={hours}
+        confidence={confidence}
+        selected={selected}
+        highlight={highlight}
+        onSelect={(start) => {
+          setPicked(start);
+          setLit(null);
+        }}
+      />
+      <WatchList
+        items={items}
+        highlight={highlight}
+        onToggle={(item) => {
+          if (item === highlight) return setLit(null);
+          setLit(watchKey(item));
+          setPicked(item.from);
+        }}
+      />
+    </>
+  );
+}
 
 export default function PadelWeather() {
   // Null until the visitor picks a court: the API chooses the default and the court list.
@@ -92,10 +149,14 @@ export default function PadelWeather() {
     const head = headline(windows(hours, play));
     status = head.text;
     body = (
-      <>
-        <DaySummary headline={head} slots={timeline(hours, dayIndex === 0, play)} confidence={dayData.confidence} />
-        <WatchList items={watchList(hours, play)} />
-      </>
+      <DayPlan
+        key={`${location}-${date}`}
+        head={head}
+        hours={hours}
+        play={play}
+        isToday={dayIndex === 0}
+        confidence={dayData.confidence}
+      />
     );
   }
 

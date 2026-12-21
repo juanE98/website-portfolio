@@ -2,6 +2,7 @@ import {
   addDays,
   calendarWeeks,
   dayLabel,
+  defaultHour,
   headline,
   mainReason,
   monthLabel,
@@ -255,6 +256,24 @@ describe('windows and headline', () => {
     expect(headline(windows([hour(7, 'CAUTION')])).text).toBe('Playable with care');
     expect(headline(windows([hour(7, 'CANCEL')])).text).toBe('Not a playing day');
     expect(headline([]).text).toBe('Not a playing day');
+  });
+});
+
+describe('defaultHour', () => {
+  const at = (...hours: WeatherHour[]) => defaultHour(windows(hours));
+
+  it('starts the play window the headline names', () => {
+    expect(at(hour(7, 'CAUTION'), hour(8, 'CAUTION'), hour(9, 'CAUTION'), hour(10, 'PLAY'), hour(12, 'PLAY'), hour(13, 'PLAY'))).toBe(720);
+  });
+
+  it('takes the longest caution window on a caution-only day, earliest on ties', () => {
+    expect(at(hour(7, 'CANCEL'), hour(8, 'CAUTION'), hour(10, 'CAUTION'), hour(11, 'CAUTION'))).toBe(600);
+    expect(at(hour(9, 'CAUTION'), hour(7, 'CAUTION'))).toBe(420);
+  });
+
+  it('takes the first hour on a cancel-only day, and nothing without hours', () => {
+    expect(at(hour(9, 'CANCEL'), hour(12, 'CANCEL'), hour(13, 'CANCEL'))).toBe(540);
+    expect(at()).toBeNull();
   });
 });
 

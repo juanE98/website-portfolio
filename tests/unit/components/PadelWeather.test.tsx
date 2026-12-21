@@ -152,6 +152,95 @@ describe('PadelWeather', () => {
     expect(screen.getByText(/Experimental data, accessed through BigQuery\./)).toBeInTheDocument();
   });
 
+  const hourButton = (name: string) => screen.getByRole('button', { name });
+  const detail = () => screen.getByRole('group', { name: 'Selected hour' });
+  const loaded = () => screen.findByRole('heading', { name: /^Play / });
+
+  /** Today at The Gap with the given hours. */
+  const todayWith = (hours: ReturnType<typeof cell>[]) =>
+    mockApi((url) =>
+      url.pathname.endsWith(TODAY) ? { status: 200, body: { ...dayFor('the-gap', TODAY), hours } } : api(url),
+    );
+
+  it('shows the headline window’s first hour, then the numbers of a clicked one', async () => {
+    const numbers = { rainPct: 5, rainMm: 0, windKmh: 12, gustKmh: 20, tempC: 27, feelsLikeC: 29 };
+    todayWith([cell(TODAY, 16, 'PLAY'), cell(TODAY, 17, 'PLAY', [], numbers)]);
+    renderPage();
+    await loaded();
+    expect(hourButton('16:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
+    expect(hourButton('07:00, already past')).toBeDisabled();
+    expect(hourButton('20:00, no forecast')).toBeDisabled();
+
+    fireEvent.click(hourButton('17:00, PLAY'));
+    expect(hourButton('17:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
+    for (const text of ['17:00–18:00', 'PLAY', '5%', 'dry', '12 km/h', 'gusts 20', '27°', 'feels 29°']) {
+      expect(detail()).toHaveTextContent(text);
+    }
+  });
+
+  it('dashes missing numbers and omits their second lines', async () => {
+    renderPage();
+    await loaded();
+    expect(within(detail()).getAllByText('–')).toHaveLength(3);
+    expect(detail()).not.toHaveTextContent(/dry|up to|gusts|feels|km\/h/);
+  });
+
+  it('moves between hours with the arrow keys, skipping missing ones', async () => {
+    todayWith([cell(TODAY, 16, 'PLAY'), cell(TODAY, 18, 'PLAY')]);
+    renderPage();
+    await loaded();
+    fireEvent.keyDown(hourButton('16:00, PLAY'), { key: 'ArrowRight' });
+    expect(hourButton('18:00, PLAY')).toHaveFocus();
+    expect(hourButton('18:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.keyDown(hourButton('18:00, PLAY'), { key: 'ArrowLeft' });
+    expect(hourButton('16:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('highlights a watch card’s hours until it is toggled off or an hour is picked', async () => {
+    renderPage();
+    await loaded();
+    const card = screen.getByRole('button', { name: 'Gusty' });
+
+    fireEvent.click(card);
+    expect(card).toHaveAttribute('aria-pressed', 'true');
+    expect(hourButton('18:00, CAUTION')).toHaveAttribute('aria-pressed', 'true');
+    expect(hourButton('18:00, CAUTION')).not.toHaveClass('dim');
+    expect(hourButton('16:00, PLAY')).toHaveClass('dim');
+
+    fireEvent.click(card);
+    expect(card).toHaveAttribute('aria-pressed', 'false');
+    expect(hourButton('16:00, PLAY')).not.toHaveClass('dim');
+
+    fireEvent.click(card);
+    fireEvent.click(hourButton('17:00, PLAY'));
+    expect(card).toHaveAttribute('aria-pressed', 'false');
+    expect(hourButton('16:00, PLAY')).not.toHaveClass('dim');
+  });
+
+  it('forgets the selected hour when the day changes', async () => {
+    renderPage();
+    await loaded();
+    fireEvent.click(hourButton('17:00, PLAY'));
+    fireEvent.click(within(await openCalendar()).getByRole('button', { name: /16 December/ }));
+    await screen.findByRole('heading', { name: 'Not a playing day' });
+    fireEvent.click(within(await openCalendar(/Wed 16 Dec/)).getByRole('button', { name: /15 December/ }));
+    await loaded();
+    expect(hourButton('16:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('falls back to the default hour when a refresh removes the selected one', async () => {
+    renderPage();
+    await loaded();
+    fireEvent.click(hourButton('19:00, PLAY'));
+
+    todayWith([cell(TODAY, 16, 'PLAY'), cell(TODAY, 17, 'PLAY')]);
+    await act(async () => {
+      await revalidate(`${BASE}/outlook/${TODAY}?location=the-gap`);
+    });
+    expect(detail()).toHaveTextContent('16:00–17:00');
+    expect(hourButton('16:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('says when today has no playing hours left', async () => {
     mockApi((url) => {
       const location = url.searchParams.get('location') ?? 'the-gap';

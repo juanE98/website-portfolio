@@ -337,6 +337,18 @@ export function headline(ws: TimeWindow[]): Headline {
   return { verdict: 'CANCEL', text: 'Not a playing day', also: null };
 }
 
+/**
+ * Start of the hour to show first: the window the headline names, else the longest CAUTION window
+ * (earliest on ties), else the first hour. Null without hours.
+ */
+export function defaultHour(ws: TimeWindow[]): number | null {
+  const length = (w: TimeWindow) => (w.verdict === 'CANCEL' ? 0 : w.to - w.from);
+  const [best] = [...ws].sort(
+    (a, b) => VERDICTS.indexOf(a.verdict) - VERDICTS.indexOf(b.verdict) || length(b) - length(a) || a.from - b.from,
+  );
+  return best?.from ?? null;
+}
+
 // ---------------------------------------------------------------------------
 // What to watch: caution and cancel stretches with a plain reason
 // ---------------------------------------------------------------------------

@@ -28,7 +28,8 @@ const weatherOrigin = weatherApiOrigin();
 
 const contentSecurityPolicy = [
   "default-src 'self'",
-  "script-src 'self' 'unsafe-inline'",
+  // React's development build uses eval() for debugging; production builds never do.
+  `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
   "img-src 'self' data: https://cdn.simpleicons.org",
   "font-src 'self'",
