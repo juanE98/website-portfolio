@@ -102,6 +102,23 @@ test.describe('Padel weather page', () => {
     await expect(page.getByText('84% confidence')).toBeVisible();
   });
 
+  test('shows an hour’s numbers, and a watch card selects its hours', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/website-portfolio/padel');
+    const detail = page.getByRole('group', { name: 'Selected hour' });
+    await expect(detail).toContainText('17:00–18:00');
+
+    await page.getByRole('button', { name: '14:00, CANCEL' }).click();
+    await expect(detail).toContainText('85%');
+    await expect(detail).toContainText('gusts 20');
+
+    await page.getByRole('button', { name: '18:00, PLAY' }).click();
+    const rain = page.getByRole('button', { name: 'Rain', exact: true });
+    await rain.click();
+    await expect(rain).toHaveAttribute('aria-pressed', 'true');
+    await expect(detail).toContainText('14:00–15:00');
+  });
+
   test('switches court', async ({ page }) => {
     const requests: string[] = [];
     await mockApi(page, requests);
@@ -179,7 +196,26 @@ test.describe('Padel weather page', () => {
 });
 
 test.describe('Padel weather page on a phone', () => {
-  test.use({ viewport: { width: 375, height: 812 } });
+  test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
+
+  test('has hour buttons big enough to tap', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/website-portfolio/padel');
+    const buttons = page.getByRole('list', { name: 'Hour by hour' }).getByRole('button');
+    await expect(buttons).toHaveCount(15);
+
+    for (const button of await buttons.all()) {
+      const box = await button.boundingBox();
+      expect(box).not.toBeNull();
+      expect(box!.width).toBeGreaterThanOrEqual(44);
+      expect(box!.height).toBeGreaterThanOrEqual(44);
+      expect(box!.x).toBeGreaterThanOrEqual(0);
+      expect(box!.x + box!.width).toBeLessThanOrEqual(375);
+    }
+
+    await page.getByRole('button', { name: '14:00, CANCEL' }).tap();
+    await expect(page.getByRole('group', { name: 'Selected hour' })).toContainText('14:00–15:00');
+  });
 
   test('keeps the bar and the open calendar inside the screen', async ({ page }) => {
     await mockApi(page);
@@ -209,11 +245,11 @@ test.describe('Padel weather page on a phone', () => {
   });
 });
 
-test('the Projects section links to the padel page, below Auto-Haaland', async ({ page }) => {
+test('the Projects section links to the padel page, above Auto-Haaland', async ({ page }) => {
   await mockApi(page);
   await page.goto('/website-portfolio/');
 
-  await expect(page.locator('#projects h3')).toHaveText(['Auto-Haaland', 'Court Weather']);
+  await expect(page.locator('#projects h3')).toHaveText(['Court Weather', 'Auto-Haaland']);
   await page.locator('#projects a[href$="/padel"]').click();
   await expect(page).toHaveURL(/\/padel$/);
   await expect(page.getByRole('heading', { name: 'Play 17:00–22:00' })).toBeVisible();

@@ -1,39 +1,100 @@
-import { clock, Headline, TimelineSlot } from '@/lib/padelWeather';
+import { useId, type KeyboardEvent } from 'react';
+import { clock, Headline, minutesOf, span, TimelineSlot } from '@/lib/padelWeather';
+import type { WeatherHour } from '@/types/padelWeather';
 import styles from './PadelWeather.module.scss';
 
 interface DaySummaryProps {
   headline: Headline;
   slots: TimelineSlot[];
+  hours: WeatherHour[];
   confidence: number | null;
+  selected: WeatherHour;
+  /** Hours outside this range are dimmed. */
+  highlight?: { from: number; to: number };
+  onSelect: (start: number) => void;
 }
 
 const VERDICT_CLASS = { PLAY: styles.play, CAUTION: styles.caution, CANCEL: styles.cancel };
 
-export default function DaySummary({ headline, slots, confidence }: DaySummaryProps) {
-  const first = slots[0]?.start ?? 0;
+/** Arrow keys move to, and select, the previous or next hour that has data. */
+function onArrow(e: KeyboardEvent<HTMLOListElement>) {
+  const step = { ArrowLeft: -1, ArrowRight: 1 }[e.key];
+  if (!step || e.altKey || e.ctrlKey || e.metaKey) return;
+  e.preventDefault();
+  const buttons = [...e.currentTarget.querySelectorAll<HTMLButtonElement>('button:enabled')];
+  const next = buttons[buttons.indexOf(e.target as HTMLButtonElement) + step];
+  next?.focus();
+  next?.click();
+}
+
+function Metric({ label, value, unit, note }: { label: string; value: number | null; unit: string; note: string | null }) {
+  return (
+    <div>
+      <dt>{label}</dt>
+      <dd className={styles.value}>
+        {value ?? '–'}
+        {value !== null && <span className={styles.unit}>{unit}</span>}
+      </dd>
+      {note && <dd>{note}</dd>}
+    </div>
+  );
+}
+
+export default function DaySummary({ headline, slots, hours, confidence, selected, highlight, onSelect }: DaySummaryProps) {
+  const detailId = useId();
+  const selectedStart = minutesOf(selected.start);
+  const withData = new Set(hours.map((h) => minutesOf(h.start)));
+  const { rainPct, rainMm, windKmh, gustKmh, tempC, feelsLikeC } = selected;
+
   return (
     <section className={styles.summary} aria-label="Day summary">
-      <h3 className={`${styles.headline} ${VERDICT_CLASS[headline.verdict]}`}>{headline.text}</h3>
+      <div className={styles.headRow}>
+        <h3 className={`${styles.headline} ${VERDICT_CLASS[headline.verdict]}`}>{headline.text}</h3>
+        {confidence !== null && <p className={styles.confidence}>{confidence}% confidence</p>}
+      </div>
       {headline.also && <p className={styles.also}>{headline.also}</p>}
 
-      <ol className={styles.bar} aria-label="Hour by hour">
+      <ol className={styles.bar} aria-label="Hour by hour" onKeyDown={onArrow}>
         {slots.map((s) => {
           const state = s.past ? 'already past' : s.verdict ?? 'no forecast';
-          // Small screens label every third hour.
-          const minor = ((s.start - first) / 60) % 3 !== 0;
+          const isSelected = s.start === selectedStart;
+          const dim = highlight && (s.start < highlight.from || s.start >= highlight.to);
           return (
-            <li
-              key={s.start}
-              className={`${styles.slot} ${s.verdict ? VERDICT_CLASS[s.verdict] : styles.empty} ${s.past ? styles.past : ''}`}
-            >
-              <span className={`${styles.slotHour} ${minor ? styles.minorHour : ''}`} aria-hidden="true">
-                {clock(s.start).slice(0, 2)}
-              </span>
-              <span className={styles.srOnly}>{`${clock(s.start)}, ${state}`}</span>
+            <li key={s.start}>
+              <button
+                type="button"
+                className={`${styles.slot} ${s.verdict ? VERDICT_CLASS[s.verdict] : ''} ${s.past ? styles.past : ''} ${dim ? styles.dim : ''}`}
+                disabled={!withData.has(s.start)}
+                aria-pressed={isSelected}
+                aria-describedby={isSelected ? detailId : undefined}
+                onClick={() => onSelect(s.start)}
+                onPointerEnter={(e) => {
+                  // Touch fires this too, and a highlighted card must survive the mouse crossing the bar.
+                  if (e.pointerType === 'mouse' && !highlight) onSelect(s.start);
+                }}
+              >
+                <span className={styles.slotHour} aria-hidden="true">
+                  {clock(s.start)}
+                </span>
+                <span className={styles.srOnly}>{`${clock(s.start)}, ${state}`}</span>
+              </button>
             </li>
           );
         })}
       </ol>
+
+      {/* Deliberately not a live region: hovering the bar would flood screen readers. */}
+      <div id={detailId} className={`${styles.detail} ${VERDICT_CLASS[selected.verdict]}`} role="group" aria-label="Selected hour">
+        <p className={styles.detailWhen}>
+          <span>{span({ from: selectedStart, to: minutesOf(selected.end) })}</span> <strong>{selected.verdict}</strong>
+        </p>
+        <dl className={styles.metrics}>
+          <Metric label="Rain" value={rainPct} unit="%" note={rainMm === null ? null : rainMm === 0 ? 'dry' : `up to ${rainMm} mm`} />
+          <Metric label="Wind" value={windKmh} unit=" km/h" note={gustKmh === null ? null : `gusts ${gustKmh}`} />
+          <Metric label="Temp" value={tempC} unit="°" note={feelsLikeC === null ? null : `feels ${feelsLikeC}°`} />
+        </dl>
+      </div>
+
       <div className={styles.barLegend} aria-hidden="true">
         <span>
           <span className={`${styles.swatch} ${styles.play}`} /> PLAY
@@ -45,8 +106,6 @@ export default function DaySummary({ headline, slots, confidence }: DaySummaryPr
           <span className={`${styles.swatch} ${styles.cancel}`} /> CANCEL
         </span>
       </div>
-
-      {confidence !== null && <p className={styles.confidence}>{confidence}% confidence</p>}
     </section>
   );
 }

@@ -142,6 +142,7 @@ $sans: var(--font-work-sans), 'Work Sans', sans-serif;
 .dayTrigger,
 .dayCell,
 .retry,
+.slot,
 .attribution a {
   &:focus-visible {
     outline: 2px solid $accent;
@@ -423,6 +424,14 @@ $sans: var(--font-work-sans), 'Work Sans', sans-serif;
   border-radius: 8px;
 }
 
+.headRow {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: baseline;
+  gap: 6px 24px;
+}
+
 .headline {
   margin: 0;
   font-family: gugi, serif;
@@ -440,38 +449,56 @@ $sans: var(--font-work-sans), 'Work Sans', sans-serif;
 }
 
 .bar {
-  display: flex;
-  gap: 3px;
-  height: 44px;
+  display: grid;
+  grid-template-columns: repeat(15, minmax(0, 1fr));
+  gap: 4px;
   margin: 4px 0 0;
   padding: 0;
   list-style: none;
+  user-select: none;
 }
 
 .slot {
-  position: relative;
-  flex: 1 1 0;
-  min-width: 0;
+  width: 100%;
+  height: 56px;
   display: flex;
   align-items: center;
   justify-content: center;
-  border-radius: 3px;
-  background: var(--verdict-bg, transparent);
-  border-top: 3px solid var(--verdict, #{$border});
+  padding: 0;
+  font-family: $mono;
+  font-size: clamp(11px, 1.1vw, 13px);
+  color: $text;
+  background-color: var(--verdict-bg);
+  border: 0;
+  border-top: 3px solid var(--verdict, #{$off});
+  border-radius: 4px;
+  cursor: pointer;
+  touch-action: manipulation;
+  transition: opacity 150ms, background-color 150ms, border-color 150ms;
 
-  &.empty {
-    background: rgba(148, 163, 184, 0.06);
+  &:disabled {
+    color: $muted;
+    background-color: rgba(148, 163, 184, 0.06);
+    cursor: default;
   }
 
   &.past {
-    opacity: 0.35;
+    opacity: 0.6;
+  }
+
+  &.dim {
+    opacity: 0.3;
   }
 }
 
 .slotHour {
-  font-family: $mono;
-  font-size: 11px;
-  color: $text;
+  padding: 2px 1px;
+  border-radius: 3px;
+}
+
+// Keeps the label legible over the tint and hatch.
+.slot:enabled .slotHour {
+  background: $bg;
 }
 
 .barLegend {
@@ -497,8 +524,18 @@ $hatch: repeating-linear-gradient(135deg, var(--verdict) 0 2px, transparent 2px 
 }
 
 .slot.cancel {
-  background-image: $hatch;
-  background-color: var(--verdict-bg);
+  background-image: repeating-linear-gradient(135deg, rgba($cancel, 0.5) 0 1.5px, transparent 1.5px 8px);
+}
+
+.slot[aria-pressed='true'] {
+  font-weight: 700;
+  color: $bg;
+  background-color: var(--verdict);
+  background-image: none;
+
+  .slotHour {
+    background: transparent;
+  }
 }
 
 .swatch {
@@ -526,6 +563,80 @@ $hatch: repeating-linear-gradient(135deg, var(--verdict) 0 2px, transparent 2px 
   color: $muted;
 }
 
+// ---------------------------------------------------------------- hour detail
+
+.detail {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1px;
+  overflow: hidden;
+  background: $border;
+  border: 1px solid $border;
+  border-top: 2px solid var(--verdict);
+  border-radius: 6px;
+}
+
+.detailWhen {
+  flex: 1 1 220px;
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-content: center;
+  align-items: baseline;
+  gap: 4px 16px;
+  margin: 0;
+  padding: 14px clamp(10px, 1.6vw, 20px);
+  font-family: $mono;
+  font-size: 18px;
+  color: $text-bright;
+  background: $bg-2;
+
+  > strong {
+    font-size: 13px;
+    color: var(--verdict);
+  }
+}
+
+.metrics {
+  flex: 3 1 270px;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 1px;
+  margin: 0;
+
+  > div {
+    padding: 14px clamp(10px, 1.6vw, 20px);
+    background: $bg-2;
+  }
+
+  dt {
+    font-family: $mono;
+    font-size: 12px;
+    font-weight: 400;
+    color: $muted;
+  }
+
+  dd {
+    margin: 0;
+    font-family: $sans;
+    font-size: 14px;
+    color: $text-soft;
+  }
+
+  .value {
+    margin-top: 4px;
+    font-size: 24px;
+    font-weight: 600;
+    color: $text-bright;
+    white-space: nowrap;
+  }
+}
+
+.unit {
+  font-size: 14px;
+  font-weight: 400;
+}
+
 // ---------------------------------------------------------------- watch list
 
 .watch {
@@ -536,13 +647,11 @@ $hatch: repeating-linear-gradient(135deg, var(--verdict) 0 2px, transparent 2px 
 
 .sectionLabel {
   margin: 0;
-  font-family: $mono;
-  font-size: 11px;
-  font-weight: 500;
-  letter-spacing: 0.12em;
+  font-family: $sans;
+  font-size: 16px;
+  font-weight: 600;
   line-height: 1.4;
-  text-transform: uppercase;
-  color: $muted;
+  color: $text-bright;
 }
 
 .calm {
@@ -562,14 +671,48 @@ $hatch: repeating-linear-gradient(135deg, var(--verdict) 0 2px, transparent 2px 
 }
 
 .watchCard {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
   padding: 14px 18px;
   background: $panel;
   border: 1px solid $border;
-  border-left: 3px solid var(--verdict);
   border-radius: 8px;
+  transition: background-color 150ms, border-color 150ms;
+
+  &.lit {
+    background: var(--verdict-bg);
+    border-color: var(--verdict);
+  }
+}
+
+// The title's button stretches over the whole card, so the heading stays in the accessibility tree.
+.watchButton {
+  padding: 0;
+  font: inherit;
+  color: inherit;
+  text-align: left;
+  background: none;
+  border: 0;
+  cursor: pointer;
+  touch-action: manipulation;
+
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0;
+    border-radius: 8px;
+  }
+
+  &:focus-visible {
+    outline: none;
+
+    &::after {
+      outline: 2px solid $accent;
+      outline-offset: 2px;
+    }
+  }
 }
 
 .watchMeta {
@@ -702,16 +845,12 @@ $hatch: repeating-linear-gradient(135deg, var(--verdict) 0 2px, transparent 2px 
   }
 
   .bar {
-    height: 32px;
-    gap: 2px;
+    grid-template-columns: repeat(5, minmax(0, 1fr));
+    gap: 6px;
   }
 
-  .slotHour {
-    font-size: 10px;
-  }
-
-  .minorHour {
-    display: none;
+  .slot {
+    font-size: 13px;
   }
 
   .watchGrid {

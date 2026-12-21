@@ -3,7 +3,15 @@ import styles from './PadelWeather.module.scss';
 
 const VERDICT_CLASS = { CAUTION: styles.caution, CANCEL: styles.cancel };
 
-export default function WatchList({ items }: { items: WatchItem[] }) {
+export const watchKey = (item: WatchItem): string => `${item.from}-${item.reason}`;
+
+interface WatchListProps {
+  items: WatchItem[];
+  highlight?: WatchItem;
+  onToggle: (item: WatchItem) => void;
+}
+
+export default function WatchList({ items, highlight, onToggle }: WatchListProps) {
   const heading = items.length
     ? `${items.length} ${items.length === 1 ? 'thing' : 'things'} to watch`
     : 'Nothing to watch';
@@ -15,12 +23,19 @@ export default function WatchList({ items }: { items: WatchItem[] }) {
       ) : (
         <ul className={styles.watchGrid}>
           {items.map((item) => (
-            <li key={`${item.from}-${item.reason}`} className={`${styles.watchCard} ${VERDICT_CLASS[item.verdict]}`}>
+            <li
+              key={watchKey(item)}
+              className={`${styles.watchCard} ${VERDICT_CLASS[item.verdict]} ${item === highlight ? styles.lit : ''}`}
+            >
               <div className={styles.watchMeta}>
                 <span className={styles.watchTime}>{span(item)}</span>
                 <span className={styles.badge}>{item.verdict}</span>
               </div>
-              <h4 className={styles.watchTitle}>{item.title}</h4>
+              <h4 className={styles.watchTitle}>
+                <button type="button" className={styles.watchButton} aria-pressed={item === highlight} onClick={() => onToggle(item)}>
+                  {item.title}
+                </button>
+              </h4>
               <p className={styles.watchText}>
                 {item.why} <span className={styles.todo}>→ {item.todo}</span>
               </p>
