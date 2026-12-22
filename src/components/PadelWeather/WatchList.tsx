@@ -37,7 +37,8 @@ export default function WatchList({ items, highlight, onToggle }: WatchListProps
                 </button>
               </h4>
               <p className={styles.watchText}>
-                {item.why} <span className={styles.todo}>→ {item.todo}</span>
+                <span className={styles.watchWhy}>{item.why} </span>
+                <span className={styles.todo}>→ {item.todo}</span>
               </p>
             </li>
           ))}

@@ -77,10 +77,11 @@ describe('parsers accept real backend responses', () => {
   it('parses humidity and glass when sent, and leaves them null when not', () => {
     const { hours } = parseDayOutlook(fixture('day-glass').body);
     expect(hours.map((h) => [h.humidityPct, h.glass])).toEqual([[98, 'WET'], [91, 'MOIST'], [64, 'DRY'], [null, 'DRY']]);
+    expect(hours.map((h) => [h.court, h.courtDryFrom])).toEqual(Array(4).fill(['DRY', null]));
     expect(watchList(hours).map((w) => w.title)).toEqual(['Glass wet', 'Glass may fog']);
 
     const older = parseDayOutlook(fixture('day-gap-tomorrow').body);
-    expect(older.hours.every((h) => h.humidityPct === null && h.glass === null)).toBe(true);
+    expect(older.hours.every((h) => h.humidityPct === null && h.glass === null && h.court === null)).toBe(true);
   });
 });
 
@@ -111,7 +112,7 @@ describe('the page against real backend responses', () => {
     expect(within(calendar).getAllByRole('button')).toHaveLength(14);
     fireEvent.click(within(calendar).getByRole('button', { name: 'Tuesday 15 December, good day' }));
     expect(await screen.findByRole('heading', { name: 'Play 07:00–14:00' })).toBeInTheDocument();
-    expect(screen.getByText('82% chance of rain, up to 4.2 mm.', { exact: false })).toBeInTheDocument();
+    expect(screen.getAllByText('82% chance of rain, up to 4.2 mm.', { exact: false })).not.toHaveLength(0);
     expect(screen.getByText('3 things to watch')).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Landers Pocket' }));
