@@ -38,6 +38,8 @@ function hour(h: number, verdict: Verdict, reasons: string[] = [], extra: Partia
     feelsLikeC: null,
     humidityPct: null,
     glass: null,
+    court: null,
+    courtDryFrom: null,
     ...extra,
   };
 }
@@ -177,8 +179,22 @@ describe('parseDayOutlook', () => {
     expect(day.hours[0].gustKmh).toBeNull();
   });
 
+  const parse = (extra: object) => parseDayOutlook({ ...body, hours: [{ ...body.hours[0], ...extra }] }).hours[0];
+
+  it.each(['DRY', 'DAMP', 'WET'])('keeps court state %s and when it dries', (court) => {
+    expect(parse({ court, courtDryFrom: '17:00' })).toMatchObject({ court, courtDryFrom: '17:00' });
+  });
+
+  it.each([
+    ['missing', {}],
+    ['unknown', { court: 'SOAKED', courtDryFrom: '5pm' }],
+    ['the wrong type', { court: 1, courtDryFrom: 1700 }],
+    ['null', { court: null, courtDryFrom: null }],
+  ])('treats court and dry time as null when %s', (_, extra) => {
+    expect(parse(extra)).toMatchObject({ verdict: 'CAUTION', court: null, courtDryFrom: null });
+  });
+
   it('keeps humidity and the glass state', () => {
-    const parse = (extra: object) => parseDayOutlook({ ...body, hours: [{ ...body.hours[0], ...extra }] }).hours[0];
     expect(parse({ humidityPct: 0, glass: 'DRY' })).toMatchObject({ humidityPct: 0, glass: 'DRY' });
     expect(parse({ humidityPct: 100, glass: 'MOIST' })).toMatchObject({ humidityPct: 100, glass: 'MOIST' });
     expect(parse({ humidityPct: null, glass: 'WET' })).toMatchObject({ humidityPct: null, glass: 'WET' });
@@ -333,6 +349,12 @@ describe('watchList', () => {
   it('says why the engine raised a low raw rain chance', () => {
     const [card] = watchList([hour(9, 'CAUTION', ['RAIN_RISK', 'ONSHORE_FLOW', 'WETTER_TREND'], { rainPct: 28 })]);
     expect(card.why).toBe('28% chance of rain. Onshore showers likely. Trending wetter.');
+  });
+
+  it('names rain on the glass, after a wet or damp court', () => {
+    const [card] = watchList([hour(7, 'CAUTION', ['GLASS_RAIN', 'WIND_OK'])]);
+    expect(card).toMatchObject({ title: 'Glass damp from rain', todo: 'Wipe the glass first.' });
+    expect(mainReason(hour(7, 'CAUTION', ['GLASS_RAIN', 'COURT_DAMP']))).toBe('COURT_DAMP');
   });
 
   it('shows wet glass under its own title, ahead of caution-level reasons', () => {

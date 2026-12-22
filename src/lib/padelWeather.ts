@@ -1,5 +1,6 @@
 import type {
   CourtLocation,
+  CourtState,
   DayOutlook,
   DayQuality,
   GlassState,
@@ -17,6 +18,7 @@ const HOUR = 60;
 const VERDICTS: Verdict[] = ['PLAY', 'CAUTION', 'CANCEL'];
 const QUALITIES: DayQuality[] = ['GOOD', 'MIXED', 'POOR'];
 const GLASS_STATES: GlassState[] = ['DRY', 'MOIST', 'WET'];
+const COURT_STATES: CourtState[] = ['DRY', 'DAMP', 'WET'];
 
 // ---------------------------------------------------------------------------
 // API base URL
@@ -63,6 +65,7 @@ const isClock = (v: unknown): v is string => isString(v) && /^\d{2}:\d{2}$/.test
 const isPercent = (v: unknown): v is number => typeof v === 'number' && v >= 0 && v <= 100;
 const isVerdict = (v: unknown): v is Verdict => VERDICTS.includes(v as Verdict);
 const isGlassState = (v: unknown): v is GlassState => GLASS_STATES.includes(v as GlassState);
+const isCourtState = (v: unknown): v is CourtState => COURT_STATES.includes(v as CourtState);
 const isLocationId = (v: unknown): v is string => isString(v) && /^[a-z0-9-]{1,40}$/.test(v);
 const finite = (v: unknown): number | null => (typeof v === 'number' && Number.isFinite(v) ? v : null);
 const text = (v: unknown): string | null => (isString(v) && v.trim() ? v : null);
@@ -161,6 +164,8 @@ function parseHour(v: unknown, where: string): WeatherHour {
     feelsLikeC: finite(v.feelsLikeC),
     humidityPct: isPercent(v.humidityPct) && Number.isInteger(v.humidityPct) ? v.humidityPct : null,
     glass: isGlassState(v.glass) ? v.glass : null,
+    court: isCourtState(v.court) ? v.court : null,
+    courtDryFrom: isClock(v.courtDryFrom) ? v.courtDryFrom : null,
   };
 }
 
@@ -428,6 +433,7 @@ const REASONS: Record<string, ReasonCopy> = {
     todo: { CAUTION: 'Keep lobs low.' },
   },
   COURT_DAMP: { title: 'Court damp', why: fixed('Still drying after rain.'), todo: { CAUTION: 'Check the court first.' } },
+  GLASS_RAIN: { title: 'Glass damp from rain', why: fixed('Rain on the glass.'), todo: { CAUTION: 'Wipe the glass first.' } },
   GLASS_FOG: { title: 'Glass may fog', why: fixed('Humid air.'), todo: { CAUTION: 'Wipe the glass first.' } },
   COMFORT_HOT: {
     title: 'Hot',
