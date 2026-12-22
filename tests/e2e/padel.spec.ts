@@ -94,7 +94,7 @@ async function mockApi(page: Page, requests: string[] = []) {
 }
 
 test.describe('Padel weather page', () => {
-  test('shows today: best window, past hours and what to watch', async ({ page }) => {
+  test('shows today: best window, past hours and what to watch', async ({ page, isMobile }) => {
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
 
@@ -105,7 +105,8 @@ test.describe('Padel weather page', () => {
     await expect(page.getByText('1 thing to watch')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Rain', exact: true })).toBeVisible();
     await expect(page.getByText('14:00–17:00')).toBeVisible();
-    await expect(page.getByText('85% chance of rain, up to 4.2 mm.')).toBeVisible();
+    // Phones show the reason in the selected hour instead of on the card.
+    await expect(page.getByText('85% chance of rain, up to 4.2 mm.')).toBeVisible({ visible: !isMobile });
     await expect(page.getByText('84% confidence')).toBeVisible();
   });
 
@@ -154,7 +155,8 @@ test.describe('Padel weather page', () => {
     await expect(page.getByRole('group', { name: 'Selected hour' }).getByRole('term')).toHaveText(['Rain', 'Temp']);
   });
 
-  test('keeps passed hours on desktop, without the phone day row', async ({ page }) => {
+  test('keeps passed hours on desktop, without the phone day row', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Desktop layout test');
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
     await expect(page.getByRole('button', { name: '07:00, already past' })).toBeVisible();
