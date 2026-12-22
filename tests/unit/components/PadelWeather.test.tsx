@@ -137,7 +137,7 @@ describe('PadelWeather', () => {
     expect(screen.getByText('16:00, PLAY')).toBeInTheDocument();
     expect(screen.getByText('20:00, no forecast')).toBeInTheDocument();
     expect(screen.getByText('1 thing to watch')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Gusty' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Strong wind' })).toBeInTheDocument();
     expect(screen.getByText('18:00–19:00')).toBeInTheDocument();
     expect(screen.getByText('Gusts 31 km/h.', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('84% confidence')).toBeInTheDocument();
@@ -252,7 +252,7 @@ describe('PadelWeather', () => {
   it('highlights a watch card’s hours until it is toggled off or an hour is picked', async () => {
     renderPage();
     await loaded();
-    const card = screen.getByRole('button', { name: 'Gusty' });
+    const card = screen.getByRole('button', { name: 'Strong wind' });
 
     fireEvent.click(card);
     expect(card).toHaveAttribute('aria-pressed', 'true');
@@ -363,20 +363,59 @@ describe('PadelWeather', () => {
     expect(entry.parentElement).toHaveTextContent('PLAY HOT CAUTION CANCEL');
   });
 
-  it('still shows a heat CAUTION from the current backend as a caution', async () => {
-    todayWith([cell(TODAY, 16, 'CAUTION', ['WIND_OK', 'COMFORT_HOT'], { tempC: 32, feelsLikeC: 35 })]);
+  it('shows a hot hour with a caution as hot and playable, and names the caution', async () => {
+    todayWith([cell(TODAY, 16, 'CAUTION', ['WIND_CAUTION', 'COMFORT_HOT'], { gustKmh: 50, tempC: 32, feelsLikeC: 35 })]);
     renderPage();
-    await screen.findByRole('heading', { name: 'Playable with care' });
+    await screen.findByRole('heading', { name: 'Play 16:00–17:00' });
 
-    const slot = hourButton('16:00, CAUTION');
-    expect(slot).toHaveClass('caution');
-    expect(slot).not.toHaveClass('hot');
-    expect(slot.querySelector('svg')).toBeNull();
-    expect(within(detail()).getByText('CAUTION')).toBeInTheDocument();
-    expect(within(detail()).getByText('32')).not.toHaveClass('hot');
+    expect(hourButton('16:00, hot but playable')).toHaveClass('hot');
+    expect(within(detail()).getByText('HOT · PLAYABLE')).toBeInTheDocument();
+    expect(within(detail()).getByText('Feels like 35°C. Also strong wind.')).toBeInTheDocument();
     const [card] = cards();
-    expect(card).toHaveClass('caution');
-    expect(card).toHaveTextContent('16:00–17:00CAUTIONHotFeels like 35°C. → Bring extra water.');
+    expect(card).toHaveClass('hot');
+    expect(card).toHaveTextContent('16:00–17:00HOT · PLAYABLEHotFeels like 35°C. Also strong wind. → Playable.');
+  });
+
+  it('names the caution hours, and cards only those, on a mostly cancelled day', async () => {
+    const wet = Array.from({ length: 14 }, (_, i) => cell(TODAY, 7 + i, 'CANCEL', ['COURT_WET']));
+    todayWith([...wet, cell(TODAY, 21, 'CAUTION', ['COURT_DAMP'])]);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Caution 21:00–22:00' })).toHaveClass('caution');
+    expect(screen.getByText('1 thing to watch')).toBeInTheDocument();
+    expect(cards()).toHaveLength(1);
+    expect(cards()[0]).toHaveTextContent('21:00–22:00CAUTIONCourt damp');
+
+    // A red hour has no card, but still says why when picked.
+    fireEvent.click(hourButton('07:00, CANCEL'));
+    expect(within(detail()).getByText('Recent rain soaked the court.')).toBeInTheDocument();
+  });
+
+  it('leaves the cards out, rather than saying all clear, when only cancelled hours are flagged', async () => {
+    todayWith([cell(TODAY, 16, 'CANCEL', ['RAIN_RISK'], { rainPct: 80 })]);
+    renderPage();
+    await screen.findByRole('heading', { name: 'Not a playing day' });
+    expect(screen.queryByRole('region', { name: 'Things to watch' })).not.toBeInTheDocument();
+    expect(screen.queryByText('Clear all day.')).not.toBeInTheDocument();
+    expect(within(detail()).getByText('80% chance of rain.')).toBeInTheDocument();
+  });
+
+  it('quotes a red hour’s own figures, not the worst of its neighbours', async () => {
+    todayWith([
+      cell(TODAY, 16, 'CANCEL', ['RAIN_RISK'], { rainPct: 75, rainMm: 1 }),
+      cell(TODAY, 17, 'CANCEL', ['RAIN_RISK'], { rainPct: 90, rainMm: 6 }),
+    ]);
+    renderPage();
+    await screen.findByRole('heading', { name: 'Not a playing day' });
+    expect(within(detail()).getByText('75% chance of rain, up to 1 mm.')).toBeInTheDocument();
+    fireEvent.click(hourButton('17:00, CANCEL'));
+    expect(within(detail()).getByText('90% chance of rain, up to 6 mm.')).toBeInTheDocument();
+  });
+
+  it('says a clear day is clear', async () => {
+    todayWith([cell(TODAY, 16, 'PLAY')]);
+    renderPage();
+    await loaded();
+    expect(screen.getByText('Clear all day.')).toBeInTheDocument();
   });
 
   it('switches court', async () => {
@@ -384,7 +423,7 @@ describe('PadelWeather', () => {
     await screen.findByRole('heading', { name: 'Play 16:00–18:00' });
     fireEvent.click(screen.getByRole('button', { name: 'Landers Pocket' }));
     expect(screen.getByRole('button', { name: 'Landers Pocket' })).toHaveAttribute('aria-pressed', 'true');
-    expect(await screen.findByRole('heading', { name: 'Playable with care' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Caution 07:00–08:00' })).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook?location=landers-pocket`);
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook/${TODAY}?location=landers-pocket`);
     expect(screen.getByText('LANDERS POCKET · BRISBANE')).toBeInTheDocument();
@@ -401,8 +440,8 @@ describe('PadelWeather', () => {
     fireEvent.click(within(dialog).getByRole('button', { name: 'Wednesday 16 December, poor day' }));
     expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
     expect(await screen.findByRole('heading', { name: 'Not a playing day' })).toBeInTheDocument();
-    // Once in the selected hour and once on its card.
-    expect(screen.getAllByText('80% chance of rain, up to 3.1 mm.')).toHaveLength(2);
+    // In the selected hour only: cancelled hours get no card.
+    expect(screen.getAllByText('80% chance of rain, up to 3.1 mm.')).toHaveLength(1);
     expect(screen.getByRole('button', { name: /Wed 16 Dec/ })).toHaveFocus();
     // Only today has past hours.
     expect(screen.queryByText(/already past/)).not.toBeInTheDocument();

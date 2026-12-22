@@ -40,15 +40,16 @@ function outlook(location: string) {
 const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
 /**
- * Today at The Gap: earlier hours have passed, so cells start at 12:00; a storm 14:00–17:00.
- * Tomorrow: rain all day. Landers Pocket: gusty all day.
+ * Today at The Gap: earlier hours have passed, so cells start at 12:00; strong wind that hour and a
+ * storm 14:00–17:00. Tomorrow: rain all day. Landers Pocket: strong wind all day.
  */
 function day(location: string, d: string) {
   const first = d === TODAY ? 12 : 7;
   const hours = [];
   for (let h = first; h < 22; h++) {
     const stormy = d === TOMORROW || (h >= 14 && h < 17);
-    const verdict = location === 'landers-pocket' ? 'CAUTION' : stormy ? 'CANCEL' : 'PLAY';
+    const windy = location === 'landers-pocket' || (d === TODAY && h === 12);
+    const verdict = location === 'landers-pocket' ? 'CAUTION' : stormy ? 'CANCEL' : windy ? 'CAUTION' : 'PLAY';
     hours.push({
       start: `${d}T${hh(h)}`,
       end: `${d}T${hh(h + 1)}`,
@@ -56,11 +57,11 @@ function day(location: string, d: string) {
       score: stormy ? 20 : 92,
       confidence: 84,
       tier: 'T2_OBS_AUGMENTED',
-      reasons: location === 'landers-pocket' ? ['WIND_CAUTION'] : stormy ? ['RAIN_RISK', 'WIND_OK'] : ['WIND_OK'],
+      reasons: location === 'landers-pocket' ? ['WIND_CAUTION'] : stormy ? ['RAIN_RISK', 'WIND_OK'] : windy ? ['WIND_CAUTION'] : ['WIND_OK'],
       rainPct: stormy ? 85 : 5,
       rainMm: stormy ? 4.2 : 0,
       windKmh: 12,
-      gustKmh: location === 'landers-pocket' ? 34 : 20,
+      gustKmh: windy ? 50 : 20,
       tempC: 27,
       feelsLikeC: 29,
       // Only The Gap sends these, so Landers Pocket covers an API without them.
@@ -100,13 +101,15 @@ test.describe('Padel weather page', () => {
 
     await expect(page.locator('h2', { hasText: 'Court Weather' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Play 17:00–22:00' })).toBeVisible();
-    await expect(page.getByText('Also 12:00–14:00')).toBeVisible();
+    await expect(page.getByText('Also 13:00–14:00')).toBeVisible();
     await expect(page.getByText('07:00, already past')).toBeAttached();
     await expect(page.getByText('1 thing to watch')).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Rain', exact: true })).toBeVisible();
-    await expect(page.getByText('14:00–17:00')).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Strong wind' })).toBeVisible();
+    // The cancelled storm hours get no card.
+    await expect(page.getByRole('heading', { name: 'Rain', exact: true })).toHaveCount(0);
+    await expect(page.getByText('12:00–13:00')).toBeVisible();
     // Phones show the reason in the selected hour instead of on the card.
-    await expect(page.getByText('85% chance of rain, up to 4.2 mm.')).toBeVisible({ visible: !isMobile });
+    await expect(page.getByText('gusts 50 km/h.')).toBeVisible({ visible: !isMobile });
     await expect(page.getByText('84% confidence')).toBeVisible();
   });
 
@@ -119,12 +122,12 @@ test.describe('Padel weather page', () => {
     await page.getByRole('button', { name: '14:00, CANCEL' }).click();
     await expect(detail).toContainText('85%');
     await expect(detail).toContainText('dry by about 17:00');
+    await expect(detail.getByText('85% chance of rain, up to 4.2 mm.')).toBeVisible();
 
-    await page.getByRole('button', { name: '18:00, PLAY' }).click();
-    const rain = page.getByRole('button', { name: 'Rain', exact: true });
-    await rain.click();
-    await expect(rain).toHaveAttribute('aria-pressed', 'true');
-    await expect(detail).toContainText('14:00–15:00');
+    const wind = page.getByRole('button', { name: 'Strong wind', exact: true });
+    await wind.click();
+    await expect(wind).toHaveAttribute('aria-pressed', 'true');
+    await expect(detail).toContainText('12:00–13:00');
   });
 
   test('shows the glass and court tiles and names wet glass as the reason', async ({ page }) => {
@@ -140,7 +143,7 @@ test.describe('Padel weather page', () => {
     await expect(detail).toContainText('64% humidity');
     await expect(detail).toContainText('good to play on');
 
-    await page.getByRole('button', { name: 'Glass wet', exact: true }).click();
+    await page.getByRole('button', { name: '12:00, CANCEL' }).click();
     await expect(detail).toContainText('98% humidity');
     await expect(detail.getByText('Condensation on the glass.')).toBeVisible();
     await expect(page.getByText('Uncertain forecast')).toHaveCount(0);
@@ -150,8 +153,8 @@ test.describe('Padel weather page', () => {
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
     await page.getByRole('button', { name: 'Landers Pocket' }).click();
-    const card = page.getByRole('list').filter({ has: page.getByRole('heading', { name: 'Gusty' }) });
-    await expect(card).toContainText('gusts 34');
+    const card = page.getByRole('list').filter({ has: page.getByRole('heading', { name: 'Strong wind' }) });
+    await expect(card).toContainText('gusts 50');
     await expect(page.getByRole('group', { name: 'Selected hour' }).getByRole('term')).toHaveText(['Rain', 'Temp']);
   });
 
@@ -171,8 +174,8 @@ test.describe('Padel weather page', () => {
     await expect(page.getByRole('heading', { name: 'Play 17:00–22:00' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Landers Pocket' }).click();
-    await expect(page.getByRole('heading', { name: 'Playable with care' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Gusty' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Caution 12:00–22:00' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Strong wind' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Landers Pocket' })).toHaveAttribute('aria-pressed', 'true');
     expect(requests).toContain('/outlook?location=landers-pocket');
     expect(requests).toContain(`/outlook/${TODAY}?location=landers-pocket`);
@@ -449,10 +452,11 @@ test.describe('Padel weather page on a hot day', () => {
     await mockApi(page);
     await page.route(`${WEATHER_API_ORIGIN}/outlook/**`, (route) => {
       const body = day('the-gap', TODAY);
+      // 14:00 also has strong wind, which the hot card has to name.
       const hours = body.hours.map((h, i) => ({
         ...h,
-        verdict: 'PLAY',
-        reasons: i < 5 ? ['WIND_OK', 'COMFORT_HOT'] : ['WIND_OK'],
+        verdict: i === 2 ? 'CAUTION' : 'PLAY',
+        reasons: [i === 2 ? 'WIND_CAUTION' : 'WIND_OK', ...(i < 5 ? ['COMFORT_HOT'] : [])],
         tempC: 34,
         feelsLikeC: i < 5 ? 38 : 30,
       }));
@@ -481,6 +485,8 @@ test.describe('Padel weather page on a hot day', () => {
     await expect(page.getByRole('heading', { name: 'Hot', exact: true })).toBeVisible();
     await expect(page.getByText('12:00–17:00')).toBeVisible();
     await expect(page.getByText('Playable. Bring extra water.')).toBeVisible();
+    // On phones too: the selected 12:00 hour would not mention the wind.
+    await expect(page.getByText('Feels like 38°C. Also strong wind.')).toBeVisible();
 
     const legend = page.locator('[class*="barLegend"]');
     await expect(legend).toHaveText(/PLAY\s+HOT\s+CAUTION\s+CANCEL/);
