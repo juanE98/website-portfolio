@@ -14,6 +14,7 @@ The site is configured with `basePath: /website-portfolio`, so the dev URL lives
 
 - `npm run dev` — start the dev server. Open **http://localhost:3000/website-portfolio** (and **/website-portfolio/fpl** for the FPL page). Hot-reload is on for source changes.
 - `npm run dev -- -H 0.0.0.0` — host on your local network instead of localhost.
+- `npm run dev:local` — dev server on **http://localhost:3100/website-portfolio** reading a weather API on `localhost:8787`. Start that from the padel-platform repository with `./services/weather/local.sh` (see "Run locally" in its weather README). Stop `npm run dev` in the same folder first.
 
 If the browser still shows old content after pulling new changes, clear the Next cache: `rm -rf .next` and restart the dev server.
 

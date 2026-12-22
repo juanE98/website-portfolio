@@ -50,6 +50,17 @@ describe('weatherApiBase', () => {
     expect(weatherApiOrigin('https://api.example.com/prod/')).toBe('https://api.example.com');
   });
 
+  it.each(['http://localhost:8787', 'http://127.0.0.1:8787'])('accepts %p outside production only', (raw) => {
+    expect(weatherApiBase(raw)).toBe(raw);
+    const env = jest.replaceProperty(process.env, 'NODE_ENV', 'production');
+    try {
+      expect(weatherApiBase(raw)).toBeNull();
+      expect(weatherApiOrigin(raw)).toBeNull();
+    } finally {
+      env.restore();
+    }
+  });
+
   it('is null when the env var is unset', () => {
     const saved = process.env.NEXT_PUBLIC_WEATHER_API_URL;
     delete process.env.NEXT_PUBLIC_WEATHER_API_URL;
@@ -61,7 +72,7 @@ describe('weatherApiBase', () => {
     }
   });
 
-  it.each(['', 'http://api.example.com', 'not a url', 'https://api.example.com/?x=1', 'https://u:p@api.example.com'])(
+  it.each(['', 'http://api.example.com', 'http://localhost.example.com', 'not a url', 'https://api.example.com/?x=1', 'https://u:p@api.example.com'])(
     'rejects %p',
     (raw) => {
       expect(weatherApiBase(raw)).toBeNull();
