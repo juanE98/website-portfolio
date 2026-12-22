@@ -4,6 +4,7 @@ import {
   dayLabel,
   defaultHour,
   headline,
+  lookOf,
   mainReason,
   monthLabel,
   OutlookError,
@@ -265,7 +266,7 @@ describe('timeline', () => {
   it('marks hours before the first returned one as past, only today', () => {
     const hours = [hour(16, 'PLAY'), hour(17, 'CAUTION')];
     const today = timeline(hours, true);
-    expect(today.find((s) => s.start === 15 * 60)).toEqual({ start: 900, verdict: null, past: true });
+    expect(today.find((s) => s.start === 15 * 60)).toEqual({ start: 900, verdict: null, look: null, past: true });
     expect(today.find((s) => s.start === 17 * 60)?.verdict).toBe('CAUTION');
     expect(today.find((s) => s.start === 18 * 60)?.past).toBe(false);
     expect(timeline(hours, false).some((s) => s.past)).toBe(false);
@@ -337,7 +338,7 @@ describe('watchList', () => {
       hour(19, 'CAUTION', ['WIND_CAUTION'], { windKmh: 14, gustKmh: 32 }),
       hour(20, 'CAUTION', ['COMFORT_HOT'], { tempC: 31, feelsLikeC: 35 }),
     ]);
-    expect(items.map((i) => [i.verdict, i.title, i.from / 60, i.to / 60, i.why, i.todo])).toEqual([
+    expect(items.map((i) => [i.look, i.title, i.from / 60, i.to / 60, i.why, i.todo])).toEqual([
       ['CAUTION', 'Rain', 13, 14, '35% chance of rain, up to 0.4 mm.', 'Have a backup time.'],
       ['CANCEL', 'Rain', 14, 16, '80% chance of rain, up to 4.2 mm.', 'Don’t play.'],
       ['CANCEL', 'Court wet', 16, 17, 'Recent rain soaked the court.', 'Don’t play.'],
@@ -385,6 +386,81 @@ describe('watchList', () => {
 
   it('is empty on a clear day', () => {
     expect(watchList([hour(7, 'PLAY')])).toEqual([]);
+  });
+});
+
+describe('hot but playable', () => {
+  const HEAT = ['WIND_OK', 'COMFORT_HOT'];
+  const hot = (h: number, feelsLikeC = 35, reasons = HEAT) => hour(h, 'PLAY', reasons, { feelsLikeC });
+
+  it.each<[Verdict, string[], string]>([
+    ['PLAY', HEAT, 'HOT'],
+    ['PLAY', ['WIND_OK'], 'PLAY'],
+    ['CAUTION', ['WIND_CAUTION', 'COMFORT_HOT'], 'CAUTION'],
+    ['CANCEL', ['RAIN_RISK', 'COMFORT_HOT'], 'CANCEL'],
+  ])('shows a %s hour with %p as %s', (verdict, reasons, look) => {
+    expect(lookOf(hour(12, verdict, reasons))).toBe(look);
+  });
+
+  it('puts the look on the hour bar beside the verdict', () => {
+    const slots = timeline([hour(7, 'PLAY'), hot(8), hour(9, 'CAUTION', HEAT)], false);
+    expect(slots.slice(0, 4).map((s) => [s.verdict, s.look])).toEqual([
+      ['PLAY', 'PLAY'],
+      ['PLAY', 'HOT'],
+      ['CAUTION', 'CAUTION'],
+      [null, null],
+    ]);
+  });
+
+  it('makes one card for back-to-back hot hours, with the highest feels-like', () => {
+    const items = watchList([hot(12, 34), hot(13, 36), hot(14, 35), hour(15, 'PLAY'), hot(16, 34)]);
+    const card = { look: 'HOT', reason: 'COMFORT_HOT', title: 'Hot', todo: 'Playable. Bring extra water.' };
+    expect(items).toEqual([
+      { ...card, from: 720, to: 900, why: 'Feels like 36°C.' },
+      { ...card, from: 960, to: 1020, why: 'Feels like 34°C.' },
+    ]);
+  });
+
+  it('uses only the heat copy, whatever else a playable hour lists', () => {
+    const [card, ...rest] = watchList([hot(12, 35, ['RAIN_RISK', 'COMFORT_HOT', 'MODEL_DISAGREEMENT'])]);
+    expect(rest).toEqual([]);
+    expect(card).toMatchObject({ reason: 'COMFORT_HOT', title: 'Hot', why: 'Feels like 35°C.' });
+  });
+
+  it('leaves the current backend’s CAUTION for heat as it was', () => {
+    const items = watchList([hour(13, 'CAUTION', [...HEAT, 'MODEL_DISAGREEMENT'], { feelsLikeC: 35 })]);
+    expect(items).toEqual([
+      {
+        look: 'CAUTION',
+        reason: 'COMFORT_HOT',
+        from: 780,
+        to: 840,
+        title: 'Hot',
+        why: 'Feels like 35°C. Models disagree.',
+        todo: 'Bring extra water.',
+      },
+    ]);
+  });
+
+  it('keeps cards apart where the look changes, and a worse hour under its own reason', () => {
+    const items = watchList([
+      hour(12, 'CAUTION', HEAT, { feelsLikeC: 35 }),
+      hot(13, 36),
+      hour(14, 'CAUTION', ['WIND_CAUTION', 'COMFORT_HOT'], { gustKmh: 32 }),
+      hour(15, 'CANCEL', ['RAIN_RISK', 'COMFORT_HOT'], { rainPct: 80 }),
+    ]);
+    expect(items.map((i) => [i.look, i.title, i.from / 60, i.to / 60])).toEqual([
+      ['CAUTION', 'Hot', 12, 13],
+      ['HOT', 'Hot', 13, 14],
+      ['CAUTION', 'Gusty', 14, 15],
+      ['CANCEL', 'Rain', 15, 16],
+    ]);
+  });
+
+  it('counts hot hours as play, in the headline and the first hour shown', () => {
+    const ws = windows([hour(12, 'PLAY'), hot(13), hour(14, 'PLAY')]);
+    expect(headline(ws)).toEqual({ verdict: 'PLAY', text: 'Play 12:00–15:00', also: null });
+    expect(defaultHour(ws)).toBe(720);
   });
 });
 

@@ -285,21 +285,35 @@ export const playableHours = (hours: WeatherHour[], play: PlayHours = DEFAULT_PL
     .filter((h) => minutesOf(h.start) >= play.start && minutesOf(h.end) <= play.end)
     .sort((a, b) => minutesOf(a.start) - minutesOf(b.start));
 
+export type Look = Verdict | 'HOT';
+
+/** How an hour is shown, and the only place that decides HOT: a playable hour with a heat notice. */
+export const lookOf = (hour: WeatherHour): Look =>
+  hour.verdict === 'PLAY' && hour.reasons.includes('COMFORT_HOT') ? 'HOT' : hour.verdict;
+
+export const lookLabel = (look: Look): string => (look === 'HOT' ? 'HOT · PLAYABLE' : look);
+
 export interface TimelineSlot {
   start: number;
   verdict: Verdict | null;
+  look: Look | null;
   /** Today only: the hour has started, so the API no longer returns it. */
   past: boolean;
 }
 
 /** One slot per hour of the play window. */
 export function timeline(hours: WeatherHour[], isToday: boolean, play: PlayHours = DEFAULT_PLAY_HOURS): TimelineSlot[] {
-  const byStart = new Map(playableHours(hours, play).map((h) => [minutesOf(h.start), h.verdict]));
+  const byStart = new Map(playableHours(hours, play).map((h) => [minutesOf(h.start), h]));
   const firstReturned = byStart.size ? Math.min(...byStart.keys()) : Infinity;
   const slots: TimelineSlot[] = [];
   for (let start = play.start; start + HOUR <= play.end; start += HOUR) {
-    const verdict = byStart.get(start) ?? null;
-    slots.push({ start, verdict, past: isToday && verdict === null && start < firstReturned });
+    const hour = byStart.get(start);
+    slots.push({
+      start,
+      verdict: hour?.verdict ?? null,
+      look: hour ? lookOf(hour) : null,
+      past: isToday && !hour && start < firstReturned,
+    });
   }
   return slots;
 }
@@ -363,7 +377,7 @@ export function defaultHour(ws: TimeWindow[]): number | null {
 }
 
 // ---------------------------------------------------------------------------
-// What to watch: caution and cancel stretches with a plain reason
+// What to watch: hot, caution and cancel stretches with a plain reason
 // ---------------------------------------------------------------------------
 
 /** Worst values across a stretch of hours; null when the API gave none. */
@@ -379,7 +393,7 @@ interface Stretch {
 interface ReasonCopy {
   title: string;
   why: (s: Stretch) => string;
-  todo: { CAUTION: string; CANCEL?: string };
+  todo: { CAUTION: string; CANCEL?: string; HOT?: string };
 }
 
 const fixed = (s: string) => () => s;
@@ -441,7 +455,7 @@ const REASONS: Record<string, ReasonCopy> = {
   COMFORT_HOT: {
     title: 'Hot',
     why: (s) => (s.hottest != null ? `Feels like ${s.hottest}°C.` : 'High heat on court.'),
-    todo: { CAUTION: 'Bring extra water.' },
+    todo: { CAUTION: 'Bring extra water.', HOT: 'Playable. Bring extra water.' },
   },
   COMFORT_COLD: {
     title: 'Cold',
@@ -461,7 +475,7 @@ export function mainReason(hour: WeatherHour): string {
 }
 
 export interface WatchItem {
-  verdict: Exclude<Verdict, 'PLAY'>;
+  look: Exclude<Look, 'PLAY'>;
   reason: string;
   from: number;
   to: number;
@@ -489,17 +503,18 @@ const maxOf = (a: number | null, b: number | null) => (a == null ? b : b == null
 const minOf = (a: number | null, b: number | null) => (a == null ? b : b == null ? a : Math.min(a, b));
 const feels = (h: WeatherHour) => h.feelsLikeC ?? h.tempC;
 
-/** Caution and cancel hours grouped into back-to-back runs with the same verdict and reason. */
+/** Every hour not shown as PLAY, grouped into back-to-back runs with the same look and reason. */
 export function watchList(hours: WeatherHour[], play?: PlayHours): WatchItem[] {
-  const runs: { verdict: Exclude<Verdict, 'PLAY'>; reason: string; from: number; to: number; stretch: Stretch; seen: Set<string> }[] = [];
+  const runs: { look: WatchItem['look']; reason: string; from: number; to: number; stretch: Stretch; seen: Set<string> }[] = [];
   for (const h of playableHours(hours, play)) {
-    if (h.verdict === 'PLAY') continue;
-    const reason = mainReason(h);
+    const look = lookOf(h);
+    if (look === 'PLAY') continue;
+    const reason = look === 'HOT' ? 'COMFORT_HOT' : mainReason(h);
     const start = minutesOf(h.start);
     let run = runs[runs.length - 1];
-    if (!run || run.verdict !== h.verdict || run.reason !== reason || run.to !== start) {
+    if (!run || run.look !== look || run.reason !== reason || run.to !== start) {
       run = {
-        verdict: h.verdict,
+        look,
         reason,
         from: start,
         to: start,
@@ -520,21 +535,22 @@ export function watchList(hours: WeatherHour[], play?: PlayHours): WatchItem[] {
     h.reasons.forEach((r) => run.seen.add(r));
   }
 
-  return runs.map(({ verdict, reason, from, to, stretch, seen }) => {
+  return runs.map(({ look, reason, from, to, stretch, seen }) => {
     const copy = REASONS[reason] ?? UNCERTAIN;
     // The engine raises the rain chance for these, so a card can show a low raw chance; say why.
     let extra = '';
     if (reason === 'RAIN_RISK' && seen.has('ONSHORE_FLOW')) extra += ' Onshore showers likely.';
     if (reason === 'RAIN_RISK' && seen.has('WETTER_TREND')) extra += ' Trending wetter.';
-    if (seen.has('MODEL_DISAGREEMENT') && reason !== 'MODEL_DISAGREEMENT') extra += ' Models disagree.';
+    // Playable hours, hot ones included, say nothing about the models.
+    if (look !== 'HOT' && seen.has('MODEL_DISAGREEMENT') && reason !== 'MODEL_DISAGREEMENT') extra += ' Models disagree.';
     return {
-      verdict,
+      look,
       reason,
       from,
       to,
       title: copy.title,
       why: copy.why(stretch) + extra,
-      todo: copy.todo[verdict] ?? copy.todo.CAUTION,
+      todo: copy.todo[look] ?? copy.todo.CAUTION,
     };
   });
 }

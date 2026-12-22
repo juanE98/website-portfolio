@@ -1,7 +1,7 @@
-import { span, WatchItem } from '@/lib/padelWeather';
+import { lookLabel, span, WatchItem } from '@/lib/padelWeather';
 import styles from './PadelWeather.module.scss';
 
-const VERDICT_CLASS = { CAUTION: styles.caution, CANCEL: styles.cancel };
+const LOOK_CLASS = { HOT: styles.hot, CAUTION: styles.caution, CANCEL: styles.cancel };
 
 export const watchKey = (item: WatchItem): string => `${item.from}-${item.reason}`;
 
@@ -25,11 +25,11 @@ export default function WatchList({ items, highlight, onToggle }: WatchListProps
           {items.map((item) => (
             <li
               key={watchKey(item)}
-              className={`${styles.watchCard} ${VERDICT_CLASS[item.verdict]} ${item === highlight ? styles.lit : ''}`}
+              className={`${styles.watchCard} ${LOOK_CLASS[item.look]} ${item === highlight ? styles.lit : ''}`}
             >
               <div className={styles.watchMeta}>
                 <span className={styles.watchTime}>{span(item)}</span>
-                <span className={styles.badge}>{item.verdict}</span>
+                <span className={styles.badge}>{lookLabel(item.look)}</span>
               </div>
               <h4 className={styles.watchTitle}>
                 <button type="button" className={styles.watchButton} aria-pressed={item === highlight} onClick={() => onToggle(item)}>

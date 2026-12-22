@@ -7,6 +7,7 @@ import {
   defaultHour,
   Headline,
   headline,
+  lookOf,
   minutesOf,
   playableHours,
   timeline,
@@ -55,7 +56,11 @@ function DayPlan({ head, hours, play, isToday, confidence }: DayPlanProps) {
   const selected = at(picked) ?? at(defaultHour(windows(hours, play))) ?? hours[0];
   const highlight = items.find((i) => watchKey(i) === lit);
   const selectedStart = minutesOf(selected.start);
-  const watch = items.find((i) => selectedStart >= i.from && selectedStart < i.to);
+  // A hot hour is quoted on its own: its run's highest feels-like could disagree with its Temp tile.
+  const watch =
+    lookOf(selected) === 'HOT'
+      ? watchList([selected], play)[0]
+      : items.find((i) => selectedStart >= i.from && selectedStart < i.to);
 
   return (
     <>
