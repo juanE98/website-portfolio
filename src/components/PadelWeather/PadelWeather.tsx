@@ -7,7 +7,6 @@ import {
   defaultHour,
   Headline,
   headline,
-  lookOf,
   minutesOf,
   playableHours,
   timeline,
@@ -50,17 +49,15 @@ interface DayPlanProps {
 function DayPlan({ head, hours, play, isToday, confidence }: DayPlanProps) {
   const [picked, setPicked] = useState<number | null>(null);
   const [lit, setLit] = useState<string | null>(null);
-  const items = watchList(hours, play);
+  const flagged = watchList(hours, play);
+  // Cancelled hours get no card: the bar shows them, and the selected hour says why.
+  const items = flagged.filter((i) => i.look !== 'CANCEL');
   const at = (start: number | null) => hours.find((h) => minutesOf(h.start) === start);
   // A background refresh can drop the picked hour or highlighted card; both then fall away.
   const selected = at(picked) ?? at(defaultHour(windows(hours, play))) ?? hours[0];
   const highlight = items.find((i) => watchKey(i) === lit);
-  const selectedStart = minutesOf(selected.start);
-  // A hot hour is quoted on its own: its run's highest feels-like could disagree with its Temp tile.
-  const watch =
-    lookOf(selected) === 'HOT'
-      ? watchList([selected], play)[0]
-      : items.find((i) => selectedStart >= i.from && selectedStart < i.to);
+  // The selected hour is quoted on its own: a run's worst figures could disagree with its tiles.
+  const watch = watchList([selected], play)[0];
 
   return (
     <>
@@ -77,15 +74,18 @@ function DayPlan({ head, hours, play, isToday, confidence }: DayPlanProps) {
           setLit(null);
         }}
       />
-      <WatchList
-        items={items}
-        highlight={highlight}
-        onToggle={(item) => {
-          if (item === highlight) return setLit(null);
-          setLit(watchKey(item));
-          setPicked(item.from);
-        }}
-      />
+      {/* With only cancelled hours flagged, the list would wrongly say the day is clear. */}
+      {(items.length > 0 || flagged.length === 0) && (
+        <WatchList
+          items={items}
+          highlight={highlight}
+          onToggle={(item) => {
+            if (item === highlight) return setLit(null);
+            setLit(watchKey(item));
+            setPicked(item.from);
+          }}
+        />
+      )}
     </>
   );
 }

@@ -112,8 +112,10 @@ describe('the page against real backend responses', () => {
     expect(within(calendar).getAllByRole('button')).toHaveLength(14);
     fireEvent.click(within(calendar).getByRole('button', { name: 'Tuesday 15 December, good day' }));
     expect(await screen.findByRole('heading', { name: 'Play 07:00–14:00' })).toBeInTheDocument();
-    expect(screen.getAllByText('82% chance of rain, up to 4.2 mm.', { exact: false })).not.toHaveLength(0);
-    expect(screen.getByText('3 things to watch')).toBeInTheDocument();
+    // Only the foggy glass gets a card; the rained-out hours say why when picked.
+    expect(screen.getByText('1 thing to watch')).toBeInTheDocument();
+    fireEvent.click(screen.getByRole('button', { name: '14:00, CANCEL' }));
+    expect(screen.getByText('82% chance of rain, up to 4.2 mm.', { exact: false })).toBeInTheDocument();
 
     fireEvent.click(screen.getByRole('button', { name: 'Landers Pocket' }));
     expect(await screen.findByRole('heading', { name: 'Play 07:00–12:00' })).toBeInTheDocument();
@@ -123,7 +125,7 @@ describe('the page against real backend responses', () => {
   it('names wet glass as the reason for a cancelled hour', async () => {
     mockApi((url) => (url.pathname === '/outlook' ? route(url) : fixture('day-glass')));
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'Glass wet' })).toBeInTheDocument();
+    fireEvent.click(await screen.findByRole('button', { name: '17:00, CANCEL' }));
     expect(screen.getByText('Condensation on the glass.', { exact: false })).toBeInTheDocument();
     expect(screen.queryByText('Uncertain forecast')).not.toBeInTheDocument();
   });
