@@ -349,19 +349,20 @@ export interface Headline {
   also: string | null;
 }
 
+/** Names the longest window to play in, or failing that the longest to take care in. */
 export function headline(ws: TimeWindow[]): Headline {
-  const plays = ws
-    .filter((w) => w.verdict === 'PLAY')
-    .sort((a, b) => b.to - b.from - (a.to - a.from) || a.from - b.from);
-  if (plays.length) {
-    const others = plays.slice(1).sort((a, b) => a.from - b.from);
+  for (const [verdict, word] of [['PLAY', 'Play'], ['CAUTION', 'Caution']] as const) {
+    const [longest, ...others] = ws
+      .filter((w) => w.verdict === verdict)
+      .sort((a, b) => b.to - b.from - (a.to - a.from) || a.from - b.from);
+    if (!longest) continue;
+    others.sort((a, b) => a.from - b.from);
     return {
-      verdict: 'PLAY',
-      text: `Play ${span(plays[0])}`,
+      verdict,
+      text: `${word} ${span(longest)}`,
       also: others.length ? `Also ${others.map(span).join(', ')}` : null,
     };
   }
-  if (ws.some((w) => w.verdict === 'CAUTION')) return { verdict: 'CAUTION', text: 'Playable with care', also: null };
   return { verdict: 'CANCEL', text: 'Not a playing day', also: null };
 }
 

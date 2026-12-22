@@ -300,8 +300,12 @@ describe('windows and headline', () => {
     expect(headline(windows(day))).toEqual({ verdict: 'PLAY', text: 'Play 07:00–10:00', also: 'Also 11:00–12:00' });
   });
 
+  it('names the longest caution window when nothing is clear to play', () => {
+    const ws = windows([hour(7, 'CAUTION'), hour(9, 'CANCEL'), hour(12, 'CAUTION'), hour(13, 'CAUTION'), hour(20, 'CAUTION')]);
+    expect(headline(ws)).toEqual({ verdict: 'CAUTION', text: 'Caution 12:00–14:00', also: 'Also 07:00–08:00, 20:00–21:00' });
+  });
+
   it('falls back when nothing is playable', () => {
-    expect(headline(windows([hour(7, 'CAUTION')])).text).toBe('Playable with care');
     expect(headline(windows([hour(7, 'CANCEL')])).text).toBe('Not a playing day');
     expect(headline([]).text).toBe('Not a playing day');
   });

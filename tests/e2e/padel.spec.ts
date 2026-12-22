@@ -171,7 +171,7 @@ test.describe('Padel weather page', () => {
     await expect(page.getByRole('heading', { name: 'Play 17:00–22:00' })).toBeVisible();
 
     await page.getByRole('button', { name: 'Landers Pocket' }).click();
-    await expect(page.getByRole('heading', { name: 'Playable with care' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Caution 12:00–22:00' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Strong wind' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Landers Pocket' })).toHaveAttribute('aria-pressed', 'true');
     expect(requests).toContain('/outlook?location=landers-pocket');

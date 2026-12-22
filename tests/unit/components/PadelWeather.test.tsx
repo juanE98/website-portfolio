@@ -381,7 +381,7 @@ describe('PadelWeather', () => {
     await screen.findByRole('heading', { name: 'Play 16:00–18:00' });
     fireEvent.click(screen.getByRole('button', { name: 'Landers Pocket' }));
     expect(screen.getByRole('button', { name: 'Landers Pocket' })).toHaveAttribute('aria-pressed', 'true');
-    expect(await screen.findByRole('heading', { name: 'Playable with care' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Caution 07:00–08:00' })).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook?location=landers-pocket`);
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook/${TODAY}?location=landers-pocket`);
     expect(screen.getByText('LANDERS POCKET · BRISBANE')).toBeInTheDocument();
