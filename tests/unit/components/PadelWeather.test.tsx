@@ -311,6 +311,74 @@ describe('PadelWeather', () => {
     expect(within(dialog).getByRole('button', { name: 'Tuesday 15 December, no hours left' })).toBeInTheDocument();
   });
 
+  const cards = () => within(screen.getByRole('region', { name: 'Things to watch' })).getAllByRole('listitem');
+
+  it('shows a hot but playable hour with its own label, icon and wording', async () => {
+    todayWith([
+      cell(TODAY, 12, 'PLAY', [], { tempC: 29, feelsLikeC: 31 }),
+      cell(TODAY, 13, 'PLAY', ['WIND_OK', 'COMFORT_HOT'], { tempC: 33, feelsLikeC: 36 }),
+    ]);
+    renderPage();
+    // The headline counts it as play.
+    expect(await screen.findByRole('heading', { name: 'Play 12:00–14:00' })).toHaveClass('play');
+
+    expect(hourButton('12:00, PLAY').querySelector('svg')).toBeNull();
+    expect(within(detail()).getByText('29')).not.toHaveClass('hot');
+    const hot = hourButton('13:00, hot but playable');
+    expect(hot).toHaveClass('hot');
+    expect(hot.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
+
+    fireEvent.click(hot);
+    expect(detail()).toHaveClass('hot');
+    expect(within(detail()).getByText('HOT · PLAYABLE')).toBeInTheDocument();
+    expect(within(detail()).getByText('Feels like 36°C.')).toBeInTheDocument();
+    expect(within(detail()).getByText('33')).toHaveClass('value', 'hot');
+
+    expect(screen.getByText('1 thing to watch')).toBeInTheDocument();
+    const [card] = cards();
+    expect(card).toHaveClass('hot');
+    expect(card).toHaveTextContent('13:00–14:00HOT · PLAYABLEHotFeels like 36°C. → Playable. Bring extra water.');
+  });
+
+  it('quotes a hot hour’s own feels-like under its time, and the run’s highest on the card', async () => {
+    todayWith([
+      cell(TODAY, 12, 'PLAY', ['COMFORT_HOT'], { tempC: 33, feelsLikeC: 36 }),
+      cell(TODAY, 13, 'PLAY', ['COMFORT_HOT'], { tempC: 35, feelsLikeC: 38 }),
+    ]);
+    renderPage();
+    await screen.findByRole('heading', { name: 'Play 12:00–14:00' });
+    expect(within(detail()).getByText('Feels like 36°C.')).toBeInTheDocument();
+    expect(cards()[0]).toHaveTextContent('12:00–14:00HOT · PLAYABLEHotFeels like 38°C.');
+
+    fireEvent.click(hourButton('13:00, hot but playable'));
+    expect(within(detail()).getByText('Feels like 38°C.')).toBeInTheDocument();
+  });
+
+  it('lists HOT second in the legend, with the sun icon', async () => {
+    renderPage();
+    await loaded();
+    const entry = screen.getByText('HOT');
+    expect(entry.querySelector('svg')).toBeInTheDocument();
+    expect(entry.parentElement).toHaveAttribute('aria-hidden', 'true');
+    expect(entry.parentElement).toHaveTextContent('PLAY HOT CAUTION CANCEL');
+  });
+
+  it('still shows a heat CAUTION from the current backend as a caution', async () => {
+    todayWith([cell(TODAY, 16, 'CAUTION', ['WIND_OK', 'COMFORT_HOT'], { tempC: 32, feelsLikeC: 35 })]);
+    renderPage();
+    await screen.findByRole('heading', { name: 'Playable with care' });
+
+    const slot = hourButton('16:00, CAUTION');
+    expect(slot).toHaveClass('caution');
+    expect(slot).not.toHaveClass('hot');
+    expect(slot.querySelector('svg')).toBeNull();
+    expect(within(detail()).getByText('CAUTION')).toBeInTheDocument();
+    expect(within(detail()).getByText('32')).not.toHaveClass('hot');
+    const [card] = cards();
+    expect(card).toHaveClass('caution');
+    expect(card).toHaveTextContent('16:00–17:00CAUTIONHotFeels like 35°C. → Bring extra water.');
+  });
+
   it('switches court', async () => {
     renderPage();
     await screen.findByRole('heading', { name: 'Play 16:00–18:00' });

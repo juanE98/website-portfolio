@@ -442,3 +442,79 @@ test.describe('Text stays inside its box on phones', () => {
     });
   }
 });
+
+test.describe('Padel weather page on a hot day', () => {
+  /** The Gap, hot from 12:00 to 17:00 and mild after. */
+  async function mockHotDay(page: Page) {
+    await mockApi(page);
+    await page.route(`${WEATHER_API_ORIGIN}/outlook/**`, (route) => {
+      const body = day('the-gap', TODAY);
+      const hours = body.hours.map((h, i) => ({
+        ...h,
+        verdict: 'PLAY',
+        reasons: i < 5 ? ['WIND_OK', 'COMFORT_HOT'] : ['WIND_OK'],
+        tempC: 34,
+        feelsLikeC: i < 5 ? 38 : 30,
+      }));
+      return json(route, 200, { ...body, hours });
+    });
+  }
+
+  const ORANGE = 'rgb(251, 146, 60)';
+
+  test('shows hot hours as playable, with their own label, icon and card', async ({ page }) => {
+    await mockHotDay(page);
+    await page.goto('/website-portfolio/padel');
+
+    await expect(page.getByRole('heading', { name: 'Play 12:00–22:00' })).toBeVisible();
+    const hot = page.getByRole('button', { name: '12:00, hot but playable' });
+    await expect(hot).toHaveCSS('border-top-color', ORANGE);
+    await expect(hot).toHaveCSS('border-top-style', 'solid');
+    await expect(hot.locator('svg')).toBeVisible();
+    await expect(page.getByRole('button', { name: '17:00, PLAY' }).locator('svg')).toHaveCount(0);
+
+    const detail = page.getByRole('group', { name: 'Selected hour' });
+    await expect(detail.getByText('HOT · PLAYABLE')).toBeVisible();
+    await expect(detail.getByText('Feels like 38°C.')).toBeVisible();
+    await expect(detail.getByText('34°')).toHaveCSS('color', ORANGE);
+
+    await expect(page.getByRole('heading', { name: 'Hot', exact: true })).toBeVisible();
+    await expect(page.getByText('12:00–17:00')).toBeVisible();
+    await expect(page.getByText('Playable. Bring extra water.')).toBeVisible();
+
+    const legend = page.locator('[class*="barLegend"]');
+    await expect(legend).toHaveText(/PLAY\s+HOT\s+CAUTION\s+CANCEL/);
+    await expect(legend.locator('svg')).toBeVisible();
+  });
+
+  for (const width of [320, 375, 430, 768, 769, 1024, 1280]) {
+    test(`keeps a hot day inside the screen at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 812 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await mockHotDay(page);
+      await page.goto('/website-portfolio/padel');
+      await expect(page.getByRole('heading', { name: 'Play 12:00–22:00' })).toBeVisible();
+      expect(await crossingText(page, width)).toEqual([]);
+      // The page hides sideways overflow, so measure the boxes themselves.
+      const outside = await page
+        .locator('[class*="slot"], [class*="detail"], [class*="watchCard"], [class*="barLegend"] > span')
+        .evaluateAll(
+          (els, width) =>
+            els
+              .map((el) => ({ name: el.className, box: el.getBoundingClientRect() }))
+              .filter(({ box }) => box.width > 0 && (box.left < 0 || box.right > width))
+              .map(({ name }) => name),
+          width,
+        );
+      expect(outside).toEqual([]);
+      // The sun sits inside its hour, clear of the label.
+      const hot = page.getByRole('button', { name: '13:00, hot but playable' });
+      const [slot, sun, label] = await Promise.all(
+        [hot, hot.locator('svg'), hot.locator('[class*="slotHour"]')].map(async (l) => (await l.boundingBox())!),
+      );
+      expect(sun.y).toBeGreaterThanOrEqual(slot.y);
+      expect(sun.y + sun.height).toBeLessThanOrEqual(label.y);
+      expect(Math.abs(sun.x + sun.width / 2 - (slot.x + slot.width / 2))).toBeLessThanOrEqual(1);
+    });
+  }
+});
