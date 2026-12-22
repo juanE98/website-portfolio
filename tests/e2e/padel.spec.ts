@@ -449,10 +449,11 @@ test.describe('Padel weather page on a hot day', () => {
     await mockApi(page);
     await page.route(`${WEATHER_API_ORIGIN}/outlook/**`, (route) => {
       const body = day('the-gap', TODAY);
+      // 14:00 also has strong wind, which the hot card has to name.
       const hours = body.hours.map((h, i) => ({
         ...h,
-        verdict: 'PLAY',
-        reasons: i < 5 ? ['WIND_OK', 'COMFORT_HOT'] : ['WIND_OK'],
+        verdict: i === 2 ? 'CAUTION' : 'PLAY',
+        reasons: [i === 2 ? 'WIND_CAUTION' : 'WIND_OK', ...(i < 5 ? ['COMFORT_HOT'] : [])],
         tempC: 34,
         feelsLikeC: i < 5 ? 38 : 30,
       }));
@@ -481,6 +482,8 @@ test.describe('Padel weather page on a hot day', () => {
     await expect(page.getByRole('heading', { name: 'Hot', exact: true })).toBeVisible();
     await expect(page.getByText('12:00–17:00')).toBeVisible();
     await expect(page.getByText('Playable. Bring extra water.')).toBeVisible();
+    // On phones too: the selected 12:00 hour would not mention the wind.
+    await expect(page.getByText('Feels like 38°C. Also strong wind.')).toBeVisible();
 
     const legend = page.locator('[class*="barLegend"]');
     await expect(legend).toHaveText(/PLAY\s+HOT\s+CAUTION\s+CANCEL/);

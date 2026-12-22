@@ -363,20 +363,17 @@ describe('PadelWeather', () => {
     expect(entry.parentElement).toHaveTextContent('PLAY HOT CAUTION CANCEL');
   });
 
-  it('still shows a heat CAUTION from the current backend as a caution', async () => {
-    todayWith([cell(TODAY, 16, 'CAUTION', ['WIND_OK', 'COMFORT_HOT'], { tempC: 32, feelsLikeC: 35 })]);
+  it('shows a hot hour with a caution as hot and playable, and names the caution', async () => {
+    todayWith([cell(TODAY, 16, 'CAUTION', ['WIND_CAUTION', 'COMFORT_HOT'], { gustKmh: 50, tempC: 32, feelsLikeC: 35 })]);
     renderPage();
-    await screen.findByRole('heading', { name: 'Playable with care' });
+    await screen.findByRole('heading', { name: 'Play 16:00–17:00' });
 
-    const slot = hourButton('16:00, CAUTION');
-    expect(slot).toHaveClass('caution');
-    expect(slot).not.toHaveClass('hot');
-    expect(slot.querySelector('svg')).toBeNull();
-    expect(within(detail()).getByText('CAUTION')).toBeInTheDocument();
-    expect(within(detail()).getByText('32')).not.toHaveClass('hot');
+    expect(hourButton('16:00, hot but playable')).toHaveClass('hot');
+    expect(within(detail()).getByText('HOT · PLAYABLE')).toBeInTheDocument();
+    expect(within(detail()).getByText('Feels like 35°C. Also strong wind.')).toBeInTheDocument();
     const [card] = cards();
-    expect(card).toHaveClass('caution');
-    expect(card).toHaveTextContent('16:00–17:00CAUTIONHotFeels like 35°C. → Bring extra water.');
+    expect(card).toHaveClass('hot');
+    expect(card).toHaveTextContent('16:00–17:00HOT · PLAYABLEHotFeels like 35°C. Also strong wind. → Playable.');
   });
 
   it('switches court', async () => {

@@ -1011,6 +1011,11 @@ $hatch: repeating-linear-gradient(135deg, var(--verdict) 0 2px, transparent 2px 
   .watchWhy {
     display: none;
   }
+
+  // A hot card can cover hours with other cautions, and only this line names them.
+  .watchCard.hot .watchWhy {
+    display: inline;
+  }
 }
 
 @media (max-width: 480px) {
