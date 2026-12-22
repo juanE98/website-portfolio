@@ -414,8 +414,9 @@ const UNCERTAIN: ReasonCopy = {
 
 /**
  * Ordered by how decisive a reason is. ponytail: the API lists reasons but not which one set the
- * verdict, so a stretch is shown under the first listed reason in this order. WIND_CANCEL,
- * COURT_WET and GLASS_WET only appear on CANCEL hours, so they lead; rain can be caution-level on a cancel hour.
+ * verdict, so a stretch is shown under the first listed reason in this order. COURT_WET and
+ * GLASS_WET only appear on CANCEL hours (as did WIND_CANCEL, from an older service), so they lead;
+ * rain can be caution-level on a cancel hour.
  */
 const REASONS: Record<string, ReasonCopy> = {
   WIND_CANCEL: {
@@ -445,9 +446,9 @@ const REASONS: Record<string, ReasonCopy> = {
     todo: { CAUTION: 'Have a backup time.', CANCEL: 'Don’t play.' },
   },
   WIND_CAUTION: {
-    title: 'Gusty',
+    title: 'Strong wind',
     why: (s) => windText(s, 'Gusts push the ball around.'),
-    todo: { CAUTION: 'Keep lobs low.' },
+    todo: { CAUTION: 'Take care, and keep lobs low.' },
   },
   COURT_DAMP: { title: 'Court damp', why: fixed('Still drying after rain.'), todo: { CAUTION: 'Check the court first.' } },
   GLASS_RAIN: { title: 'Glass damp from rain', why: fixed('Rain on the glass.'), todo: { CAUTION: 'Wipe the glass first.' } },

@@ -41,7 +41,7 @@ const hh = (h: number) => `${String(h).padStart(2, '0')}:00`;
 
 /**
  * Today at The Gap: earlier hours have passed, so cells start at 12:00; a storm 14:00–17:00.
- * Tomorrow: rain all day. Landers Pocket: gusty all day.
+ * Tomorrow: rain all day. Landers Pocket: strong wind all day.
  */
 function day(location: string, d: string) {
   const first = d === TODAY ? 12 : 7;
@@ -60,7 +60,7 @@ function day(location: string, d: string) {
       rainPct: stormy ? 85 : 5,
       rainMm: stormy ? 4.2 : 0,
       windKmh: 12,
-      gustKmh: location === 'landers-pocket' ? 34 : 20,
+      gustKmh: location === 'landers-pocket' ? 50 : 20,
       tempC: 27,
       feelsLikeC: 29,
       // Only The Gap sends these, so Landers Pocket covers an API without them.
@@ -150,8 +150,8 @@ test.describe('Padel weather page', () => {
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
     await page.getByRole('button', { name: 'Landers Pocket' }).click();
-    const card = page.getByRole('list').filter({ has: page.getByRole('heading', { name: 'Gusty' }) });
-    await expect(card).toContainText('gusts 34');
+    const card = page.getByRole('list').filter({ has: page.getByRole('heading', { name: 'Strong wind' }) });
+    await expect(card).toContainText('gusts 50');
     await expect(page.getByRole('group', { name: 'Selected hour' }).getByRole('term')).toHaveText(['Rain', 'Temp']);
   });
 
@@ -172,7 +172,7 @@ test.describe('Padel weather page', () => {
 
     await page.getByRole('button', { name: 'Landers Pocket' }).click();
     await expect(page.getByRole('heading', { name: 'Playable with care' })).toBeVisible();
-    await expect(page.getByRole('heading', { name: 'Gusty' })).toBeVisible();
+    await expect(page.getByRole('heading', { name: 'Strong wind' })).toBeVisible();
     await expect(page.getByRole('button', { name: 'Landers Pocket' })).toHaveAttribute('aria-pressed', 'true');
     expect(requests).toContain('/outlook?location=landers-pocket');
     expect(requests).toContain(`/outlook/${TODAY}?location=landers-pocket`);

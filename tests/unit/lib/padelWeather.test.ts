@@ -343,7 +343,7 @@ describe('watchList', () => {
       ['CANCEL', 'Rain', 14, 16, '80% chance of rain, up to 4.2 mm.', 'Don’t play.'],
       ['CANCEL', 'Court wet', 16, 17, 'Recent rain soaked the court.', 'Don’t play.'],
       ['CAUTION', 'Court damp', 17, 18, 'Still drying after rain.', 'Check the court first.'],
-      ['CAUTION', 'Gusty', 19, 20, 'Wind 14 km/h, gusts 32 km/h.', 'Keep lobs low.'],
+      ['CAUTION', 'Strong wind', 19, 20, 'Wind 14 km/h, gusts 32 km/h.', 'Take care, and keep lobs low.'],
       ['CAUTION', 'Hot', 20, 21, 'Feels like 35°C.', 'Bring extra water.'],
     ]);
   });
@@ -452,7 +452,7 @@ describe('hot but playable', () => {
     expect(items.map((i) => [i.look, i.title, i.from / 60, i.to / 60])).toEqual([
       ['CAUTION', 'Hot', 12, 13],
       ['HOT', 'Hot', 13, 14],
-      ['CAUTION', 'Gusty', 14, 15],
+      ['CAUTION', 'Strong wind', 14, 15],
       ['CANCEL', 'Rain', 15, 16],
     ]);
   });

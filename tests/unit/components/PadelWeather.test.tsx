@@ -137,7 +137,7 @@ describe('PadelWeather', () => {
     expect(screen.getByText('16:00, PLAY')).toBeInTheDocument();
     expect(screen.getByText('20:00, no forecast')).toBeInTheDocument();
     expect(screen.getByText('1 thing to watch')).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Gusty' })).toBeInTheDocument();
+    expect(screen.getByRole('heading', { name: 'Strong wind' })).toBeInTheDocument();
     expect(screen.getByText('18:00–19:00')).toBeInTheDocument();
     expect(screen.getByText('Gusts 31 km/h.', { exact: false })).toBeInTheDocument();
     expect(screen.getByText('84% confidence')).toBeInTheDocument();
@@ -252,7 +252,7 @@ describe('PadelWeather', () => {
   it('highlights a watch card’s hours until it is toggled off or an hour is picked', async () => {
     renderPage();
     await loaded();
-    const card = screen.getByRole('button', { name: 'Gusty' });
+    const card = screen.getByRole('button', { name: 'Strong wind' });
 
     fireEvent.click(card);
     expect(card).toHaveAttribute('aria-pressed', 'true');
