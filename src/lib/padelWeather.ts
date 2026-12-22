@@ -26,13 +26,16 @@ const COURT_STATES: CourtState[] = ['DRY', 'DAMP', 'WET'];
 
 /**
  * The weather API base URL from the build-time env var, without a trailing slash, or null when it
- * is unset or not a plain https URL. The layout adds its origin to CSP connect-src, so both read it here.
+ * is unset or not a plain https URL. Outside production builds, http on this machine is also accepted.
+ * The layout adds its origin to CSP connect-src, so both read it here.
  */
 export function weatherApiBase(raw = process.env.NEXT_PUBLIC_WEATHER_API_URL): string | null {
   if (!raw) return null;
   try {
     const url = new URL(raw);
-    if (url.protocol !== 'https:' || url.search || url.hash || url.username || url.password) return null;
+    const localHttp =
+      process.env.NODE_ENV !== 'production' && url.protocol === 'http:' && ['localhost', '127.0.0.1'].includes(url.hostname);
+    if ((url.protocol !== 'https:' && !localHttp) || url.search || url.hash || url.username || url.password) return null;
     return url.href.replace(/\/+$/, '');
   } catch {
     return null;

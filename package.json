@@ -7,6 +7,7 @@
   },
   "scripts": {
     "dev": "next dev",
+    "dev:local": "NEXT_PUBLIC_WEATHER_API_URL=http://localhost:8787 next dev --port 3100 -H 127.0.0.1",
     "build": "next build",
     "fetch:fpl": "node scripts/fetch-fpl-data.mjs",
     "lint": "eslint .",
