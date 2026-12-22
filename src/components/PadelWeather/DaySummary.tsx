@@ -1,5 +1,5 @@
 import { useId, type KeyboardEvent } from 'react';
-import { clock, Headline, minutesOf, span, TimelineSlot } from '@/lib/padelWeather';
+import { clock, Headline, minutesOf, span, TimelineSlot, WatchItem } from '@/lib/padelWeather';
 import type { WeatherHour } from '@/types/padelWeather';
 import styles from './PadelWeather.module.scss';
 
@@ -9,12 +9,18 @@ interface DaySummaryProps {
   hours: WeatherHour[];
   confidence: number | null;
   selected: WeatherHour;
+  /** The watch item covering the selected hour, if it is not a clear play. */
+  watch?: WatchItem;
   /** Hours outside this range are dimmed. */
   highlight?: { from: number; to: number };
   onSelect: (start: number) => void;
 }
 
 const VERDICT_CLASS = { PLAY: styles.play, CAUTION: styles.caution, CANCEL: styles.cancel };
+// Surface states borrow the verdict colours; the word is always shown too.
+const STATE_CLASS = { DRY: '', MOIST: styles.caution, DAMP: styles.caution, WET: styles.cancel };
+
+const word = (state: string) => state[0] + state.slice(1).toLowerCase();
 
 /** Arrow keys move to, and select, the previous or next hour that has data. */
 function onArrow(e: KeyboardEvent<HTMLOListElement>) {
@@ -27,25 +33,32 @@ function onArrow(e: KeyboardEvent<HTMLOListElement>) {
   next?.click();
 }
 
-function Metric({ label, value, unit, note }: { label: string; value: number | null; unit: string; note: string | null }) {
+interface MetricProps {
+  label: string;
+  value: number | string | null;
+  unit?: string;
+  note: string | null;
+  tone?: string;
+}
+
+function Metric({ label, value, unit, note, tone = '' }: MetricProps) {
   return (
     <div>
       <dt>{label}</dt>
-      <dd className={styles.value}>
+      <dd className={`${styles.value} ${tone}`}>
         {value ?? '–'}
-        {value !== null && <span className={styles.unit}>{unit}</span>}
+        {value !== null && unit && <span className={styles.unit}>{unit}</span>}
       </dd>
       {note && <dd>{note}</dd>}
     </div>
   );
 }
 
-export default function DaySummary({ headline, slots, hours, confidence, selected, highlight, onSelect }: DaySummaryProps) {
+export default function DaySummary({ headline, slots, hours, confidence, selected, watch, highlight, onSelect }: DaySummaryProps) {
   const detailId = useId();
   const selectedStart = minutesOf(selected.start);
   const withData = new Set(hours.map((h) => minutesOf(h.start)));
-  const { rainPct, rainMm, windKmh, gustKmh, tempC, feelsLikeC, humidityPct, glass } = selected;
-  const hasHumidity = humidityPct !== null || glass !== null;
+  const { rainPct, rainMm, tempC, feelsLikeC, humidityPct, glass, court, courtDryFrom } = selected;
 
   return (
     <section className={styles.summary} aria-label="Day summary">
@@ -61,7 +74,7 @@ export default function DaySummary({ headline, slots, hours, confidence, selecte
           const isSelected = s.start === selectedStart;
           const dim = highlight && (s.start < highlight.from || s.start >= highlight.to);
           return (
-            <li key={s.start}>
+            <li key={s.start} className={s.past ? styles.pastItem : undefined}>
               <button
                 type="button"
                 className={`${styles.slot} ${s.verdict ? VERDICT_CLASS[s.verdict] : ''} ${s.past ? styles.past : ''} ${dim ? styles.dim : ''}`}
@@ -86,14 +99,29 @@ export default function DaySummary({ headline, slots, hours, confidence, selecte
 
       {/* Deliberately not a live region: hovering the bar would flood screen readers. */}
       <div id={detailId} className={`${styles.detail} ${VERDICT_CLASS[selected.verdict]}`} role="group" aria-label="Selected hour">
-        <p className={styles.detailWhen}>
+        <div className={styles.detailWhen}>
           <span>{span({ from: selectedStart, to: minutesOf(selected.end) })}</span> <strong>{selected.verdict}</strong>
-        </p>
-        <dl className={`${styles.metrics} ${hasHumidity ? styles.four : ''}`}>
-          <Metric label="Rain" value={rainPct} unit="%" note={rainMm === null ? null : rainMm === 0 ? 'dry' : `up to ${rainMm} mm`} />
-          <Metric label="Wind" value={windKmh} unit=" km/h" note={gustKmh === null ? null : `gusts ${gustKmh}`} />
+          {watch && <p className={styles.detailWhy}>{watch.why}</p>}
+        </div>
+        <dl className={styles.metrics}>
+          {glass && (
+            <Metric
+              label="Glass"
+              value={word(glass)}
+              tone={STATE_CLASS[glass]}
+              note={humidityPct === null ? null : `${humidityPct}% humidity`}
+            />
+          )}
+          {court && (
+            <Metric
+              label="Court"
+              value={word(court)}
+              tone={STATE_CLASS[court]}
+              note={court === 'DRY' ? 'good to play on' : courtDryFrom ? `dry by about ${courtDryFrom}` : 'still drying'}
+            />
+          )}
+          <Metric label="Rain" value={rainPct} unit="%" note={rainMm === null ? null : rainMm === 0 ? 'none expected' : `up to ${rainMm} mm`} />
           <Metric label="Temp" value={tempC} unit="°" note={feelsLikeC === null ? null : `feels ${feelsLikeC}°`} />
-          {hasHumidity && <Metric label="Humidity" value={humidityPct} unit="%" note={glass && `glass ${glass.toLowerCase()}`} />}
         </dl>
       </div>
 

@@ -1,4 +1,4 @@
-import { test, expect, Page, Route } from '@playwright/test';
+import { test, expect, Locator, Page, Route } from '@playwright/test';
 import { WEATHER_API_ORIGIN } from './weatherApi';
 
 const TODAY = '2026-12-15';
@@ -64,7 +64,12 @@ function day(location: string, d: string) {
       tempC: 27,
       feelsLikeC: 29,
       // Only The Gap sends these, so Landers Pocket covers an API without them.
-      ...(location === 'the-gap' && { humidityPct: stormy ? 93 : 64, glass: stormy ? 'MOIST' : 'DRY' }),
+      ...(location === 'the-gap' && {
+        humidityPct: stormy ? 93 : 64,
+        glass: stormy ? 'MOIST' : 'DRY',
+        court: stormy ? 'WET' : 'DRY',
+        courtDryFrom: stormy ? '17:00' : null,
+      }),
     });
   }
   return { location: COURTS.find((c) => c.id === location), date: d, pending: false, confidence: 84, hours, sources: SOURCES };
@@ -89,7 +94,7 @@ async function mockApi(page: Page, requests: string[] = []) {
 }
 
 test.describe('Padel weather page', () => {
-  test('shows today: best window, past hours and what to watch', async ({ page }) => {
+  test('shows today: best window, past hours and what to watch', async ({ page, isMobile }) => {
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
 
@@ -100,7 +105,8 @@ test.describe('Padel weather page', () => {
     await expect(page.getByText('1 thing to watch')).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Rain', exact: true })).toBeVisible();
     await expect(page.getByText('14:00–17:00')).toBeVisible();
-    await expect(page.getByText('85% chance of rain, up to 4.2 mm.')).toBeVisible();
+    // Phones show the reason in the selected hour instead of on the card.
+    await expect(page.getByText('85% chance of rain, up to 4.2 mm.')).toBeVisible({ visible: !isMobile });
     await expect(page.getByText('84% confidence')).toBeVisible();
   });
 
@@ -112,7 +118,7 @@ test.describe('Padel weather page', () => {
 
     await page.getByRole('button', { name: '14:00, CANCEL' }).click();
     await expect(detail).toContainText('85%');
-    await expect(detail).toContainText('gusts 20');
+    await expect(detail).toContainText('dry by about 17:00');
 
     await page.getByRole('button', { name: '18:00, PLAY' }).click();
     const rain = page.getByRole('button', { name: 'Rain', exact: true });
@@ -121,7 +127,7 @@ test.describe('Padel weather page', () => {
     await expect(detail).toContainText('14:00–15:00');
   });
 
-  test('shows humidity and names wet glass as the reason', async ({ page }) => {
+  test('shows the glass and court tiles and names wet glass as the reason', async ({ page }) => {
     await mockApi(page);
     await page.route(`${WEATHER_API_ORIGIN}/outlook/**`, (route) => {
       const body = day('the-gap', TODAY);
@@ -130,23 +136,32 @@ test.describe('Padel weather page', () => {
     });
     await page.goto('/website-portfolio/padel');
     const detail = page.getByRole('group', { name: 'Selected hour' });
-    await expect(detail).toContainText('64%');
-    await expect(detail).toContainText('glass dry');
+    await expect(detail.getByRole('term')).toHaveText(['Glass', 'Court', 'Rain', 'Temp']);
+    await expect(detail).toContainText('64% humidity');
+    await expect(detail).toContainText('good to play on');
 
     await page.getByRole('button', { name: 'Glass wet', exact: true }).click();
-    await expect(detail).toContainText('98%');
-    await expect(detail).toContainText('glass wet');
-    await expect(page.getByText('Condensation on the glass.')).toBeVisible();
+    await expect(detail).toContainText('98% humidity');
+    await expect(detail.getByText('Condensation on the glass.')).toBeVisible();
     await expect(page.getByText('Uncertain forecast')).toHaveCount(0);
   });
 
-  test('leaves humidity out when the API does not send it', async ({ page }) => {
+  test('leaves glass and court out when the API does not send them', async ({ page }) => {
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
     await page.getByRole('button', { name: 'Landers Pocket' }).click();
-    const detail = page.getByRole('group', { name: 'Selected hour' });
-    await expect(detail).toContainText('gusts 34');
-    await expect(detail).not.toContainText('Humidity');
+    const card = page.getByRole('list').filter({ has: page.getByRole('heading', { name: 'Gusty' }) });
+    await expect(card).toContainText('gusts 34');
+    await expect(page.getByRole('group', { name: 'Selected hour' }).getByRole('term')).toHaveText(['Rain', 'Temp']);
+  });
+
+  test('keeps passed hours on desktop, without the phone day row', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Desktop layout test');
+    await mockApi(page);
+    await page.goto('/website-portfolio/padel');
+    await expect(page.getByRole('button', { name: '07:00, already past' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Day' })).toBeHidden();
+    await expect(page.locator('[class*="watchWhy"]')).toBeVisible();
   });
 
   test('switches court', async ({ page }) => {
@@ -228,40 +243,86 @@ test.describe('Padel weather page', () => {
 test.describe('Padel weather page on a phone', () => {
   test.use({ viewport: { width: 375, height: 812 }, hasTouch: true });
 
-  test('has hour buttons big enough to tap', async ({ page }) => {
-    await mockApi(page);
-    await page.goto('/website-portfolio/padel');
-    const buttons = page.getByRole('list', { name: 'Hour by hour' }).getByRole('button');
-    await expect(buttons).toHaveCount(15);
-
+  const bigEnough = async (buttons: Locator) => {
     for (const button of await buttons.all()) {
       const box = await button.boundingBox();
       expect(box).not.toBeNull();
       expect(box!.width).toBeGreaterThanOrEqual(44);
       expect(box!.height).toBeGreaterThanOrEqual(44);
-      expect(box!.x).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(375);
     }
+  };
 
-    await page.getByRole('button', { name: '14:00, CANCEL' }).tap();
-    await expect(page.getByRole('group', { name: 'Selected hour' })).toContainText('14:00–15:00');
+  for (const width of [320, 375]) {
+    test(`has days, hours and a calendar button big enough to tap at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 812 });
+      await mockApi(page);
+      await page.goto('/website-portfolio/padel');
+      const hours = page.getByRole('list', { name: 'Hour by hour' }).getByRole('button');
+      // Passed hours (07:00 to 11:00) are left out.
+      await expect(hours).toHaveCount(10);
+      await expect(page.getByText('07:00, already past')).toBeHidden();
+      await bigEnough(hours);
+      for (const button of await hours.all()) {
+        const box = (await button.boundingBox())!;
+        expect(box.x).toBeGreaterThanOrEqual(0);
+        expect(box.x + box.width).toBeLessThanOrEqual(width);
+      }
+
+      await bigEnough(page.getByRole('group', { name: 'Day' }).getByRole('button'));
+      await bigEnough(page.getByRole('group', { name: 'Court' }).getByRole('button'));
+      const trigger = page.getByRole('button', { name: /Tue 15 Dec/ });
+      await bigEnough(trigger);
+      await trigger.tap();
+      await bigEnough(page.getByRole('dialog', { name: 'Choose a day' }).getByRole('button'));
+
+      await page.getByRole('button', { name: '14:00, CANCEL' }).tap();
+      await expect(page.getByRole('group', { name: 'Selected hour' })).toContainText('14:00–15:00');
+    });
+  }
+
+  test('opens the calendar in the page, pushing the headline down', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/website-portfolio/padel');
+    const headline = page.getByRole('heading', { name: 'Play 17:00–22:00' });
+    const before = (await headline.boundingBox())!;
+
+    await page.getByRole('button', { name: /Tue 15 Dec/ }).tap();
+    const calendar = page.getByRole('dialog', { name: 'Choose a day' });
+    await expect(calendar).toBeVisible();
+    const box = (await calendar.boundingBox())!;
+    const after = (await headline.boundingBox())!;
+    expect(after.y).toBeGreaterThan(before.y);
+    expect(box.y + box.height).toBeLessThanOrEqual(after.y);
+    expect(box.x).toBeGreaterThanOrEqual(0);
+    expect(box.x + box.width).toBeLessThanOrEqual(375);
   });
 
-  test('keeps the bar and the open calendar inside the screen', async ({ page }) => {
+  test('scrolls a day chosen in the calendar into the row, without moving the page', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/website-portfolio/padel');
+    const row = page.getByRole('group', { name: 'Day' });
+    const last = row.getByRole('button', { name: /28 December/ });
+    await expect(last).not.toBeInViewport({ ratio: 1 });
+
+    await page.getByRole('button', { name: /Tue 15 Dec/ }).tap();
+    await page.getByRole('dialog').getByRole('button', { name: /28 December/ }).tap();
+    await expect(page.getByRole('dialog')).toBeHidden();
+    await expect(last).toHaveAttribute('aria-pressed', 'true');
+    await expect(last).toBeInViewport({ ratio: 1 });
+    expect(await page.evaluate(() => window.scrollY)).toBe(0);
+  });
+
+  test('has a solid header after scrolling down and back up', async ({ page }) => {
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
     await expect(page.getByRole('heading', { name: 'Play 17:00–22:00' })).toBeVisible();
-    await page.getByRole('button', { name: /Tue 15 Dec/ }).click();
-    const calendar = page.getByRole('dialog', { name: 'Choose a day' });
-    await expect(calendar).toBeVisible();
+    await page.evaluate(() => window.scrollTo(0, 600));
+    await page.waitForTimeout(100);
+    await page.evaluate(() => window.scrollTo(0, 300));
 
-    // html and body clip overflow, so check each element's box rather than the page's scroll width.
-    for (const locator of [calendar, page.getByRole('list', { name: 'Hour by hour' }), page.getByRole('group', { name: 'Court' })]) {
-      const box = await locator.boundingBox();
-      expect(box).not.toBeNull();
-      expect(box!.x).toBeGreaterThanOrEqual(0);
-      expect(box!.x + box!.width).toBeLessThanOrEqual(375);
-    }
+    const header = page.locator('header').first();
+    await expect(header).toHaveCSS('background-color', 'rgb(13, 17, 23)');
+    await expect(header).toHaveCSS('backdrop-filter', 'none');
   });
 
   test('only shows Home in the mobile menu', async ({ page }) => {
@@ -283,4 +344,101 @@ test('the Projects section links to the padel page, above Auto-Haaland', async (
   await page.locator('#projects a[href$="/padel"]').click();
   await expect(page).toHaveURL(/\/padel$/);
   await expect(page.getByRole('heading', { name: 'Play 17:00–22:00' })).toBeVisible();
+});
+
+/**
+ * Visible text that crosses the screen edge, or the edge of a bordered or clipping box around it.
+ * Text that scrolls or shortens by design is left out.
+ */
+function crossingText(page: Page, width: number) {
+  return page.evaluate((width) => {
+    const skip = [
+      '[class*="mobileMenuPanel"]',
+      '[class*="marqueeMask"]',
+      '[class*="dayRow"]',
+      '[class*="terminalCaption"]',
+      '[class*="lineNumbers"]',
+      width <= 320 ? '[class*="tableContainer"]' : '',
+    ]
+      .filter(Boolean)
+      .join(',');
+    const problems = new Set<string>();
+    const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
+    for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+      const parent = node.parentElement!;
+      const text = node.textContent!.trim();
+      if (!text || parent.closest(skip) || parent.closest('script, style')) continue;
+      if (!parent.checkVisibility({ visibilityProperty: true })) continue;
+      const range = document.createRange();
+      range.selectNodeContents(node);
+      const rects = [...range.getClientRects()].filter((r) => r.width > 0);
+
+      const boxes: { left: number; right: number }[] = [{ left: 0, right: width }];
+      let hidden = false;
+      for (let el: Element | null = parent; el && el !== document.body; el = el.parentElement) {
+        const css = getComputedStyle(el);
+        if (css.clip !== 'auto') hidden = true; // screen-reader only
+        const bordered = parseFloat(css.borderLeftWidth) > 0 || parseFloat(css.borderRightWidth) > 0;
+        if (bordered || css.overflowX !== 'visible') boxes.push(el.getBoundingClientRect());
+      }
+      if (hidden) continue;
+      if (rects.some((r) => boxes.some((b) => r.left < b.left - 1 || r.right > b.right + 1))) problems.add(text);
+    }
+    return [...problems];
+  }, width);
+}
+
+test.describe('Text stays inside its box on phones', () => {
+  const predictions = [
+    { player_name: 'Trent Alexander-Arnold', position: 'DEF', predicted_points: 12.4, haul_probability: 100, chance_of_playing: 75 },
+    { player_name: 'Dominic Calvert-Lewin', position: 'FWD', predicted_points: 9.2, haul_probability: 45, chance_of_playing: 100 },
+    { player_name: 'Gianluigi Donnarumma', position: 'GKP', predicted_points: 4.1, haul_probability: 5, chance_of_playing: 0 },
+  ];
+
+  for (const width of [320, 375, 402, 430]) {
+    test(`on all three pages at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 812 });
+      // Shows every section without waiting for scroll reveals.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await mockApi(page);
+      await page.route('**/data/fpl/*.json', (route) => json(route, 200, { gameweek: 25, predictions }));
+
+      await page.goto('/website-portfolio/padel');
+      await expect(page.getByRole('heading', { name: 'Play 17:00–22:00' })).toBeVisible();
+      expect(await crossingText(page, width), 'padel').toEqual([]);
+      await page.getByRole('button', { name: /Tue 15 Dec/ }).click();
+      expect(await crossingText(page, width), 'padel with the calendar open').toEqual([]);
+
+      await page.goto('/website-portfolio/fpl');
+      await expect(page.getByText('Trent Alexander-Arnold')).toBeVisible();
+      expect(await crossingText(page, width), 'fpl').toEqual([]);
+      // Names wrap between words (or at a hyphen), never inside one.
+      const splitWords = await page.getByRole('cell', { name: /Alexander|Calvert|Donnarumma/ }).evaluateAll((cells) =>
+        cells.flatMap((cell) => {
+          const text = cell.firstChild!;
+          return [...text.textContent!.matchAll(/[^ -]+/g)]
+            .filter((word) => {
+              const range = document.createRange();
+              range.setStart(text, word.index);
+              range.setEnd(text, word.index + word[0].length);
+              return range.getClientRects().length > 1;
+            })
+            .map((word) => word[0]);
+        }),
+      );
+      expect(splitWords, 'fpl names').toEqual([]);
+      if (width > 320) {
+        const table = page.locator('[class*="tableContainer"]');
+        expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth), 'fpl table scroll').toBeLessThanOrEqual(0);
+      }
+
+      await page.goto('/website-portfolio/');
+      await expect(page.locator('#projects h3').first()).toBeVisible();
+      expect(await crossingText(page, width), 'home').toEqual([]);
+      const tabs = page.getByRole('tablist');
+      expect(await tabs.evaluate((el) => el.scrollWidth - el.clientWidth), 'editor tabs').toBeLessThanOrEqual(0);
+      // Unwrapped code keeps the line numbers in step.
+      await expect(page.locator('#projects textarea')).toHaveCSS('white-space', 'pre');
+    });
+  }
 });

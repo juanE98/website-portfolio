@@ -624,4 +624,30 @@ $border-row: #131c2c;
   .commandLine {
     font-size: 11px;
   }
+
+  // Five columns fit from 375px: no row number or haul bar, tighter cells.
+  .playerTable {
+    th:first-child,
+    td:first-child,
+    .haulTrack {
+      display: none;
+    }
+
+    th,
+    td {
+      padding: 12px 5px;
+    }
+
+    th {
+      letter-spacing: 0.02em;
+
+      &.thSortable::after {
+        margin-left: 2px;
+      }
+    }
+
+    .haulBar {
+      min-width: 0;
+    }
+  }
 }

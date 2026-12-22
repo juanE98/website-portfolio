@@ -34,6 +34,13 @@ $nav-text: #e6edf3;
     transition: none;
     padding: 14px 20px;
   }
+
+  // Solid, so page text never shows through the logo and menu icon.
+  .scrolled {
+    background: $nav-bg;
+    backdrop-filter: none;
+    -webkit-backdrop-filter: none;
+  }
 }
 
 .hidden {

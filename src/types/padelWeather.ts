@@ -2,6 +2,8 @@ export type Verdict = 'PLAY' | 'CAUTION' | 'CANCEL';
 
 export type GlassState = 'DRY' | 'MOIST' | 'WET';
 
+export type CourtState = 'DRY' | 'DAMP' | 'WET';
+
 export type DayQuality = 'GOOD' | 'MIXED' | 'POOR';
 
 /** Brisbane local date-time without an offset, e.g. `2026-12-15T07:00`. */
@@ -56,6 +58,9 @@ export interface WeatherHour {
   feelsLikeC: number | null;
   humidityPct: number | null;
   glass: GlassState | null;
+  court: CourtState | null;
+  /** `HH:mm`, the next hour that day with a dry court. */
+  courtDryFrom: string | null;
 }
 
 /** `GET /outlook/{date}?location=` */

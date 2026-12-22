@@ -54,6 +54,8 @@ function DayPlan({ head, hours, play, isToday, confidence }: DayPlanProps) {
   // A background refresh can drop the picked hour or highlighted card; both then fall away.
   const selected = at(picked) ?? at(defaultHour(windows(hours, play))) ?? hours[0];
   const highlight = items.find((i) => watchKey(i) === lit);
+  const selectedStart = minutesOf(selected.start);
+  const watch = items.find((i) => selectedStart >= i.from && selectedStart < i.to);
 
   return (
     <>
@@ -63,6 +65,7 @@ function DayPlan({ head, hours, play, isToday, confidence }: DayPlanProps) {
         hours={hours}
         confidence={confidence}
         selected={selected}
+        watch={watch}
         highlight={highlight}
         onSelect={(start) => {
           setPicked(start);

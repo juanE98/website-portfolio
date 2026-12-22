@@ -29,17 +29,35 @@ export default function DayPicker({ days, selected, onSelect }: DayPickerProps) 
   const rootRef = useRef<HTMLDivElement>(null);
   const triggerRef = useRef<HTMLButtonElement>(null);
   const dialogRef = useRef<HTMLDivElement>(null);
+  const rowRef = useRef<HTMLDivElement>(null);
 
   const dates = days.map((d) => d.date);
   const byDate = new Map(days.map((d) => [d.date, d]));
   const index = dates.indexOf(selected);
+  const dayName = ({ date, pending, quality }: DayOption) =>
+    `${longDayLabel(date)}, ${pending ? 'not forecast yet' : quality ? QUALITY[quality].text : 'no hours left'}`;
+  const markerClass = ({ quality }: DayOption) => `${styles.marker} ${quality ? QUALITY[quality].className : styles.none}`;
+
+  // Scroll the row itself: scrollIntoView could move the page too.
+  useEffect(() => {
+    const row = rowRef.current;
+    const day = row?.querySelector<HTMLElement>('[aria-pressed="true"]');
+    if (!row || !day) return;
+    const end = day.offsetLeft + day.offsetWidth - row.clientWidth;
+    if (day.offsetLeft < row.scrollLeft) row.scrollLeft = day.offsetLeft;
+    else if (end > row.scrollLeft) row.scrollLeft = end;
+  }, [selected]);
+
+  // On phones the calendar sits in the page and covers nothing. Closing it on an outside tap would move the
+  // content before the tap lands, so only a day choice, the trigger and Escape close it there.
+  const inPage = () => !!dialogRef.current && getComputedStyle(dialogRef.current).position === 'static';
 
   useEffect(() => {
     if (!open) return;
     dialogRef.current?.querySelector<HTMLButtonElement>('[aria-pressed="true"]')?.focus();
     // pointerdown, not mousedown: iOS Safari sends no mouse events for taps on plain content.
     const onPointer = (e: PointerEvent) => {
-      if (!rootRef.current?.contains(e.target as Node)) setOpen(false);
+      if (!inPage() && !rootRef.current?.contains(e.target as Node)) setOpen(false);
     };
     const onKey = (e: KeyboardEvent) => {
       if (e.key !== 'Escape') return;
@@ -61,7 +79,7 @@ export default function DayPicker({ days, selected, onSelect }: DayPickerProps) 
       onBlur={(e) => {
         // Tabbing out of the picker closes the popup rather than leaving it over the page. A null
         // relatedTarget is a click (Safari blurs buttons on mousedown); pointerdown handles clicks.
-        if (open && e.relatedTarget && !rootRef.current?.contains(e.relatedTarget as Node)) setOpen(false);
+        if (open && !inPage() && e.relatedTarget && !rootRef.current?.contains(e.relatedTarget as Node)) setOpen(false);
       }}
     >
       <span className={styles.chipLabel}>DAY</span>
@@ -80,6 +98,26 @@ export default function DayPicker({ days, selected, onSelect }: DayPickerProps) 
         </span>
         <i className={`bi bi-chevron-down ${styles.caret}`} aria-hidden="true" />
       </button>
+
+      <div ref={rowRef} className={styles.dayRow} role="group" aria-label="Day">
+        {days.map((d) => (
+          <button
+            key={d.date}
+            type="button"
+            className={`${styles.dayCell} ${d.date === selected ? styles.selected : ''} ${d.date === dates[0] ? styles.today : ''}`}
+            aria-pressed={d.date === selected}
+            aria-label={dayName(d)}
+            onClick={() => {
+              onSelect(d.date);
+              setOpen(false);
+            }}
+          >
+            <span>{dayLabel(d.date).split(' ')[0]}</span>
+            <span className={styles.dayNumber}>{Number(d.date.slice(8))}</span>
+            <span className={markerClass(d)} />
+          </button>
+        ))}
+      </div>
 
       {open && (
         <div ref={dialogRef} className={styles.calendar} role="dialog" aria-label="Choose a day">
@@ -113,15 +151,13 @@ export default function DayPicker({ days, selected, onSelect }: DayPickerProps) 
                   );
                 }
                 const isSelected = cell.date === selected;
-                const quality = option.quality ? QUALITY[option.quality] : null;
-                const status = option.pending ? 'not forecast yet' : quality ? quality.text : 'no hours left';
                 return (
                   <button
                     key={cell.date}
                     type="button"
                     className={`${styles.dayCell} ${isSelected ? styles.selected : ''} ${cell.date === dates[0] ? styles.today : ''}`}
                     aria-pressed={isSelected}
-                    aria-label={`${longDayLabel(cell.date)}, ${status}`}
+                    aria-label={dayName(option)}
                     onClick={() => {
                       onSelect(cell.date);
                       setOpen(false);
@@ -129,7 +165,7 @@ export default function DayPicker({ days, selected, onSelect }: DayPickerProps) 
                     }}
                   >
                     <span>{cell.day}</span>
-                    <span className={`${styles.marker} ${quality ? quality.className : styles.none}`} />
+                    <span className={markerClass(option)} />
                   </button>
                 );
               })}

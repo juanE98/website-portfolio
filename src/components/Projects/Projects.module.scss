@@ -398,4 +398,20 @@
   .projectTitle {
     font-size: 28px;
   }
+
+  // All three tabs fit.
+  .tab {
+    padding: 10px 6px;
+  }
+
+  .fileIcon {
+    display: none;
+  }
+
+  // No wrapping, so line numbers match; long lines scroll inside the editor.
+  .textarea {
+    min-width: 0;
+    white-space: pre;
+    overflow-x: auto;
+  }
 }
