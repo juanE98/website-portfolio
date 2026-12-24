@@ -37,7 +37,12 @@ export default function About() {
         </h2>
         <div className={`${layout.column} ${styles.proseColumn} reveal`}>
           {WORDS.map((words) => (
-            <p key={words[0].place} className={styles.words} style={{ '--first': words[0].place } as CSSProperties}>
+            <p
+              key={words[0].place}
+              role="text" // WebKit's own: VoiceOver on iPhone would otherwise stop at every word
+              className={styles.words}
+              style={{ '--first': words[0].place } as CSSProperties}
+            >
               {words.map(({ text, bright, place }) => (
                 <span
                   key={place}
