@@ -6,7 +6,7 @@
 
 > **Note:** This project was migrated from Angular to Next.js. The original Angular project can be found at [website-portfolio-angular](https://github.com/juanE98/website-portfolio-angular).
 
-Personal portfolio with a backend/terminal-themed dark UI: cyan + amber accents on a near-black background, JetBrains Mono for command-line / code chrome, Gugi + Work Sans for display + body copy. Includes featured **FPL Predictions** and **Court Weather** (padel) pages.
+Personal portfolio with a minimal dark UI: one cyan accent on near-black, Gugi headings, Work Sans body, JetBrains Mono details. Includes featured **FPL Predictions** and **Court Weather** (padel) pages.
 
 ## Development server
 

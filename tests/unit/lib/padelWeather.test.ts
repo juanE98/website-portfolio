@@ -1,16 +1,12 @@
 import {
-  addDays,
-  calendarWeeks,
   dayLabel,
   defaultHour,
   headline,
   lookOf,
   mainReason,
-  monthLabel,
   OutlookError,
   parseDayOutlook,
   parseOutlook,
-  relativeDay,
   timeline,
   updatedLabel,
   watchList,
@@ -101,7 +97,7 @@ describe('parseOutlook', () => {
       { id: 'landers-pocket', name: 'Landers Pocket' },
     ],
     playHours: { start: '07:00', end: '22:00' },
-    days: [day(DATE), day(addDays(DATE, 1), { pending: true, quality: null, confidence: null, counts: { PLAY: 0, CAUTION: 0, CANCEL: 0 } })],
+    days: [day(DATE), day('2026-12-16', { pending: true, quality: null, confidence: null, counts: { PLAY: 0, CAUTION: 0, CANCEL: 0 } })],
     sources: [
       { name: 'Open-Meteo', url: 'https://open-meteo.com/', attribution: 'Weather data by Open-Meteo.com', licence: 'CC BY 4.0' },
       { name: 'Bureau of Meteorology observations', url: 'http://www.bom.gov.au/' },
@@ -233,25 +229,8 @@ describe('parseDayOutlook', () => {
 });
 
 describe('dates', () => {
-  it('formats labels and relative days', () => {
+  it('formats day labels', () => {
     expect(dayLabel('2026-12-17')).toBe('Thu 17 Dec');
-    expect(relativeDay(0)).toBe('Today');
-    expect(relativeDay(1)).toBe('Tomorrow');
-    expect(relativeDay(5)).toBe('In 5 days');
-    expect(addDays('2026-12-31', 1)).toBe('2027-01-01');
-  });
-
-  it('builds Monday-first weeks across a month change', () => {
-    const dates = Array.from({ length: 14 }, (_, i) => addDays('2026-12-24', i)); // Thu 24 Dec – Wed 6 Jan
-    const weeks = calendarWeeks(dates);
-    expect(weeks).toHaveLength(3);
-    expect(weeks.every((w) => w.length === 7)).toBe(true);
-    expect(weeks[0][0]).toEqual({ date: '2026-12-21', day: 21, inRange: false });
-    expect(weeks[0][3]).toEqual({ date: '2026-12-24', day: 24, inRange: true });
-    expect(weeks[2][6]).toEqual({ date: '2027-01-10', day: 10, inRange: false });
-    expect(weeks.flat().filter((c) => c.inRange)).toHaveLength(14);
-    expect(monthLabel(dates)).toBe('Dec 2026 – Jan 2027');
-    expect(monthLabel(['2026-12-15', '2026-12-28'])).toBe('December 2026');
   });
 });
 

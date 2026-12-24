@@ -1,268 +1,49 @@
-@use "../../styles/variables" as *;
-
-.aboutContainer {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 6em 1.5em 4em;
-  position: relative;
-}
-
-// ─── Section header ────────────────────────────────────────────────
-.sectionHeader {
-  margin-bottom: 2.5em;
-}
-
-.cmdLine {
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 0.82rem;
-  color: $dim;
-  margin-bottom: 0.9em;
-  letter-spacing: 0.02em;
-}
-
-.cmdPrompt {
-  color: $accent;
-}
-
-.titleRow {
-  display: flex;
-  align-items: baseline;
-  gap: 1rem;
-  flex-wrap: wrap;
-
-  h2 {
-    margin: 0;
-    font-family: gugi, serif;
-    font-size: clamp(2.25rem, 4.5vw, 3.5rem);
-    font-weight: 600;
-    letter-spacing: -0.025em;
-    color: $text;
-    line-height: 1.05;
-  }
-}
-
-.indexNum {
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 0.9rem;
-  color: $accent;
-  letter-spacing: 0.1em;
-}
-
-.titleRule {
-  flex: 1;
-  min-width: 40px;
-  height: 1px;
-  background: linear-gradient(90deg, rgba(34, 211, 238, 0.33), transparent);
-  align-self: center;
-  margin: 0 0.5rem;
-}
-
-.kicker {
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 0.7rem;
-  color: $dim;
-  letter-spacing: 0.18em;
-}
-
-// ─── Grid layout ──────────────────────────────────────────────────
-.grid {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  gap: 3.5rem;
-  align-items: start;
-}
+@use '../../styles/variables' as *;
 
 .proseColumn {
   display: flex;
   flex-direction: column;
+  gap: 20px;
+  color: $soft;
 }
 
-.factsColumn {
-  display: flex;
-  flex-direction: column;
+.highlight {
+  color: $text;
 }
 
-.prose {
-  font-family: 'Work Sans', sans-serif;
-
-  p {
-    font-size: 1.05rem;
-    line-height: 1.7;
-    color: #cbd5e1;
-    margin: 0 0 1.1em;
-    text-indent: 0;
-
-    &:last-child {
-      margin-bottom: 0;
+// Scroll-linked text sweep, desktop only. `screen` keeps the text from printing transparent.
+@supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
+  @media screen and (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+    .proseColumn {
+      view-timeline-name: --about;
     }
 
-    strong {
-      color: $text;
-      font-weight: 600;
-    }
-  }
-}
+    // The unlit colour still meets AA contrast on the background.
+    .lit {
+      color: transparent;
+      background: linear-gradient(90deg, #dbe4ee 50%, #727f92 50%) 0 0 / 200% 100%;
+      background-clip: text;
+      animation: sweep linear both;
+      animation-timeline: --about;
+      animation-range: cover 13% cover 27%;
 
-.accent {
-  color: $secondary;
-}
-
-.facts {
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0;
-  border-top: 1px solid $border;
-}
-
-.factRow {
-  display: grid;
-  grid-template-columns: 110px 1fr;
-  padding: 0.85rem 0;
-  border-bottom: 1px solid $border;
-
-  dt {
-    font-family: var(--font-jetbrains-mono), monospace;
-    font-size: 0.7rem;
-    color: $dim;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    align-self: center;
-    margin: 0;
-  }
-
-  dd {
-    margin: 0;
-    font-size: 0.95rem;
-    color: $text;
-    align-self: center;
-    font-family: 'Work Sans', sans-serif;
-  }
-}
-
-// ─── Reveal animation ─────────────────────────────────────────────
-// Transitions rather than keyframes: an interrupted reveal continues from
-// its current position instead of restarting from the keyframe `from`
-// state, so class flips at the viewport boundary never jump.
-.proseColumn.reveal {
-  opacity: 0;
-  transform: translateX(-24px);
-  transition: opacity 0.8s ease-out, transform 0.8s ease-out;
-
-  &:global(.in-view) {
-    opacity: 1;
-    transform: translateX(0);
-  }
-
-  &:global(.out-of-view) {
-    opacity: 0;
-    transform: translateX(-24px);
-    transition-duration: 0.5s;
-    transition-timing-function: ease-in;
-  }
-}
-
-.factsColumn.reveal {
-  opacity: 0;
-  transform: translateX(24px);
-  transition: opacity 0.8s ease-out, transform 0.8s ease-out;
-
-  &:global(.in-view) {
-    opacity: 1;
-    transform: translateX(0);
-  }
-
-  &:global(.out-of-view) {
-    opacity: 0;
-    transform: translateX(24px);
-    transition-duration: 0.5s;
-    transition-timing-function: ease-in;
-  }
-}
-
-.sectionHeader.reveal {
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 0.6s ease-out, transform 0.6s ease-out;
-
-  &:global(.in-view) {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
-  &:global(.out-of-view) {
-    opacity: 0;
-    transform: translateY(8px);
-    transition-duration: 0.4s;
-    transition-timing-function: ease-in;
-  }
-}
-
-// ─── Responsive ───────────────────────────────────────────────────
-@media (max-width: 992px) {
-  .aboutContainer {
-    padding: 4em 1.5em 3em;
-  }
-
-  .grid {
-    grid-template-columns: 1fr;
-    gap: 2.5rem;
-  }
-}
-
-@media (max-width: 768px) {
-  // Vertical-only reveals: horizontal slides risk overflow on narrow screens.
-  // A gentle upward rise on a decelerating ease-out-expo curve (shared with the
-  // FPL reveals) glides and settles instead of snapping, reading smoother under
-  // momentum scrolling than the short ease-out it replaces. Mobile is reveal-once
-  // (see useScrollVisibility), so only the in-view direction runs; will-change
-  // promotes a compositor layer so the fade stays crisp on low-end devices. The
-  // out-of-view rule is inert here but kept for parity with desktop.
-  .proseColumn.reveal,
-  .factsColumn.reveal,
-  .sectionHeader.reveal {
-    transform: translateY(16px);
-    transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
-      transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-    will-change: opacity, transform;
-
-    &:global(.in-view) {
-      opacity: 1;
-      transform: translateY(0);
+      .highlight {
+        color: inherit;
+      }
     }
 
-    &:global(.out-of-view) {
-      opacity: 0;
-      transform: translateY(16px);
-      transition-duration: 0.4s;
+    .lit2 {
+      animation-range: cover 27% cover 39%;
+    }
+
+    .lit3 {
+      animation-range: cover 39% cover 47%;
     }
   }
 }
 
-@media (max-width: 480px) {
-  .aboutContainer {
-    padding: 3em 1em 2em;
-  }
-
-  .titleRow {
-    gap: 0.6rem;
-  }
-
-  .titleRule {
-    display: none;
-  }
-
-  .kicker {
-    flex-basis: 100%;
-    margin-top: 0.3rem;
-  }
-
-  .factRow {
-    grid-template-columns: 88px 1fr;
-    padding: 0.7rem 0;
-  }
-
-  .prose p {
-    font-size: 1rem;
+@keyframes sweep {
+  from {
+    background-position: 100% 0;
   }
 }

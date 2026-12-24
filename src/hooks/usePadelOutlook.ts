@@ -20,7 +20,7 @@ export interface UsePadelOutlookResult {
   retry: () => void;
 }
 
-/** `GET /outlook?location=`: the 14-day summary that drives the calendar. A null location asks for the API's default court. */
+/** `GET /outlook?location=`: the 14-day summary that drives the day strip. A null location asks for the API's default court. */
 export function usePadelOutlook(location: string | null): UsePadelOutlookResult {
   const base = weatherApiBase();
   const { data, error, isLoading, mutate } = useSWR<Outlook, OutlookError>(

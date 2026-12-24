@@ -1,4 +1,13 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
+import { WEATHER_API_URL } from './weatherApi';
+
+// Opacity of every block that fades or rises in; all '1' means nothing is left hidden.
+const revealOpacities = (page: Page) =>
+  page.locator('.reveal').evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
+// About, four timeline entries, two projects.
+const ALL_SHOWN = Array(7).fill('1');
+const topOf = (page: Page, selector: string) =>
+  page.locator(selector).evaluate((el) => el.getBoundingClientRect().top);
 
 test.describe('Homepage', () => {
   test.beforeEach(async ({ page }) => {
@@ -45,17 +54,12 @@ test.describe('Homepage', () => {
     await expect(footer).toBeVisible();
   });
 
-  test('should display the logo image', async ({ page }) => {
-    const logo = page.locator('header img[alt="Logo"]');
-    await expect(logo).toBeVisible();
+  test('should display the brand link', async ({ page }) => {
+    await expect(page.locator('header').getByRole('link', { name: 'juan.espares' })).toBeVisible();
   });
 
   test('should display navigation items', async ({ page }) => {
-    const header = page.locator('header');
-    await expect(header).toContainText('Home');
-    await expect(header).toContainText('Technologies');
-    await expect(header).toContainText('About Me');
-    await expect(header).toContainText('Experience');
+    await expect(page.locator('header nav a')).toHaveText(['About', 'Experience', 'Projects', 'Contact']);
   });
 
   test('should display timeline content', async ({ page }) => {
@@ -71,175 +75,164 @@ test.describe('Header and Navigation', () => {
   });
 
   test('should have clickable logo that scrolls to home', async ({ page, isMobile }) => {
-    test.skip(!!isMobile, 'Desktop navigation test');
+    test.skip(!!isMobile, 'The header scrolls away on phones');
 
-    // Scroll down first to a position where header is still visible
-    await page.evaluate(() => window.scrollTo(0, 300));
-    await page.waitForTimeout(300);
+    // Twice: the second time #top is already in the URL.
+    for (let i = 0; i < 2; i++) {
+      await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+      await page.locator('header').getByRole('link', { name: 'juan.espares' }).click();
 
-    // Scroll up slightly to make header visible again
-    await page.evaluate(() => window.scrollTo(0, 200));
-    await page.waitForTimeout(500);
-
-    // Click the logo using force to bypass viewport check
-    const logo = page.locator('header img[alt="Logo"]');
-    await logo.click({ force: true });
-
-    // Wait for scroll
-    await page.waitForTimeout(1000);
-
-    // Should be at or near top
-    const scrollY = await page.evaluate(() => window.scrollY);
-    expect(scrollY).toBeLessThan(100);
+      await expect.poll(() => page.evaluate(() => window.scrollY)).toBeLessThan(100);
+    }
   });
 
   test('should scroll to experience section when clicking Experience link', async ({ page, isMobile }) => {
     test.skip(!!isMobile, 'Desktop navigation test');
 
-    const experienceLink = page.locator('header nav li', { hasText: 'Experience' });
-    await expect(experienceLink).toBeVisible();
-    await experienceLink.click();
+    await page.locator('header nav a', { hasText: 'Experience' }).click();
 
-    await page.waitForTimeout(1000);
-
-    const experienceSection = page.locator('#experience');
-    await expect(experienceSection).toBeInViewport();
+    await expect(page.locator('#experience')).toBeInViewport();
   });
 
-  test('should scroll to technologies section when clicking Technologies link', async ({ page, isMobile }) => {
+  test('should scroll to about section when clicking About link', async ({ page, isMobile }) => {
     test.skip(!!isMobile, 'Desktop navigation test');
 
-    const techLink = page.locator('header nav li', { hasText: 'Technologies' });
-    await expect(techLink).toBeVisible();
-    await techLink.click();
+    await page.locator('header nav a', { hasText: 'About' }).click();
 
-    await page.waitForTimeout(1000);
-
-    const techSection = page.locator('#technologies');
-    await expect(techSection).toBeInViewport();
+    // About is on screen before any click, so check that it reaches the top.
+    await expect.poll(() => topOf(page, '#about')).toBeLessThan(120);
   });
 
-  test('should scroll to about section when clicking About Me link', async ({ page, isMobile }) => {
-    test.skip(!!isMobile, 'Desktop navigation test');
+  test('should go to a section again when its hash is already in the URL', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const header = (name: string) => page.locator('header nav a', { hasText: name });
+    const visits = [
+      [header('About'), '#about'],
+      [header('About'), '#about'],
+      // The hero button and the header share #projects.
+      [page.locator('#home').getByRole('link', { name: 'See my work' }), '#projects'],
+      [header('Projects'), '#projects'],
+    ] as const;
 
-    const aboutLink = page.locator('header nav li', { hasText: 'About Me' });
-    await expect(aboutLink).toBeVisible();
-    await aboutLink.click();
-
-    await page.waitForTimeout(1000);
-
-    const aboutSection = page.locator('#about');
-    await expect(aboutSection).toBeInViewport();
+    for (const [link, id] of visits) {
+      await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+      await link.click();
+      await expect.poll(() => topOf(page, id)).toBeLessThan(120);
+    }
   });
 
-  test('should hide header on scroll down and show on scroll up', async ({ page, isMobile }) => {
-    test.skip(!!isMobile, 'Header hide behavior differs on mobile');
+  test('should carry keyboard focus on to the section', async ({ page }) => {
+    await page.locator('#home').getByRole('link', { name: 'See my work' }).focus();
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#projects')).toBeFocused();
+    await expect(page.locator('#projects')).toHaveCSS('outline-style', 'none');
 
-    const header = page.locator('header');
-    await expect(header).toBeVisible();
-
-    // Scroll down
-    await page.evaluate(() => window.scrollTo(0, 800));
-    await page.waitForTimeout(500);
-
-    // Header should be hidden (transformed out of view)
-    const transform = await header.evaluate((el) =>
-      window.getComputedStyle(el).transform
-    );
-    expect(transform).not.toBe('none');
-
-    // Scroll up
-    await page.evaluate(() => window.scrollTo(0, 400));
-    await page.waitForTimeout(500);
-
-    // Header should be visible again
-    await expect(header).toBeVisible();
-  });
-});
-
-test.describe('Mobile Menu', () => {
-  test.use({ viewport: { width: 375, height: 667 } });
-
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/website-portfolio/');
-    await page.waitForLoadState('networkidle');
+    await page.keyboard.press('Tab');
+    await expect(page.getByRole('link', { name: 'See it live: Court Weather' })).toBeFocused();
   });
 
-  test('should have mobile menu icon visible', async ({ page }) => {
-    const menuIcon = page.locator('header i.bi-list');
-    await expect(menuIcon).toBeVisible();
+  test('should not scroll the page when tabbing along the header', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'The header scrolls away on phones');
+    await page.emulateMedia({ reducedMotion: 'reduce' }); // any scroll is then immediate
+
+    await page.evaluate(() => window.scrollTo(0, 1200));
+    await page
+      .locator('header nav a', { hasText: 'Experience' })
+      .evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+    // Along the links and back to the brand.
+    for (const key of ['Tab', 'Shift+Tab', 'Shift+Tab', 'Shift+Tab']) {
+      await page.keyboard.press(key);
+      expect(await page.evaluate(() => window.scrollY), key).toBe(1200);
+    }
   });
 
-  test('should hide desktop nav on mobile', async ({ page }) => {
-    const desktopNav = page.locator('header nav');
-    await expect(desktopNav).toBeHidden();
+  test('should keep the header at the top and pin the hero while scrolling', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Nothing sticks on phones');
+
+    const heroY = (await page.locator('#home').boundingBox())?.y;
+    // An overflow rule on body or an ancestor silently breaks both.
+    await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }));
+
+    expect((await page.locator('header').boundingBox())?.y).toBe(0);
+    expect((await page.locator('#home').boundingBox())?.y).toBe(heroY);
   });
 
-  test('should open mobile menu when clicking menu icon', async ({ page }) => {
-    const menuIcon = page.locator('header i.bi-list');
-    await expect(menuIcon).toBeVisible();
-    await menuIcon.click();
-    await page.waitForTimeout(300);
+  test('should show a hero link that takes keyboard focus after scrolling', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'The hero is not pinned on phones');
 
-    const closeIcon = page.locator('i.bi-x');
-    await expect(closeIcon).toBeVisible();
+    // Shift+Tab back into the hero from the first link below it.
+    const next = page.locator('#projects a[href$="/padel"]');
+    // Instant: a smooth scroll has not moved yet when Shift+Tab is pressed.
+    await next.evaluate((el) => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
+    await next.focus();
+    await page.keyboard.press('Shift+Tab');
+    const link = page.locator('#home').getByRole('link', { name: 'LinkedIn' });
+    await expect(link).toBeFocused();
+
+    // Not under the content that slides over the hero, and not faded out.
+    await expect
+      .poll(() =>
+        link.evaluate((el) => {
+          const { x, y, width, height } = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+        })
+      )
+      .toBe(true);
   });
 
-  test('should close mobile menu when clicking close icon', async ({ page }) => {
-    // Open menu
-    const menuIcon = page.locator('header i.bi-list');
-    await menuIcon.click();
-    await page.waitForTimeout(300);
+  test('should not leave a focused hero link faded', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'The hero does not fade on phones');
 
-    // Close menu
-    const closeIcon = page.locator('i.bi-x');
-    await expect(closeIcon).toBeVisible();
-    await closeIcon.click();
-    await page.waitForTimeout(300);
+    await page.evaluate(() => window.scrollTo({ top: 300, behavior: 'instant' }));
+    // The hero's text column, which fades with scroll.
+    const text = page.locator('#home h1').locator('..');
+    await expect(text).not.toHaveCSS('opacity', '1');
 
-    // Menu should be closed - hamburger icon should be clickable again
-    await expect(menuIcon).toBeVisible();
-    // The mobile panel should not have the active class
-    const mobilePanel = page.locator('header [class*="mobileMenuPanel"]');
-    const hasActiveClass = await mobilePanel.evaluate((el) =>
-      el.classList.contains('active') || Array.from(el.classList).some(c => c.includes('active'))
-    );
-    expect(hasActiveClass).toBe(false);
+    await page
+      .locator('#home')
+      .getByRole('link', { name: 'LinkedIn' })
+      .evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+    await expect(text).toHaveCSS('opacity', '1');
   });
 
-  test('should display navigation items in mobile menu', async ({ page }) => {
-    const menuIcon = page.locator('header i.bi-list');
-    await menuIcon.click();
-    await page.waitForTimeout(300);
+  test('should not leave a still-rising link faint when the keyboard reaches it', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Phones have no scroll-linked rise');
 
-    // Check mobile menu has all navigation items
-    const mobileMenu = page.locator('header').locator('ul', { has: page.locator('li') }).last();
-    await expect(mobileMenu).toContainText('Home');
-    await expect(mobileMenu).toContainText('Technologies');
-    await expect(mobileMenu).toContainText('About Me');
-    await expect(mobileMenu).toContainText('Experience');
+    const link = page.getByRole('link', { name: 'See it live: Auto-Haaland' });
+    await link.evaluate((el) => {
+      const rise = new DOMMatrixReadOnly(getComputedStyle(el.closest('article')!).transform).m42;
+      window.scrollBy({ top: el.getBoundingClientRect().bottom - rise - window.innerHeight + 20, behavior: 'instant' });
+    });
+    const article = page.locator('article', { has: link });
+    await expect(article).not.toHaveCSS('opacity', '1');
+
+    await link.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+    await expect(article).toHaveCSS('opacity', '1');
   });
 
-  test('should navigate and close menu when clicking mobile nav item', async ({ page }) => {
-    const menuIcon = page.locator('header i.bi-list');
-    await menuIcon.click();
-    await page.waitForTimeout(300);
+  test('should not move a still-rising link while it is pressed', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Phones have no scroll-linked rise');
 
-    // Click Experience in mobile menu
-    const mobileNavItem = page.locator('li', { hasText: 'Experience' }).last();
-    await mobileNavItem.click();
-    await page.waitForTimeout(1000);
+    // Leave the first project part-way up its rise, with its link just on screen.
+    const link = page.locator('#projects a[href$="/padel"]');
+    const rise = await link.evaluate(async (el) => {
+      const offset = () => new DOMMatrixReadOnly(getComputedStyle(el.parentElement!).transform).m42;
+      const bottom = el.getBoundingClientRect().bottom - offset();
+      window.scrollBy({ top: bottom - window.innerHeight + 20, behavior: 'instant' });
+      // Scroll timelines catch up on the next frame.
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      return offset();
+    });
+    expect(rise).toBeGreaterThan(1);
 
-    // Should have scrolled to experience section
-    const experienceSection = page.locator('#experience');
-    await expect(experienceSection).toBeInViewport();
+    const before = (await link.boundingBox())!;
+    await page.mouse.move(before.x + before.width / 2, before.y + before.height / 2);
+    await page.mouse.down();
+    // A link that jumps on mouse focus loses the click.
+    expect((await link.boundingBox())!.y).toBeCloseTo(before.y, 0);
+    await page.mouse.up();
 
-    // Menu should be closed - mobile panel should not be active
-    const mobilePanel = page.locator('header [class*="mobileMenuPanel"]');
-    const hasActiveClass = await mobilePanel.evaluate((el) =>
-      el.classList.contains('active') || Array.from(el.classList).some(c => c.includes('active'))
-    );
-    expect(hasActiveClass).toBe(false);
+    await expect(page).toHaveURL(/\/padel$/);
   });
 });
 
@@ -250,13 +243,12 @@ test.describe('Home Section', () => {
   });
 
   test('should display profile image', async ({ page }) => {
-    const profileImage = page.locator('#home img[alt="Juan Espares"]');
+    const profileImage = page.locator('#home img[alt^="Juan Espares"]');
     await expect(profileImage).toBeVisible();
-  });
-
-  test('should display name badge', async ({ page }) => {
-    const nameBadge = page.locator('#home').getByText('Juan Espares');
-    await expect(nameBadge).toBeVisible();
+    // It really loads.
+    await expect
+      .poll(() => profileImage.evaluate((img: HTMLImageElement) => img.naturalWidth))
+      .toBeGreaterThan(0);
   });
 
   test('should display greeting', async ({ page }) => {
@@ -264,87 +256,26 @@ test.describe('Home Section', () => {
     await expect(greeting).toContainText("Hi, I'm Juan");
   });
 
-  test('should have typing animation container', async ({ page }) => {
-    // The typing animation shows various texts
-    const homeSection = page.locator('#home');
-    // Check that at least one of the typing texts is present or the container exists
-    await expect(homeSection).toContainText(/I (write code|build software|fix software|optimise systems|design system architecture|solve problems|secure systems)/);
-  });
+  test('should scroll to projects from the hero', async ({ page }) => {
+    await page.locator('#home').getByRole('link', { name: 'See my work' }).click();
 
-  test('should have scroll arrow button in home section', async ({ page }) => {
-    const arrow = page.locator('#home button i.bi-arrow-down-circle');
-    await expect(arrow).toBeVisible();
-  });
-
-  test('should scroll when clicking arrow button', async ({ page }) => {
-    const arrowButton = page.locator('#home button:has(i.bi-arrow-down-circle)');
-    await expect(arrowButton).toBeVisible();
-    await arrowButton.click();
-    await page.waitForTimeout(1000);
-
-    const scrollY = await page.evaluate(() => window.scrollY);
-    expect(scrollY).toBeGreaterThan(100);
-  });
-
-  test('should hide scroll arrow after scrolling', async ({ page }) => {
-    // Scroll down significantly to trigger the hidden state
-    await page.evaluate(() => window.scrollTo(0, 200));
-    await page.waitForTimeout(500);
-
-    const arrowButton = page.locator('#home button:has(i.bi-arrow-down-circle)');
-    // Arrow should have hidden class or be visually hidden (opacity: 0)
-    const isHidden = await arrowButton.evaluate((el) => {
-      const classList = Array.from(el.classList);
-      const hasHiddenClass = classList.some(c => c.includes('hidden'));
-      const opacity = window.getComputedStyle(el).opacity;
-      return hasHiddenClass || opacity === '0';
-    });
-    expect(isHidden).toBe(true);
+    await expect(page.locator('#projects')).toBeInViewport();
   });
 });
 
-test.describe('Technologies Section (Image Carousel)', () => {
+test.describe('Technologies Section', () => {
   test.beforeEach(async ({ page }) => {
     await page.goto('/website-portfolio/');
     await page.waitForLoadState('networkidle');
   });
 
-  test('should display technology icons carousel', async ({ page }) => {
+  test('should display the technology strip', async ({ page }) => {
     const carousel = page.locator('#technologies');
     await expect(carousel).toBeVisible();
   });
 
-  test('should have multiple technology icons', async ({ page }) => {
-    const icons = page.locator('#technologies img[alt="Technology icon"]');
-    const count = await icons.count();
-    // Should have multiple icons (3 copies of 17 icons = 51)
-    expect(count).toBeGreaterThan(10);
-  });
-
-  test('should have technology icons with proper alt text', async ({ page }) => {
-    const firstIcon = page.locator('#technologies img[alt="Technology icon"]').first();
-    await expect(firstIcon).toBeVisible();
-    await expect(firstIcon).toHaveAttribute('alt', 'Technology icon');
-  });
-
-  test('should eagerly load all chip icons on a phone-sized viewport', async ({ page }) => {
-    // Regression: loading="lazy" inside the transform-animated marquee left
-    // icons that start off-screen (Docker first, on phones) loading late or
-    // never on real devices.
-    await page.setViewportSize({ width: 390, height: 844 });
-    await page.goto('/website-portfolio/');
-    await page.waitForLoadState('networkidle');
-
-    await expect(page.locator('#technologies img[loading="lazy"]')).toHaveCount(0);
-
-    const unloaded = await page.evaluate(() =>
-      Array.from(
-        document.querySelectorAll<HTMLImageElement>('#technologies img')
-      )
-        .filter((img) => !(img.complete && img.naturalWidth > 0))
-        .map((img) => img.src)
-    );
-    expect(unloaded).toEqual([]);
+  test('should list each technology once for screen readers', async ({ page }) => {
+    await expect(page.locator('#technologies ul:not([aria-hidden]) li')).toHaveCount(16);
   });
 
   test('marquee should keep animating under prefers-reduced-motion', async ({ page }) => {
@@ -377,15 +308,17 @@ test.describe('Mobile scroll reveals', () => {
     // Walk down the page so every section reveals
     await page.evaluate(async () => {
       for (let y = 0; y <= document.body.scrollHeight; y += 350) {
-        window.scrollTo(0, y);
+        window.scrollTo({ top: y, behavior: 'instant' });
         await new Promise((resolve) => setTimeout(resolve, 40));
       }
     });
-    await page.waitForTimeout(600);
+
+    // Nothing stays hidden after one pass.
+    await expect.poll(() => revealOpacities(page)).toEqual(ALL_SHOWN);
 
     // Jump straight back up, as a fast flick would
     await page.evaluate(() =>
-      document.querySelector('#about')?.scrollIntoView()
+      document.querySelector('#about')?.scrollIntoView({ behavior: 'instant' })
     );
 
     // Content must already be visible on arrival — no re-running the
@@ -400,6 +333,23 @@ test.describe('Mobile scroll reveals', () => {
     expect(state.outOfView).toBe(false);
     expect(state.opacity).toBe('1');
   });
+
+  test('nothing is hidden under reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/website-portfolio/');
+    await page.waitForLoadState('networkidle');
+
+    await expect.poll(() => revealOpacities(page)).toEqual(ALL_SHOWN);
+  });
+});
+
+test.describe('Without JavaScript on a phone', () => {
+  test.use({ javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+
+  test('shows every section', async ({ page }) => {
+    await page.goto('/website-portfolio/');
+    expect(await revealOpacities(page)).toEqual(ALL_SHOWN);
+  });
 });
 
 test.describe('About Section', () => {
@@ -412,8 +362,7 @@ test.describe('About Section', () => {
   });
 
   test('should display about section title', async ({ page }) => {
-    const aboutSection = page.locator('#about');
-    await expect(aboutSection).toContainText('About myself');
+    await expect(page.locator('#about h2')).toHaveText('About');
   });
 
   test('should display about text content', async ({ page }) => {
@@ -421,12 +370,6 @@ test.describe('About Section', () => {
     await expect(aboutSection).toContainText('software engineer');
     await expect(aboutSection).toContainText('AWS Solutions Architect');
     await expect(aboutSection).toContainText('University of Queensland');
-  });
-
-  test('should display facts list', async ({ page }) => {
-    const aboutSection = page.locator('#about');
-    await expect(aboutSection).toContainText('Brisbane, AU');
-    await expect(aboutSection).toContainText('Backend Engineer');
   });
 });
 
@@ -466,16 +409,13 @@ test.describe('Experience Section (Timeline)', () => {
   test('should display job descriptions', async ({ page }) => {
     const experience = page.locator('#experience');
 
-    await expect(experience).toContainText('Jetstar API integrations');
+    await expect(experience).toContainText('care management app');
     await expect(experience).toContainText('.NET microservices');
-    await expect(experience).toContainText('Angular frontend');
+    await expect(experience).toContainText('Angular on Kubernetes');
   });
 
-  test('should have timeline items with visual indicators', async ({ page }) => {
-    // Check for timeline item structure (circles as visual indicators)
-    const timelineItems = page.locator('#experience h3');
-    const count = await timelineItems.count();
-    expect(count).toBeGreaterThanOrEqual(5);
+  test('should have one heading per timeline entry', async ({ page }) => {
+    await expect(page.locator('#experience h3')).toHaveCount(4);
   });
 });
 
@@ -486,10 +426,8 @@ test.describe('Footer', () => {
     await page.locator('footer').scrollIntoViewIfNeeded();
   });
 
-  test('should display copyright text', async ({ page }) => {
-    const footer = page.locator('footer');
-    await expect(footer).toContainText('2026 Juan Espares');
-    await expect(footer).toContainText('All rights reserved');
+  test('should invite contact', async ({ page }) => {
+    await expect(page.locator('footer#contact')).toContainText("Let's connect.");
   });
 
   test('should display LinkedIn social link', async ({ page }) => {
@@ -515,14 +453,6 @@ test.describe('Footer', () => {
     const githubLink = page.locator('footer a[href*="github"]');
     await expect(githubLink).toHaveAttribute('href', 'https://github.com/juanE98');
   });
-
-  test('should display social icons', async ({ page }) => {
-    const linkedinIcon = page.locator('footer i.bi-linkedin');
-    const githubIcon = page.locator('footer i.bi-github');
-
-    await expect(linkedinIcon).toBeVisible();
-    await expect(githubIcon).toBeVisible();
-  });
 });
 
 test.describe('Responsive Design', () => {
@@ -533,9 +463,6 @@ test.describe('Responsive Design', () => {
 
     const nav = page.locator('header nav');
     await expect(nav).toBeVisible();
-
-    const menuIcon = page.locator('header i.bi-list');
-    await expect(menuIcon).toBeHidden();
   });
 
   test('should work on tablet viewport', async ({ page }) => {
@@ -543,9 +470,7 @@ test.describe('Responsive Design', () => {
     await page.goto('/website-portfolio/');
     await page.waitForLoadState('networkidle');
 
-    // At exactly 768px, should show mobile menu
-    const menuIcon = page.locator('header i.bi-list');
-    await expect(menuIcon).toBeVisible();
+    await expect(page.locator('header nav')).toBeVisible();
   });
 
   test('should work on mobile viewport', async ({ page }) => {
@@ -553,11 +478,20 @@ test.describe('Responsive Design', () => {
     await page.goto('/website-portfolio/');
     await page.waitForLoadState('networkidle');
 
-    const menuIcon = page.locator('header i.bi-list');
-    await expect(menuIcon).toBeVisible();
+    // Every link is on screen, with no menu to open.
+    const links = page.locator('header nav a');
+    for (const link of await links.all()) {
+      await expect(link).toBeInViewport({ ratio: 1 });
+    }
+    await expect(page.locator('header button')).toHaveCount(0);
+    for (const link of await page.locator('header a').all()) {
+      const box = (await link.boundingBox())!;
+      expect(box.width).toBeGreaterThanOrEqual(44);
+      expect(box.height).toBeGreaterThanOrEqual(44);
+    }
 
-    const desktopNav = page.locator('header nav');
-    await expect(desktopNav).toBeHidden();
+    await links.filter({ hasText: 'Experience' }).click();
+    await expect(page.locator('#experience')).toBeInViewport();
   });
 
   test('should work on small mobile viewport', async ({ page }) => {
@@ -596,10 +530,8 @@ test.describe('Accessibility', () => {
     const h1 = page.locator('h1');
     await expect(h1).toBeVisible();
 
-    // Should have h2 headings
-    const h2s = page.locator('h2');
-    const h2Count = await h2s.count();
-    expect(h2Count).toBeGreaterThan(0);
+    // One h2 per titled section
+    await expect(page.locator('h2')).toHaveText(['About', 'Experience', 'Projects']);
   });
 
   test('should have semantic HTML structure', async ({ page }) => {
@@ -658,12 +590,9 @@ test.describe('URL and Navigation State', () => {
     await page.goto('/website-portfolio/');
     await page.waitForLoadState('networkidle');
 
-    const experienceLink = page.locator('header nav li', { hasText: 'Experience' });
-    await experienceLink.click();
-    await page.waitForTimeout(1000);
+    await page.locator('header nav a', { hasText: 'Experience' }).click();
 
-    const url = page.url();
-    expect(url).toContain('#experience');
+    await expect(page).toHaveURL(/#experience$/);
   });
 
   test('should navigate to section from URL hash', async ({ page }) => {
@@ -673,5 +602,23 @@ test.describe('URL and Navigation State', () => {
 
     const experienceSection = page.locator('#experience');
     await expect(experienceSection).toBeInViewport();
+  });
+
+  test('should return to the home page with Back after visiting a project', async ({ page }) => {
+    await page.route(`${WEATHER_API_URL}/**`, (route) => route.abort());
+    await page.goto('/website-portfolio/');
+    await page.waitForLoadState('networkidle');
+
+    // Regression: after a plain <a href="#..."> Back changes the URL but keeps the project page.
+    await page.locator('header nav a', { hasText: 'Projects' }).click();
+    await expect(page).toHaveURL(/#projects$/);
+    await page.getByRole('link', { name: 'See it live: Court Weather' }).click();
+    await expect(page).toHaveURL(/\/padel$/);
+    await expect(page.locator('#home')).toHaveCount(0);
+
+    await page.goBack();
+
+    await expect(page).toHaveURL(/#projects$/);
+    await expect(page.locator('#home')).toBeVisible();
   });
 });

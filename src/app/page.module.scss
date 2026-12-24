@@ -1,0 +1,41 @@
+@use '../styles/variables' as *;
+
+.shell {
+  max-width: $page-width;
+  margin: 0 auto;
+  padding: 0 24px;
+}
+
+// Slides over the pinned hero.
+.rest {
+  position: relative;
+  z-index: 1;
+  background: $bg;
+}
+
+// About, Experience and Projects: a title column beside the content.
+.section {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 24px 48px;
+  padding-top: 112px;
+}
+
+.title {
+  flex: 1 1 240px;
+  font: 400 28px/1.2 gugi, var(--font-work-sans), sans-serif;
+}
+
+.column {
+  flex: 999 1 560px;
+  min-width: 0;
+  max-width: 720px;
+}
+
+@media (min-width: 980px) and (prefers-reduced-motion: no-preference) {
+  .title {
+    position: sticky;
+    top: 112px;
+    align-self: flex-start;
+  }
+}

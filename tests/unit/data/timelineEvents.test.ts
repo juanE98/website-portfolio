@@ -25,24 +25,6 @@ describe('timelineEvents data', () => {
       expect(bcs).toBeDefined();
       expect(bcs?.subtitle).toContain('2019 - 2022');
     });
-
-    it('should have Chemist Warehouse with correct dates (2017 - 2019)', () => {
-      const chemist = timelineEvents.find(e => e.title === 'Pharmacy Assistant');
-      expect(chemist).toBeDefined();
-      expect(chemist?.subtitle).toContain('2017 - 2019');
-    });
-
-    it('should have Bachelor of Pharmaceutics with correct dates (2016 - 2018)', () => {
-      const pharma = timelineEvents.find(e => e.title === 'Bachelor of Pharmaceutics and Therapeutic Science');
-      expect(pharma).toBeDefined();
-      expect(pharma?.subtitle).toContain('2016 - 2018');
-    });
-
-    it('should have Calanna Terrywhite with correct date (2018)', () => {
-      const calanna = timelineEvents.find(e => e.title === 'Pharmacy Student');
-      expect(calanna).toBeDefined();
-      expect(calanna?.subtitle).toContain('2018');
-    });
   });
 
   describe('chronological order', () => {
@@ -56,8 +38,8 @@ describe('timelineEvents data', () => {
   });
 
   describe('data structure', () => {
-    it('should have exactly 7 timeline events', () => {
-      expect(timelineEvents).toHaveLength(7);
+    it('should have exactly 4 timeline events', () => {
+      expect(timelineEvents).toHaveLength(4);
     });
 
     it('should have required fields for all events', () => {
