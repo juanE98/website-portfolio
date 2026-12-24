@@ -169,22 +169,18 @@ test.describe('Padel weather page', () => {
     await expect(page.locator('[class*="watchWhy"]')).toBeVisible();
   });
 
-  test('bars differ in height, not only colour', async ({ page, isMobile }) => {
+  test('hours show their full time and differ in pattern, not only colour', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
     await expect(page.getByRole('heading', { name: 'Play 17:00–22:00' })).toBeVisible();
-    const height = async (name: string) =>
-      (await page.getByRole('button', { name }).locator('[class*="fill"]').boundingBox())!.height;
+    const hour = (name: string) => page.getByRole('button', { name });
 
-    // Retried: the reduced-motion rule leaves a 0.01ms transition, so a height can lag a frame.
-    await expect(async () => {
-      const [play, caution, cancel] = await Promise.all(['17:00, PLAY', '12:00, CAUTION', '14:00, CANCEL'].map(height));
-      expect(play).toBeGreaterThan(caution);
-      expect(caution).toBeGreaterThan(cancel);
-      // Passed hours are hidden on phones.
-      if (!isMobile) expect(cancel).toBeGreaterThan(await height('07:00, already past'));
-    }).toPass({ timeout: 5000 });
+    await expect(hour('18:00, PLAY').locator('[class*="slotHour"]')).toHaveText('18:00');
+    await expect(hour('18:00, PLAY')).toHaveCSS('border-top-style', 'solid');
+    await expect(hour('18:00, PLAY')).toHaveCSS('background-image', 'none');
+    await expect(hour('12:00, CAUTION')).toHaveCSS('border-top-style', 'dashed');
+    await expect(hour('14:00, CANCEL')).toHaveCSS('background-image', /repeating-linear-gradient/);
   });
 
   test('switches court', async ({ page }) => {
@@ -348,7 +344,7 @@ test.describe('Padel weather page on a phone', () => {
     await page.goto('/website-portfolio/padel');
     const hours = page.getByRole('list', { name: 'Hour by hour' }).getByRole('button');
     await expect(hours).toHaveCount(1);
-    expect((await hours.boundingBox())!.width).toBeLessThan(60);
+    expect((await hours.boundingBox())!.width).toBeLessThan(80);
   });
 
   test('keeps a long card title’s time beside it at 320px', async ({ page }) => {
@@ -567,7 +563,7 @@ test.describe('Padel weather page on a hot day', () => {
 
     await expect(page.getByRole('heading', { name: 'Play 12:00–22:00' })).toBeVisible();
     const hot = page.getByRole('button', { name: '12:00, hot but playable' });
-    await expect(hot.locator('[class*="fill"]')).toHaveCSS('background-color', ORANGE);
+    await expect(hot).toHaveCSS('background-color', ORANGE); // selected, so filled
     await expect(hot.locator('svg')).toBeVisible();
     await expect(page.getByRole('button', { name: '17:00, PLAY' }).locator('svg')).toHaveCount(0);
 

@@ -162,6 +162,7 @@ export default function DaySummary({ headline, when, slots, hours, confidence, s
             <li key={s.start} className={s.past ? styles.pastItem : undefined}>
               <button
                 type="button"
+                style={{ animationDelay: `${i * 25}ms` }}
                 className={`${styles.slot} ${s.look ? LOOK_CLASS[s.look] : ''} ${dim ? styles.dim : ''}`}
                 disabled={!withData.has(s.start)}
                 aria-pressed={isSelected}
@@ -172,13 +173,9 @@ export default function DaySummary({ headline, when, slots, hours, confidence, s
                   if (e.pointerType === 'mouse' && !highlight) onSelect(s.start);
                 }}
               >
-                <span className={styles.col} aria-hidden="true">
-                  <span className={styles.fill} style={{ animationDelay: `${i * 25}ms` }}>
-                    {s.look === 'HOT' && <Sun />}
-                  </span>
-                </span>
+                {s.look === 'HOT' && <Sun />}
                 <span className={styles.slotHour} aria-hidden="true">
-                  {clock(s.start).slice(0, 2)}
+                  {clock(s.start)}
                 </span>
                 <span className={styles.srOnly}>{`${clock(s.start)}, ${state}`}</span>
               </button>
