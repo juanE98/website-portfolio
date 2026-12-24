@@ -2,6 +2,7 @@
 
 import type { CSSProperties } from 'react';
 import { useScrollVisibility } from '@/hooks/useScrollVisibility';
+import { useTallScene } from '@/hooks/useTallScene';
 import layout from '@/app/page.module.scss';
 import styles from './About.module.scss';
 
@@ -28,10 +29,11 @@ const WORDS: Word[][] = PARAGRAPHS.map((paragraph) =>
 
 export default function About() {
   const containerRef = useScrollVisibility({ selector: `.reveal, .unmask, .${styles.words}`, visibilityThreshold: 0.2 });
+  const sceneRef = useTallScene();
 
   return (
     <section id="about" className={styles.about} ref={containerRef}>
-      <div className={`${layout.section} ${styles.stage}`}>
+      <div className={`${layout.section} ${styles.stage}`} ref={sceneRef}>
         <h2 className={`${layout.title} unmask`}>
           <span>About</span>
         </h2>

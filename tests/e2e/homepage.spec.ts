@@ -802,6 +802,24 @@ test.describe('Desktop section transitions', () => {
     });
   }
 
+  test('do not cut off text that the visitor has enlarged', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/website-portfolio/');
+    await page.waitForLoadState('networkidle');
+    const scenes = page.locator('#about > div, #projects > div');
+    const positions = () => scenes.evaluateAll((all) => all.map((el) => getComputedStyle(el).position));
+    expect(await positions()).toEqual(['sticky', 'sticky']);
+
+    const style = await page.addStyleTag({ content: '#about p { font-size: 40px !important } #projects p { font-size: 40px !important }' });
+    await expect.poll(positions).toEqual(['static', 'static']);
+    // Shown as if already played, with nothing faint or half drawn.
+    expect(await unsettled(page, '#projects')).toEqual([]);
+    await expect(page.locator('#about p span').last()).toHaveCSS('color', 'rgb(182, 194, 209)');
+
+    await style.evaluate((el) => (el as HTMLElement).remove());
+    await expect.poll(positions).toEqual(['sticky', 'sticky']);
+  });
+
   test('stay put when only the height of the window changes', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/website-portfolio/');

@@ -3,15 +3,17 @@
 import Link from 'next/link';
 import SystemMap from '@/components/SystemMap/SystemMap';
 import { useScrollVisibility } from '@/hooks/useScrollVisibility';
+import { useTallScene } from '@/hooks/useTallScene';
 import layout from '@/app/page.module.scss';
 import styles from './Projects.module.scss';
 
 export default function Projects() {
   const containerRef = useScrollVisibility({ selector: '.reveal, .unmask', visibilityThreshold: 0.2 });
+  const sceneRef = useTallScene();
 
   return (
     <section id="projects" className={styles.projects} ref={containerRef}>
-      <div className={styles.scene}>
+      <div className={styles.scene} ref={sceneRef}>
         <h2 className={`${styles.heading} unmask`}>
           <span>Projects</span>
         </h2>

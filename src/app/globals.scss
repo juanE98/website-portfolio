@@ -180,6 +180,23 @@ button:focus-visible {
   }
 }
 
+// A scene that is meant to hold still but does not fit the window. See useTallScene.
+[data-tall] {
+  > * {
+    position: static !important;
+  }
+
+  &::after {
+    content: none !important;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation: none !important;
+  }
+}
+
 @keyframes enter {
   from {
     opacity: 0;
