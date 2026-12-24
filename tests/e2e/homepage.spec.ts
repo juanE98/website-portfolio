@@ -281,9 +281,6 @@ test.describe('Home Section', () => {
 
 test.describe('Technologies Section', () => {
   test.beforeEach(async ({ page }) => {
-    await page.route('https://cdn.simpleicons.org/**', (route) =>
-      route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"/>' })
-    );
     await page.goto('/website-portfolio/');
     await page.waitForLoadState('networkidle');
   });
@@ -355,6 +352,23 @@ test.describe('Technologies Section', () => {
     expect(await card.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
     await expect(docker).toHaveAttribute('aria-pressed', 'true');
     await expect(page.locator('#technologies ul:not([aria-hidden]) [aria-pressed="true"]')).toHaveCount(1);
+  });
+
+  test('should show an icon from this site for every technology', async ({ page, baseURL }) => {
+    const icon = page.locator('#technologies [aria-live] img');
+    const icons = new Set<string>();
+    for (const name of await page.locator('#technologies ul:not([aria-hidden]) button').all()) {
+      await name.dispatchEvent('click');
+      await expect(name).toHaveAttribute('aria-pressed', 'true');
+      // decode() rejects if the file is missing, blocked or not an image.
+      const src = await icon.evaluate(async (img: HTMLImageElement) => {
+        await img.decode();
+        return img.currentSrc;
+      });
+      expect(new URL(src).origin).toBe(new URL(baseURL!).origin);
+      icons.add(src);
+    }
+    expect(icons.size).toBe(16);
   });
 
   test('should respond to a real click or tap on a moving name', async ({ page, isMobile }) => {

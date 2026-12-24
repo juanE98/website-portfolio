@@ -7,8 +7,9 @@ export interface Technology {
 }
 
 const ASSETS = '/website-portfolio/assets/icons';
+// From simpleicons.org (CC0), saved in the brand's colour; .NET's is lightened to show on the dark page.
 const brand = (slug: string, color: string) => ({
-  icon: `https://cdn.simpleicons.org/${slug}/${color}`,
+  icon: `${ASSETS}/${slug}.svg`,
   color: `#${color}`,
 });
 
@@ -19,7 +20,7 @@ export const TECHNOLOGY_ROWS: { label: string; technologies: Technology[] }[] = 
     technologies: [
       { name: 'Java', tag: 'Backend', icon: `${ASSETS}/java-cup.svg`, color: '#ed8b00', blurb: 'My daily driver. Spring Boot APIs, the works.' },
       { name: 'Spring Boot', tag: 'Backend', ...brand('springboot', '6db33f'), blurb: 'REST + Security + Data JPA. Production-grade backends.' },
-      { name: '.NET / C#', tag: 'Backend', ...brand('dotnet', '512bd4'), blurb: 'Two roles in .NET — micro and monolith flavours.' },
+      { name: '.NET / C#', tag: 'Backend', ...brand('dotnet', '8a6cf0'), blurb: 'Two roles in .NET — micro and monolith flavours.' },
       { name: 'Node.js', tag: 'Backend', ...brand('nodedotjs', '5fa04e'), blurb: 'Express reverse proxy fronting a Synology NAS. Adds the RBAC layer DSM doesn’t ship with.' },
       { name: 'Python', tag: 'Data', ...brand('python', '3776ab'), blurb: 'FPL data crunching and health-analytics scripts.' },
       { name: 'TypeScript', tag: 'Frontend', ...brand('typescript', '3178c6'), blurb: 'When backend folks need a frontend that doesn’t fall over.' },

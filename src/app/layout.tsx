@@ -30,7 +30,7 @@ const contentSecurityPolicy = [
   // React's development build uses eval() for debugging; production builds never do.
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https://cdn.simpleicons.org",
+  "img-src 'self' data:",
   "font-src 'self'",
   `connect-src 'self'${weatherOrigin ? ` ${weatherOrigin}` : ''}`,
   "object-src 'none'",
