@@ -815,6 +815,19 @@ test.describe('Desktop section transitions', () => {
     }
   });
 
+  test('do not shrink the About text when zooming in', async ({ page }) => {
+    // Zooming to 125% leaves a window of 1440x789 with 1152x631 to lay out in, each pixel 1.25 times as big.
+    const size = async (width: number, height: number, zoom: number) => {
+      await page.setViewportSize({ width: Math.round(width / zoom), height: Math.round(height / zoom) });
+      return zoom * (await page.locator('#about p').first().evaluate((el) => parseFloat(getComputedStyle(el).fontSize)));
+    };
+    await page.goto('/website-portfolio/');
+    for (const [width, height] of [[1440, 789], [1366, 657], [1920, 950]]) {
+      const normal = await size(width, height, 1);
+      for (const zoom of [1.1, 1.25]) expect(await size(width, height, zoom)).toBeGreaterThan(normal - 0.5);
+    }
+  });
+
   test('keep a project on screen when it is scrolled by keyboard', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/website-portfolio/');

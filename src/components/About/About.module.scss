@@ -18,7 +18,7 @@ $unlit: #727f92; // still meets AA contrast on the background
 @supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
   @media screen and (min-width: 769px) and (prefers-reduced-motion: no-preference) {
     .about {
-      --step: 0.6vh; // of scrolling, from one word to the next
+      --step: 0.7vh; // of scrolling, from one word to the next
       view-timeline-name: --about;
       view-timeline-inset: 0; // auto would start 96px early, at the page's scroll padding
     }
@@ -29,9 +29,17 @@ $unlit: #727f92; // still meets AA contrast on the background
       animation-timeline: --about;
       animation-range: cover var(--lights) cover calc(var(--lights) + 9vh);
     }
+
+    // Not only where it holds still: zooming in ends the hold, and must not shrink the text.
+    .proseColumn {
+      gap: 1em;
+      max-width: none;
+      font-size: clamp(20px, min(2.2vw, 3.3vh), 32px);
+      line-height: 1.42;
+    }
   }
 
-  // Large type that holds still while it lights. Smaller windows could not show all of it at once.
+  // The section holds still while it lights. Smaller windows could not show all of it at once.
   @media screen and (min-width: 1024px) and (min-height: 640px) and (prefers-reduced-motion: no-preference) {
     .about {
       --pin: max(-16px, calc(50vh - 400px)); // about centred, and never under the header
@@ -47,13 +55,6 @@ $unlit: #727f92; // still meets AA contrast on the background
     .stage {
       position: sticky;
       top: var(--pin);
-    }
-
-    .proseColumn {
-      gap: 1em;
-      max-width: none;
-      font-size: clamp(20px, min(2.2vw, 3.3vh), 32px);
-      line-height: 1.42;
     }
   }
 }
