@@ -4,8 +4,8 @@ import { WEATHER_API_URL } from './weatherApi';
 // Opacity of every block that fades or rises in; all '1' means nothing is left hidden.
 const revealOpacities = (page: Page) =>
   page.locator('.reveal').evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
-// About, four timeline entries, two projects.
-const ALL_SHOWN = Array(7).fill('1');
+// About, four timeline entries, two projects, the footer links.
+const ALL_SHOWN = Array(8).fill('1');
 const topOf = (page: Page, selector: string) =>
   page.locator(selector).evaluate((el) => el.getBoundingClientRect().top);
 

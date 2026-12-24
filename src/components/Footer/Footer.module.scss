@@ -7,8 +7,16 @@
   justify-content: space-between;
   gap: 12px 32px;
   margin-top: 128px;
-  padding: 40px 0 56px;
-  border-top: 1px solid $border;
+  padding: 41px 0 56px;
+  position: relative;
+
+  // The top line, as a box of its own so it can open from the centre.
+  &::before {
+    content: '';
+    position: absolute;
+    inset: 0 0 auto;
+    border-top: 1px solid $border;
+  }
 }
 
 .heading {
@@ -24,5 +32,43 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
+  }
+}
+
+// The page ends just below, so everything here has to finish within about 95px of scrolling.
+@supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
+  @media screen and (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+    .footer::before {
+      animation: open ease-out both;
+      animation-timeline: view();
+      animation-range: entry 0px entry 130px;
+    }
+
+    .footer .heading > span {
+      animation-range: entry 0px entry 85px;
+    }
+
+    .links {
+      animation: arrive ease-out both;
+      animation-timeline: view();
+      animation-range: entry 0px entry 90px;
+
+      &:has(:focus-visible) {
+        animation: none;
+      }
+    }
+  }
+}
+
+@keyframes open {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@keyframes arrive {
+  from {
+    opacity: 0;
+    transform: translateX(40px);
   }
 }

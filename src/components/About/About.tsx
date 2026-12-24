@@ -5,11 +5,13 @@ import layout from '@/app/page.module.scss';
 import styles from './About.module.scss';
 
 export default function About() {
-  const containerRef = useScrollVisibility({ selector: '.reveal', visibilityThreshold: 0.2 });
+  const containerRef = useScrollVisibility({ selector: '.reveal, .unmask', visibilityThreshold: 0.2 });
 
   return (
     <section id="about" className={layout.section} ref={containerRef}>
-      <h2 className={layout.title}>About</h2>
+      <h2 className={`${layout.title} unmask`}>
+        <span>About</span>
+      </h2>
       <div className={`${layout.column} ${styles.proseColumn} reveal`}>
         <p>
           <span className={styles.lit}>

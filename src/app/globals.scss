@@ -133,6 +133,27 @@ button:focus-visible {
     opacity: 1;
     transform: none;
   }
+
+  .unmask > span {
+    transform: translateY(130%);
+    transition: transform 0.8s $ease-out;
+  }
+
+  .unmask.in-view > span {
+    transform: none;
+  }
+}
+
+// A heading whose inner span slides up from behind its own bottom edge. The clip reaches past
+// the box so ascenders and descenders survive.
+@media screen and (prefers-reduced-motion: no-preference) {
+  .unmask {
+    clip-path: inset(-0.1em 0 -0.2em);
+
+    > span {
+      display: block;
+    }
+  }
 }
 
 // Desktop: scroll-linked rise. Without timeline support the content is simply there.
@@ -149,6 +170,12 @@ button:focus-visible {
         animation: none;
       }
     }
+
+    .unmask > span {
+      animation: unmask ease-out both;
+      animation-timeline: view();
+      animation-range: entry 0px entry 240px;
+    }
   }
 }
 
@@ -163,6 +190,12 @@ button:focus-visible {
   from {
     opacity: 0;
     transform: translateY(56px);
+  }
+}
+
+@keyframes unmask {
+  from {
+    transform: translateY(130%);
   }
 }
 

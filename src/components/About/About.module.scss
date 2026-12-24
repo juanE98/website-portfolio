@@ -42,6 +42,21 @@
   }
 }
 
+// Phones: the paragraphs follow one another instead of arriving as a block.
+@media screen and (max-width: 768px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .proseColumn p {
+    transform: translateY(28px);
+    transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
+
+    &:nth-child(2) { transition-delay: 0.1s; }
+    &:nth-child(3) { transition-delay: 0.2s; }
+  }
+
+  .proseColumn:global(.in-view) p {
+    transform: none;
+  }
+}
+
 @keyframes sweep {
   from {
     background-position: 100% 0;
