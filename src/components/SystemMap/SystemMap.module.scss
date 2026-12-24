@@ -6,7 +6,7 @@ $gap: 48px;
 $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
 // Each step waits its turn: --i is its place in the flow, and a fifth of the way is one step.
-// The flow runs on --flow, which is this list, or in a pinned scene the article (Projects.module.scss).
+// The flow runs on --flow, which is this list, or in the pinned scene the whole section (Projects.module.scss).
 
 .map,
 .sources ul {
@@ -264,10 +264,38 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     }
   }
 
-  // In a pinned scene the reader's scrolling drives the flow, from the moment the scene holds still.
-  @media screen and (min-width: 1024px) and (min-height: 640px) and (max-height: 1500px) and (prefers-reduced-motion: no-preference) {
+  // In the pinned scene the reader's scrolling drives the flow, from the moment --held. The boxes are
+  // lower, so that both projects fit.
+  @media screen and (min-width: 1024px) and (min-height: 700px) and (prefers-reduced-motion: no-preference) {
     .map {
       view-timeline-name: none;
+    }
+
+    .step {
+      min-height: 64px;
+    }
+
+    .sources {
+      ul {
+        gap: 8px;
+      }
+
+      li {
+        min-height: 40px;
+
+        &::before {
+          top: -5px;
+          bottom: -5px;
+        }
+
+        &:first-child::before {
+          top: 50%;
+        }
+
+        &:last-child::before {
+          bottom: calc(50% - 1px);
+        }
+      }
     }
 
     .wire::before,

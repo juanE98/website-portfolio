@@ -759,53 +759,48 @@ test.describe('Desktop section transitions', () => {
     });
   }
 
-  test('hold a project still while its map runs, then slide the next one over it', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/website-portfolio/');
-    await page.waitForLoadState('networkidle');
-    const title = page.getByRole('heading', { name: 'Court Weather' });
-    const nextTitle = page.getByRole('heading', { name: 'Auto-Haaland' });
-    const start = (await topOf(page, 'article:first-of-type')) - 180; // just after it starts to hold
-    const at = async (y: number) => {
-      await page.evaluate(async (top) => {
-        window.scrollTo({ top, behavior: 'instant' });
-        // Scroll timelines catch up on the next frame.
-        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
-      }, start + y);
-      return (await title.boundingBox())!.y;
-    };
+  for (const [width, height] of [[1024, 700], [1280, 720], [1440, 900], [1440, 940], [1920, 1080], [2560, 1440]]) {
+    test(`show both projects at once while the flow runs through each map at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/website-portfolio/');
+      await page.waitForLoadState('networkidle');
+      // As a link to the section lands.
+      await page.locator('#projects').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
 
-    const held = await at(0);
-    await expect.poll(() => unsettled(page, 'article:first-of-type ol')).not.toEqual([]);
-    expect(await at(620)).toBeCloseTo(held, 0);
-    await expect.poll(() => unsettled(page, 'article:first-of-type ol')).toEqual([]);
+      const maps = page.locator('#projects ol[aria-label]');
+      const flows = () => Promise.all([1, 2].map(async (n) => (await unsettled(page, `article:nth-of-type(${n}) ol`)).length));
+      const scene = async () => {
+        const heading = (await page.locator('#projects h2').boundingBox())!;
+        const last = (await maps.last().boundingBox())!;
+        return { top: heading.y, bottom: last.y + last.height };
+      };
+      const scroll = (by: number) =>
+        page.evaluate(async (top) => {
+          window.scrollBy({ top, behavior: 'instant' });
+          // Scroll timelines catch up on the next frame.
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        }, by);
 
-    await at(1000);
-    expect((await nextTitle.boundingBox())!.y).toBeLessThan(700);
-  });
+      await scroll(4);
+      const held = await scene();
+      expect(held.top).toBeGreaterThanOrEqual(72); // below the header
+      expect(held.bottom).toBeLessThanOrEqual(height);
+      const [first, second] = await flows();
+      expect(first).toBeGreaterThan(0);
+      expect(second).toBeGreaterThan(0);
+      // Everything but the maps has arrived.
+      expect(await unsettled(page, '#projects').then((all) => all.length)).toBe(first + second);
 
-  test('never cover a focused project link', async ({ page }) => {
-    await page.setViewportSize({ width: 1440, height: 900 });
-    await page.goto('/website-portfolio/');
-    await page.waitForLoadState('networkidle');
-    const link = page.getByRole('link', { name: 'See it live: Court Weather' });
-    const next = page.getByRole('link', { name: 'See it live: Auto-Haaland' });
-    // Held in its own scene, the second project covers the first.
-    const end = await page.locator('article').nth(1).evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
-    await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), end);
-    await next.focus();
-    await page.keyboard.press('Shift+Tab');
-    await expect(link).toBeFocused();
+      await scroll(height * 0.45);
+      expect(await flows()).toEqual([0, expect.any(Number)]);
+      expect((await flows())[1]).toBeGreaterThan(0);
+      expect((await scene()).top).toBeCloseTo(held.top, 0);
 
-    await expect
-      .poll(() =>
-        link.evaluate((el) => {
-          const { x, y, width, height } = el.getBoundingClientRect();
-          return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
-        })
-      )
-      .toBe(true);
-  });
+      await scroll(height * 0.45);
+      expect(await flows()).toEqual([0, 0]);
+      expect((await scene()).top).toBeCloseTo(held.top, 0);
+    });
+  }
 
   test('keep a project on screen when it is scrolled by keyboard', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });

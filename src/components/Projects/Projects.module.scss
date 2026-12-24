@@ -89,52 +89,70 @@ $title: gugi, var(--font-work-sans), sans-serif;
     }
   }
 
-  // Pinned scenes: a project holds still while scrolling runs the flow through its map, then the
-  // next one slides over it. Windows too short to show a whole scene, or so tall that the page ends
-  // before the flow does, keep the plain layout. SystemMap uses the same condition.
-  @media screen and (min-width: 1024px) and (min-height: 640px) and (max-height: 1500px) and (prefers-reduced-motion: no-preference) {
-    .project {
-      --pin: max(96px, calc(50vh - 220px)); // where the scene holds, about centred
-      --lead: 40px;
-      --held: calc(var(--lead) - var(--pin)); // the project's scroll position at that moment
-      --flow-length: 60vh;
-      --run: 140vh; // how long it holds
+  // Both projects hold still together while scrolling runs the flow through the first map, then the
+  // second. Windows too short to show them both keep the plain layout. SystemMap uses the same condition.
+  @media screen and (min-width: 1024px) and (min-height: 700px) and (prefers-reduced-motion: no-preference) {
+    .projects {
+      --pin: calc(50vh - 273px); // where the scene holds, about centred below the header
+      --flow-length: 45vh; // for each map
       view-timeline-name: --flow;
       view-timeline-inset: 0; // auto would start 96px early, at the page's scroll padding
+      scroll-margin-top: calc(var(--pin) - 112px - #{$anchor-offset}); // a link lands on the held scene
 
+      // How long it holds: both flows and a pause. The page can end before a tall window lets go,
+      // so there the pause is longer.
       &::after {
         content: '';
         display: block;
-        height: var(--run);
+        height: calc(2 * var(--flow-length) + max(10vh, 50vh - 500px));
       }
     }
 
-    .project + .project {
-      --lead: #{$lead};
-      --run: 90vh; // 30vh past the flow, as the page can end before a tall window lets go
-      z-index: 1;
-      margin-top: -70vh;
-      background: $bg;
+    .scene {
+      position: sticky;
+      top: var(--pin);
+    }
+
+    // Tighter than the plain layout, so that both fit.
+    .project {
+      --held: calc(112px - var(--pin)); // the section's scroll position as the scene starts to hold
+      padding-top: 24px;
+
+      & + & {
+        --held: calc(112px - var(--pin) + var(--flow-length));
+        margin-top: 24px;
+        padding-top: 24px;
+      }
     }
 
     .stage {
-      position: sticky;
-      top: var(--pin);
+      gap: 20px;
+    }
 
-      // A focused link must not sit under the project that slides over this one. It still holds:
-      // letting go would leave a screen of empty scroll room and move links under the pointer.
-      &:has(:focus-visible) {
-        z-index: 2;
-        background: $bg;
+    // The second project is near the bottom of the window, so these have less room to finish.
+    .project + .project::before,
+    .intro,
+    .intro > h3 {
+      animation-range: entry 0px entry 200px;
+    }
+  }
+
+  @media screen and (min-width: 1024px) and (min-height: 940px) and (prefers-reduced-motion: no-preference) {
+    .projects {
+      --pin: calc(50vh - 345px);
+    }
+
+    .project {
+      padding-top: 40px;
+
+      & + & {
+        margin-top: 44px;
+        padding-top: 44px;
       }
     }
 
-    .project:first-of-type .stage:not(:has(:focus-visible)) {
-      animation: recede linear both;
-      animation-timeline: --flow;
-      animation-range:
-        exit-crossing calc(var(--held) + 75vh)
-        exit-crossing calc(var(--held) + var(--run));
+    .stage {
+      gap: 36px;
     }
   }
 }
@@ -162,12 +180,5 @@ $title: gugi, var(--font-work-sans), sans-serif;
 @keyframes across {
   from {
     transform: scaleX(0);
-  }
-}
-
-@keyframes recede {
-  to {
-    opacity: 0.2;
-    transform: scale(0.94);
   }
 }
