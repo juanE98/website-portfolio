@@ -398,6 +398,17 @@ test.describe('Mobile scroll reveals', () => {
     expect(state.opacity).toBe('1');
   });
 
+  for (const width of [320, 390]) {
+    test(`the page is never wider than a ${width}px phone`, async ({ page, isMobile }) => {
+      // Only a phone widens its layout to fit what sticks out, as the oversized titles once did.
+      test.skip(!isMobile, 'Needs phone behaviour');
+      await page.setViewportSize({ width, height: 700 });
+      await page.goto('/website-portfolio/');
+      await page.waitForLoadState('networkidle');
+      expect(await page.evaluate(() => window.innerWidth)).toBe(width);
+    });
+  }
+
   test('nothing is hidden under reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/website-portfolio/');

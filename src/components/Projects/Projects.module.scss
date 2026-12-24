@@ -140,8 +140,10 @@ $title: gugi, var(--font-work-sans), sans-serif;
 }
 
 @media screen and (max-width: 768px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  // Only as wide as its words: scaled at full width, it would make the page wider than the phone.
   .intro > h3 {
-    transform: scale(1.35);
+    flex: 0 1 auto;
+    transform: scale(1.2);
     transform-origin: left bottom;
     transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
   }
