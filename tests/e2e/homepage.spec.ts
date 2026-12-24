@@ -4,15 +4,17 @@ import { WEATHER_API_URL } from './weatherApi';
 // Opacity of every block that fades or rises in; all '1' means nothing is left hidden.
 const revealOpacities = (page: Page) =>
   page.locator('.reveal').evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
-// About, four timeline entries, two projects, the footer links.
-const ALL_SHOWN = Array(8).fill('1');
+// About, four timeline entries, two projects and their system maps, the footer links.
+const ALL_SHOWN = Array(10).fill('1');
 // Every moving part of the section transitions that is not yet at rest, by its text.
 const unsettled = (page: Page, root = 'main') =>
   page.locator(root).evaluate((main) => {
     const parts: [Element, string?][] = [
-      ...main.querySelectorAll('.unmask > span, #about p, #experience p, .reveal'),
+      ...main.querySelectorAll('.unmask > span, #about p, #experience p, article h3, .reveal'),
     ].map((el) => [el]);
-    main.querySelectorAll('[class*="timelineItem"], #contact').forEach((el) => parts.push([el, '::before']));
+    main.querySelectorAll('[class*="timelineItem"], article + article, #contact').forEach((el) => parts.push([el, '::before']));
+    main.querySelectorAll('[class*="wire"]').forEach((el) => parts.push([el, '::before']));
+    main.querySelectorAll('ol[aria-label] > li:last-child').forEach((el) => parts.push([el, '::after']));
     return parts
       .filter(([el, pseudo]) => {
         const { transform, opacity } = getComputedStyle(el, pseudo);
@@ -217,7 +219,7 @@ test.describe('Header and Navigation', () => {
       const rise = new DOMMatrixReadOnly(getComputedStyle(el.closest('.rise')!).transform).m42;
       window.scrollBy({ top: el.getBoundingClientRect().bottom - rise - window.innerHeight + 20, behavior: 'instant' });
     });
-    const intro = page.locator('article', { has: link });
+    const intro = page.locator('article .rise', { has: link });
     await expect(intro).not.toHaveCSS('opacity', '1');
 
     await link.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
@@ -359,6 +361,43 @@ test.describe('Mobile scroll reveals', () => {
   });
 });
 
+test.describe('System maps', () => {
+  test('list each step in order for screen readers', async ({ page }) => {
+    await page.goto('/website-portfolio/');
+    const map = page.getByRole('list', { name: 'How Court Weather works' });
+    await expect(map.locator('> li')).toHaveText([
+      'ForecastsStation observationsRain radar',
+      'Java serviceLambda, every 15 min',
+      'DynamoDBstores each day',
+      'API GatewayGET /outlook',
+      'This site/padel',
+    ]);
+    await expect(page.getByRole('list', { name: 'How Auto-Haaland works' })).toBeVisible();
+  });
+
+  for (const width of [320, 390, 768, 1023, 1024, 1440]) {
+    test(`fit the page at ${width}px`, async ({ page }) => {
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height: 800 });
+      await page.goto('/website-portfolio/');
+      expect(await page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth)).toBeLessThanOrEqual(0);
+      // No label crosses its own box.
+      const spilling = await page.locator('ol[aria-label] span:not([aria-hidden]), ol[aria-label] ul > li').evaluateAll((els) =>
+        els
+          .filter((el) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            const box = (el.closest('ul') ? el : el.closest('li')!).getBoundingClientRect();
+            const text = range.getBoundingClientRect();
+            return text.left < box.left || text.right > box.right;
+          })
+          .map((el) => el.textContent)
+      );
+      expect(spilling).toEqual([]);
+    });
+  }
+});
+
 test.describe('Desktop section transitions', () => {
   test.beforeEach(({ isMobile }) => test.skip(!!isMobile, 'Phones play these once instead'));
 
@@ -374,6 +413,79 @@ test.describe('Desktop section transitions', () => {
       await expect.poll(() => unsettled(page)).toEqual([]);
     });
   }
+
+  for (const [width, height] of [[1024, 768], [900, 900], [1440, 1800]]) {
+    test(`run both system maps through by the end of the page at ${width}x${height}`, async ({ page }) => {
+      await page.setViewportSize({ width, height });
+      await page.goto('/website-portfolio/');
+      await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+      await expect.poll(() => unsettled(page, '#projects')).toEqual([]);
+    });
+  }
+
+  test('hold a project still while its map runs, then slide the next one over it', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/website-portfolio/');
+    await page.waitForLoadState('networkidle');
+    const title = page.getByRole('heading', { name: 'Court Weather' });
+    const nextTitle = page.getByRole('heading', { name: 'Auto-Haaland' });
+    const start = (await topOf(page, 'article:first-of-type')) - 180; // just after it starts to hold
+    const at = async (y: number) => {
+      await page.evaluate(async (top) => {
+        window.scrollTo({ top, behavior: 'instant' });
+        // Scroll timelines catch up on the next frame.
+        await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+      }, start + y);
+      return (await title.boundingBox())!.y;
+    };
+
+    const held = await at(0);
+    await expect.poll(() => unsettled(page, 'article:first-of-type ol')).not.toEqual([]);
+    expect(await at(620)).toBeCloseTo(held, 0);
+    await expect.poll(() => unsettled(page, 'article:first-of-type ol')).toEqual([]);
+
+    await at(1000);
+    expect((await nextTitle.boundingBox())!.y).toBeLessThan(700);
+  });
+
+  test('never cover a focused project link', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/website-portfolio/');
+    await page.waitForLoadState('networkidle');
+    const link = page.getByRole('link', { name: 'See it live: Court Weather' });
+    const next = page.getByRole('link', { name: 'See it live: Auto-Haaland' });
+    // Held in its own scene, the second project covers the first.
+    const end = await page.locator('article').nth(1).evaluate((el) => el.getBoundingClientRect().top + window.scrollY);
+    await page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), end);
+    await next.focus();
+    await page.keyboard.press('Shift+Tab');
+    await expect(link).toBeFocused();
+
+    await expect
+      .poll(() =>
+        link.evaluate((el) => {
+          const { x, y, width, height } = el.getBoundingClientRect();
+          return el.contains(document.elementFromPoint(x + width / 2, y + height / 2));
+        })
+      )
+      .toBe(true);
+  });
+
+  test('keep a project on screen when it is scrolled by keyboard', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/website-portfolio/');
+    await page.waitForLoadState('networkidle');
+    const link = page.getByRole('link', { name: 'See it live: Court Weather' });
+    await page.locator('#home').getByRole('link', { name: 'LinkedIn' }).focus();
+    await page.keyboard.press('Tab');
+    await expect(link).toBeFocused();
+    await page.waitForTimeout(700); // the smooth scroll to it
+
+    const before = await page.evaluate(() => window.scrollY);
+    await page.keyboard.press('PageDown');
+    await expect.poll(() => page.evaluate(() => window.scrollY)).toBeGreaterThan(before + 600);
+    await expect(link).toBeInViewport();
+  });
 
   test('show the year each job began as it draws level', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
