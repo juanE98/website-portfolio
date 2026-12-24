@@ -53,10 +53,12 @@ $lens: 30%; // the lit window's share of the strip
   background: $bg;
   color: $accent;
   pointer-events: none;
+  transition: opacity 0.3s;
+}
 
-  .nudge {
-    margin-left: math.div(100% - $lens, -2) * math.div(100%, $lens); // back to the strip's edge
-  }
+// A track starts from the middle of the strip, which is the middle of the lit window too.
+.nudge {
+  margin-left: 50%;
 }
 
 // Flex, so the buttons and the lit copies' spans centre their text alike.
@@ -65,6 +67,7 @@ $lens: 30%; // the lit window's share of the strip
   align-items: center;
   min-height: 44px;
   transition: color 0.2s;
+  -webkit-tap-highlight-color: transparent; // the name itself lights up
 }
 
 @media (hover: hover) and (pointer: fine) {
@@ -83,12 +86,23 @@ $lens: 30%; // the lit window's share of the strip
   }
 }
 
+// Once a technology is chosen, it is the only one lit.
+.focused {
+  .lit {
+    opacity: 0;
+  }
+
+  .quiet .selected {
+    color: $accent;
+  }
+}
+
 // No static transform or will-change here: iOS WebKit then never applies the animated one.
 .marqueeTrack {
   display: flex;
   width: max-content;
-  // Starts part-way round, so on a desktop Java and Spring Boot are the first through the centre.
-  animation: drift 60s linear -37s infinite;
+  // Starts just short of a full turn, so Java is the first through the centre.
+  animation: drift 60s linear -58s infinite;
 }
 
 // The second row runs the other way.
@@ -115,19 +129,33 @@ $lens: 30%; // the lit window's share of the strip
   }
 }
 
-// While the keyboard is on a name, hold still, and let nothing push it off the edge or fade it.
+// While the keyboard is on a name, hold still, and let nothing cover or fade its focus ring.
 .marqueeMask:has(:focus-visible) {
   .marqueeTrack {
     animation-play-state: paused;
   }
 
-  .nudge {
-    animation: none;
+  .lit {
+    opacity: 0;
   }
 
   &::before,
   &::after {
     content: none;
+  }
+}
+
+// Nor push it off the edge. Only its own row: the other would jump, perhaps from under a pointer.
+.marqueeMask .nudge:has(:focus-visible) {
+  animation: none;
+}
+
+// The chosen name stays in the middle. After the rule that sets a row's own drift.
+.nudge.held {
+  animation: none;
+
+  .marqueeTrack {
+    animation-play-state: paused;
   }
 }
 
@@ -221,24 +249,28 @@ $lens: 30%; // the lit window's share of the strip
   }
 }
 
-// Scrolling pushes the rows apart, each the way it already drifts. Both start or end at rest on
-// the left edge, never past it, so no gap opens there.
+// Scrolling pushes the rows apart, each the way it already drifts.
 @supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
   @media (prefers-reduced-motion: no-preference) {
-    .nudge {
+    .nudge:not(.held) {
       animation: nudge linear both;
       animation-timeline: view();
     }
 
-    .nudge:nth-child(2) {
+    .nudge:nth-child(2):not(.held) {
       animation-direction: reverse;
     }
   }
 }
 
+// From the start of the middle copy to its end, so each of its names passes the centre once.
 @keyframes drift {
+  from {
+    transform: translate3d(calc(-100% / 3), 0, 0);
+  }
+
   to {
-    transform: translate3d(-50%, 0, 0);
+    transform: translate3d(calc(-200% / 3), 0, 0);
   }
 }
 

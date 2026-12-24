@@ -1,4 +1,4 @@
-import { test, expect, type Page } from '@playwright/test';
+import { test, expect, type Locator, type Page } from '@playwright/test';
 import { WEATHER_API_URL } from './weatherApi';
 
 // Opacity of every block that fades or rises in; all '1' means nothing is left hidden.
@@ -308,9 +308,15 @@ test.describe('Technologies Section', () => {
     const before = await drifts(page);
     await page.waitForTimeout(1200);
     const after = await drifts(page);
-    // The rows drift apart, one each way.
-    expect(after[0]).toBeLessThan(before[0] - 1);
-    expect(after[1]).toBeGreaterThan(before[1] + 1);
+    // The rows drift apart, one each way, each starting over after the length of one copy.
+    const copies = await page
+      .locator('#technologies [class*="quiet"] [data-row]')
+      .evaluateAll((tracks) => tracks.map((track) => (track as HTMLElement).offsetWidth / 3));
+    const moved = [before[0] - after[0], after[1] - before[1]].map((by, i) => (by + copies[i]) % copies[i]);
+    for (const by of moved) {
+      expect(by).toBeGreaterThan(1);
+      expect(by).toBeLessThan(300);
+    }
   });
 
   test('should keep the lit names exactly over the quiet ones', async ({ page, isMobile }) => {
@@ -394,19 +400,192 @@ test.describe('Technologies Section', () => {
     await expect(page.locator('#technologies [aria-live]')).toContainText(target.name);
   });
 
-  test('should bring a name into view when the keyboard reaches it', async ({ page }) => {
+  /** How far a name's middle is from the middle of the strip. */
+  const offCentre = (name: Locator) =>
+    name.evaluate((el) => {
+      const strip = el.closest('[class*="marqueeMask"]')!.getBoundingClientRect();
+      const box = el.getBoundingClientRect();
+      return Math.abs(box.left + box.width / 2 - strip.left - strip.width / 2);
+    });
+
+  test('should glide a chosen name to the middle and keep it there, in blue', async ({ page, isMobile }) => {
+    const strip = page.locator('#technologies [class*="marqueeMask"]');
+    await strip.evaluate(async (el) => {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    });
+    // The top row's leftmost name in full view, tapped where it is.
+    const target = await strip.evaluate((el) => {
+      const { left, width } = el.getBoundingClientRect();
+      const boxes = [...el.querySelectorAll('[data-row="0"] button')].map((b) => ({ name: b.textContent!, box: b.getBoundingClientRect() }));
+      const { name, box } = boxes.filter((b) => b.box.left > left + 8).sort((a, b) => a.box.left - b.box.left)[0];
+      return { name, x: box.left + box.width / 2, y: box.top + box.height / 2, middle: left + width / 2 };
+    });
+    expect(target.x).toBeLessThan(target.middle);
+    if (isMobile) await page.touchscreen.tap(target.x, target.y);
+    else await page.mouse.click(target.x, target.y);
+    await page.mouse.move(0, 0); // a mouse resting on the strip would pause both rows
+
+    const chosen = page.locator('#technologies ul:not([aria-hidden])').getByRole('button', { name: target.name, exact: true });
+    await expect.poll(() => offCentre(chosen)).toBeLessThan(1);
+    await expect(chosen).toHaveCSS('color', 'rgb(34, 211, 238)');
+    await expect(page.locator('#technologies [class*="lit"]')).toHaveCSS('opacity', '0');
+
+    // It stays while time passes and the page scrolls, and the other row drifts on.
+    const other = (await drifts(page))[1];
+    await page.evaluate(() => window.scrollBy({ top: 150, behavior: 'instant' }));
+    await page.waitForTimeout(600);
+    expect(await offCentre(chosen)).toBeLessThan(1);
+    expect((await drifts(page))[1]).not.toBeCloseTo(other, 0);
+
+    // Choosing from the other row lets this one go.
+    const git = page.locator('#technologies ul:not([aria-hidden])').getByRole('button', { name: 'Git', exact: true });
+    await git.dispatchEvent('click');
+    await expect.poll(() => offCentre(git)).toBeLessThan(1);
+    const top = (await drifts(page))[0];
+    await page.waitForTimeout(400);
+    expect((await drifts(page))[0]).not.toBeCloseTo(top, 0);
+    expect(await offCentre(git)).toBeLessThan(1);
+  });
+
+  for (const width of [320, 768, 1440]) {
+    test(`should start every glide from where the names were at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const strip = page.locator('#technologies [class*="marqueeMask"]');
+      await strip.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      const faults = await strip.evaluate(async (el) => {
+        const edges = el.getBoundingClientRect();
+        // What can be seen, as the copies stand in for one another.
+        const seen = () =>
+          [...el.querySelectorAll('[class*="quiet"] button')]
+            .map((b) => ({ name: b.textContent!, x: b.getBoundingClientRect().left, width: (b as HTMLElement).offsetWidth }))
+            .filter(({ x, width }) => x + width > edges.left && x < edges.right);
+        const found: string[] = [];
+        const names = [...el.querySelectorAll<HTMLElement>('ul:not([aria-hidden]) button')];
+
+        for (const hurried of [false, true]) {
+          // Rows alternate, so each choice also lets the other row go.
+          for (let i = 0; i < 16; i++) {
+            const name = names[(i >> 1) + (i % 2) * 8];
+            await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+            const before = seen();
+            name.click();
+            await new Promise((done) => queueMicrotask(() => queueMicrotask(() => done(null)))); // React's update
+            const after = seen();
+            for (const { name: text, x } of before) {
+              const moved = Math.min(...after.filter((a) => a.name === text).map((a) => Math.abs(a.x - x)), Infinity);
+              if (moved > 2) found.push(`choosing ${name.textContent}: ${text} jumped ${moved}px`);
+            }
+            if (hurried) continue; // the next choice interrupts this glide
+
+            el.getAnimations({ subtree: true }).forEach((a) => a instanceof CSSAnimation || a.finish());
+            const box = name.getBoundingClientRect();
+            const off = box.left + box.width / 2 - edges.left - edges.width / 2;
+            if (Math.abs(off) > 1) found.push(`${name.textContent} is ${off}px off the middle`);
+            el.querySelectorAll('[data-row]').forEach((track) => {
+              const { left, right } = track.getBoundingClientRect();
+              if (left > edges.left + 1 || right < edges.right - 1) found.push(`${name.textContent}: gap`);
+            });
+          }
+        }
+        return found;
+      });
+      expect(faults).toEqual([]);
+    });
+  }
+
+  const row = (page: Page, index: number) => page.locator(`#technologies [class*="quiet"] [data-row="${index}"]`);
+  const settle = (page: Page) =>
+    page.evaluate(async () => {
+      document.querySelector('#technologies')!.scrollIntoView({ block: 'center', behavior: 'instant' });
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    });
+  /** A name in full view near the left edge or the right one, and where to click it. */
+  const inView = (track: Locator, side: 'left' | 'right') =>
+    track.evaluate((el, side) => {
+      const strip = el.closest('[class*="marqueeMask"]')!.getBoundingClientRect();
+      const boxes = [...el.querySelectorAll('button')]
+        .map((b) => ({ name: b.textContent!, copy: b.closest('ul')!.hasAttribute('aria-hidden'), box: b.getBoundingClientRect() }))
+        .filter(({ box }) => box.left > strip.left + 4 && box.right < strip.right - 4)
+        .sort((a, b) => a.box.left - b.box.left);
+      const { name, copy, box } = boxes.at(side === 'left' ? 0 : -1)!;
+      return { name, copy, x: box.left + box.width / 2, y: box.top + box.height / 2 };
+    }, side);
+  const card = (page: Page) => page.locator('#technologies [aria-live]');
+
+  test('should choose the name that was double-clicked, not the one that moves under it', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Needs a mouse');
+    await settle(page);
+    const { name, x, y } = await inView(row(page, 0), 'left');
+    await page.mouse.dblclick(x, y, { delay: 60 });
+    await page.waitForTimeout(300);
+    await expect(card(page)).toContainText(name);
+  });
+
+  test('should keep the focus on the name in the middle, whichever copy was clicked', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Needs a mouse');
+    await settle(page);
+    let copies = 0;
+    for (let i = 0; i < 6; i++) {
+      const target = await inView(row(page, 0), 'left');
+      copies += Number(target.copy);
+      await page.mouse.click(target.x, target.y);
+      const chosen = page.locator('#technologies ul:not([aria-hidden])').getByRole('button', { name: target.name, exact: true });
+      await expect(chosen).toBeFocused();
+      await expect.poll(() => offCentre(chosen)).toBeLessThan(1);
+      await page.waitForTimeout(450); // not a double click
+    }
+    expect(copies).toBeGreaterThan(0);
+  });
+
+  test('should put the chosen name back after the keyboard has moved on', async ({ page }) => {
+    const names = page.locator('#technologies ul:not([aria-hidden]) button');
+    await page.locator('#home').getByRole('link', { name: 'LinkedIn' }).focus();
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Tab');
+    await page.keyboard.press('Enter');
+    await expect(card(page)).toContainText('Spring Boot');
+    for (let i = 2; i < 9; i++) await page.keyboard.press('Tab'); // through its row and into the next
+    await expect(names.nth(8)).toBeFocused();
+    await expect.poll(() => offCentre(names.nth(1))).toBeLessThan(1);
+  });
+
+  test('should leave the focused name uncovered', async ({ page }) => {
+    await page.locator('#home').getByRole('link', { name: 'LinkedIn' }).focus();
+    await page.keyboard.press('Tab');
+    // The lit window would hide its focus ring.
+    await expect(page.locator('#technologies [class*="lit"]')).toHaveCSS('opacity', '0');
+  });
+
+  test('should not move the other row from under the pointer', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Needs a mouse');
+    await settle(page);
+    const first = await inView(row(page, 0), 'left');
+    await page.mouse.click(first.x, first.y);
+    await page.keyboard.press('Shift'); // the clicked name now counts as focused by keyboard
+    await page.waitForTimeout(800);
+    const target = await inView(row(page, 1), 'right');
+    await page.mouse.move(target.x, target.y);
+    const still = await inView(row(page, 1), 'right');
+    await page.mouse.down();
+    await page.mouse.up();
+    await expect(card(page)).toContainText(still.name);
+  });
+
+  test('should put a chosen name straight in the middle under reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    const python = page.locator('#technologies ul:not([aria-hidden])').getByRole('button', { name: 'Python' });
+    await python.dispatchEvent('click');
+    expect(await offCentre(python)).toBeLessThan(1);
+  });
+
+  test('should bring a name to the middle when the keyboard reaches it', async ({ page }) => {
     const names = page.locator('#technologies ul:not([aria-hidden]) button');
     await page.locator('#home').getByRole('link', { name: 'LinkedIn' }).focus();
     for (let i = 0; i < 16; i++) {
       await page.keyboard.press('Tab');
       await expect(names.nth(i)).toBeFocused();
-      const hidden = () =>
-        names.nth(i).evaluate((el) => {
-          const strip = el.closest('[class*="marqueeMask"]')!.getBoundingClientRect();
-          const name = el.getBoundingClientRect();
-          return Math.max(strip.left - name.left, name.right - strip.right);
-        });
-      await expect.poll(hidden).toBeLessThan(3);
+      await expect.poll(() => offCentre(names.nth(i))).toBeLessThan(1);
     }
     await page.keyboard.press('Enter');
     await expect(page.locator('#technologies [aria-live]')).toContainText('Claude Code');
@@ -438,7 +617,8 @@ test.describe('Technologies Section', () => {
           for (const time of [0, 59999]) {
             drift.forEach((animation) => {
               animation.pause();
-              animation.currentTime = animation.effect!.getTiming().delay! + time;
+              // On its second turn: a time below zero counts as not started.
+              animation.currentTime = animation.effect!.getTiming().delay! + 60000 + time;
             });
             await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
             const { left, right } = strip.getBoundingClientRect();
