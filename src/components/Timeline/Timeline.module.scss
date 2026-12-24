@@ -1,5 +1,14 @@
 @use '../../styles/variables' as *;
 
+.aside h2 {
+  font: inherit;
+}
+
+// Only shown where it can roll, below.
+.years {
+  display: none;
+}
+
 .track {
   position: relative;
   display: flex;
@@ -23,6 +32,7 @@
 }
 
 .timelineItem {
+  position: relative;
   display: flex;
   flex-direction: column;
   gap: 6px;
@@ -34,6 +44,28 @@
 
   p {
     color: $muted;
+  }
+}
+
+// A stop on the rail, centred on it and on the entry's first line.
+.timelineItem::before {
+  content: '';
+  position: absolute;
+  top: 12px;
+  left: -20px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: $accent;
+  box-shadow: 0 0 0 4px $bg;
+}
+
+// Forced colours would paint these the same as the page.
+@media (forced-colors: active) {
+  .rail,
+  .line,
+  .timelineItem::before {
+    background: CanvasText;
   }
 }
 
@@ -66,11 +98,113 @@
       animation-timeline: --track;
       animation-range: cover 22% cover 72%;
     }
+
+    // Each stop lights as the line reaches it. The line covers 22% to 72%, so a stop's moment is
+    // 22% plus half its share of the way down. ponytail: shares fit these four entries; a fifth
+    // simply shows its stop from the start until it gets one.
+    .timelineItem::before {
+      animation: stop ease-out both;
+      animation-timeline: --track;
+    }
+
+    @each $child, $at in (2: 22%, 3: 37%, 4: 49%, 5: 61%) {
+      .timelineItem:nth-child(#{$child})::before {
+        animation-range: cover $at cover ($at + 5%);
+      }
+    }
+  }
+
+  // Beside the entries, where the title sticks.
+  @media screen and (min-width: 980px) and (prefers-reduced-motion: no-preference) {
+    .experience {
+      timeline-scope: --track;
+    }
+
+    .years {
+      display: block;
+      height: 1em;
+      margin-top: 20px;
+      overflow: clip;
+      color: #5d7089;
+      font-size: 84px;
+      line-height: 1;
+    }
+
+    .reel {
+      // Its progress is how much of the list has passed the top of the year, 190px down. The
+      // timeline measures from the page's scroll padding.
+      animation: roll linear both;
+      animation-timeline: --track;
+      animation-range: exit-crossing calc(0% - #{190px - $anchor-offset}) exit-crossing calc(100% - #{190px - $anchor-offset});
+
+      > span {
+        display: block;
+      }
+    }
+  }
+
+  // Desktop: entries wipe out sideways from the rail. Nothing in them takes focus.
+  @media screen and (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+    .head,
+    .timelineItem p {
+      animation: wipe ease-out both;
+      animation-timeline: view();
+      animation-range: entry 0px entry 260px;
+    }
+
+    .timelineItem p {
+      animation-range: entry 30px entry 320px;
+    }
+  }
+}
+
+@keyframes stop {
+  from {
+    transform: scale(0);
+  }
+
+  60% {
+    transform: scale(1.7);
+  }
+}
+
+@keyframes wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0;
+    transform: translateX(-32px);
+  }
+
+  to {
+    clip-path: inset(0 0 0 0);
   }
 }
 
 @keyframes draw {
   from {
     transform: scaleY(0);
+  }
+}
+
+// One turn as each entry draws level. ponytail: four entries, like the stops above.
+@keyframes roll {
+  0%,
+  25% {
+    transform: none;
+  }
+
+  30%,
+  49% {
+    transform: translateY(-25%);
+  }
+
+  54%,
+  73% {
+    transform: translateY(-50%);
+  }
+
+  78%,
+  100% {
+    transform: translateY(-75%);
   }
 }

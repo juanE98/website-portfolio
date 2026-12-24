@@ -6,6 +6,20 @@ const revealOpacities = (page: Page) =>
   page.locator('.reveal').evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
 // About, four timeline entries, two projects, the footer links.
 const ALL_SHOWN = Array(8).fill('1');
+// Every moving part of the section transitions that is not yet at rest, by its text.
+const unsettled = (page: Page, root = 'main') =>
+  page.locator(root).evaluate((main) => {
+    const parts: [Element, string?][] = [
+      ...main.querySelectorAll('.unmask > span, #about p, #experience p, .reveal'),
+    ].map((el) => [el]);
+    main.querySelectorAll('[class*="timelineItem"], #contact').forEach((el) => parts.push([el, '::before']));
+    return parts
+      .filter(([el, pseudo]) => {
+        const { transform, opacity } = getComputedStyle(el, pseudo);
+        return opacity !== '1' || !new DOMMatrixReadOnly(transform === 'none' ? '' : transform).isIdentity;
+      })
+      .map(([el, pseudo]) => `${el.textContent!.trim().slice(0, 30)}${pseudo ?? ''}`);
+  });
 const topOf = (page: Page, selector: string) =>
   page.locator(selector).evaluate((el) => el.getBoundingClientRect().top);
 
@@ -200,14 +214,14 @@ test.describe('Header and Navigation', () => {
 
     const link = page.getByRole('link', { name: 'See it live: Auto-Haaland' });
     await link.evaluate((el) => {
-      const rise = new DOMMatrixReadOnly(getComputedStyle(el.closest('article')!).transform).m42;
+      const rise = new DOMMatrixReadOnly(getComputedStyle(el.closest('.rise')!).transform).m42;
       window.scrollBy({ top: el.getBoundingClientRect().bottom - rise - window.innerHeight + 20, behavior: 'instant' });
     });
-    const article = page.locator('article', { has: link });
-    await expect(article).not.toHaveCSS('opacity', '1');
+    const intro = page.locator('article', { has: link });
+    await expect(intro).not.toHaveCSS('opacity', '1');
 
     await link.evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
-    await expect(article).toHaveCSS('opacity', '1');
+    await expect(intro).toHaveCSS('opacity', '1');
   });
 
   test('should not move a still-rising link while it is pressed', async ({ page, isMobile }) => {
@@ -216,7 +230,7 @@ test.describe('Header and Navigation', () => {
     // Leave the first project part-way up its rise, with its link just on screen.
     const link = page.locator('#projects a[href$="/padel"]');
     const rise = await link.evaluate(async (el) => {
-      const offset = () => new DOMMatrixReadOnly(getComputedStyle(el.parentElement!).transform).m42;
+      const offset = () => new DOMMatrixReadOnly(getComputedStyle(el.closest('.rise')!).transform).m42;
       const bottom = el.getBoundingClientRect().bottom - offset();
       window.scrollBy({ top: bottom - window.innerHeight + 20, behavior: 'instant' });
       // Scroll timelines catch up on the next frame.
@@ -313,8 +327,9 @@ test.describe('Mobile scroll reveals', () => {
       }
     });
 
-    // Nothing stays hidden after one pass.
+    // Nothing stays hidden, clipped or oversized after one pass.
     await expect.poll(() => revealOpacities(page)).toEqual(ALL_SHOWN);
+    await expect.poll(() => unsettled(page)).toEqual([]);
 
     // Jump straight back up, as a fast flick would
     await page.evaluate(() =>
@@ -340,6 +355,49 @@ test.describe('Mobile scroll reveals', () => {
     await page.waitForLoadState('networkidle');
 
     await expect.poll(() => revealOpacities(page)).toEqual(ALL_SHOWN);
+    expect(await unsettled(page)).toEqual([]);
+  });
+});
+
+test.describe('Desktop section transitions', () => {
+  test.beforeEach(({ isMobile }) => test.skip(!!isMobile, 'Phones play these once instead'));
+
+  // Tall windows leave the last sections little room to scroll.
+  for (const height of [600, 640, 900, 1440, 1500]) {
+    test(`have all finished at the end of the page, ${height}px tall`, async ({ page }) => {
+      await page.setViewportSize({ width: 1440, height });
+      await page.goto('/website-portfolio/');
+      await page.waitForLoadState('networkidle');
+      expect(await unsettled(page)).not.toEqual([]);
+
+      await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+      await expect.poll(() => unsettled(page)).toEqual([]);
+    });
+  }
+
+  test('show the year each job began as it draws level', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/website-portfolio/');
+    await page.waitForLoadState('networkidle');
+    for (const [index, year] of ['2024', '2023', '2022', '2019'].entries()) {
+      const shown = () =>
+        page.locator('#experience [class*="years"]').evaluate((frame) => {
+          const { top } = frame.getBoundingClientRect();
+          return [...frame.querySelectorAll('span')].find((el) => Math.abs(el.getBoundingClientRect().top - top) < 2)?.textContent;
+        });
+      await page.locator('#experience h3').nth(index).evaluate((el) => {
+        window.scrollBy({ top: el.getBoundingClientRect().top - 180, behavior: 'instant' });
+      });
+      await expect.poll(shown).toBe(year);
+    }
+  });
+
+  test('do not leave a jumped-to section half drawn', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const id of ['about', 'experience', 'projects']) {
+      await page.goto(`/website-portfolio/#${id}`);
+      await expect.poll(() => unsettled(page, `#${id} h2`)).toEqual([]);
+    }
   });
 });
 
@@ -349,6 +407,9 @@ test.describe('Without JavaScript on a phone', () => {
   test('shows every section', async ({ page }) => {
     await page.goto('/website-portfolio/');
     expect(await revealOpacities(page)).toEqual(ALL_SHOWN);
+    // The timeline's stops are scroll-linked CSS, so they light without scripts, but only on the way down.
+    await page.locator('#contact').scrollIntoViewIfNeeded();
+    await expect.poll(() => unsettled(page)).toEqual([]);
   });
 });
 
