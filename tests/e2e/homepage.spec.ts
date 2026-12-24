@@ -802,6 +802,19 @@ test.describe('Desktop section transitions', () => {
     });
   }
 
+  test('stay put when only the height of the window changes', async ({ page }) => {
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await page.goto('/website-portfolio/');
+    await page.waitForLoadState('networkidle');
+    await page.locator('#experience').evaluate((el) => window.scrollBy({ top: el.getBoundingClientRect().top - 36, behavior: 'instant' }));
+    await expect.poll(() => topOf(page, '#experience')).toBeCloseTo(36, 0);
+    for (const height of [800, 700, 600, 1000]) {
+      await page.setViewportSize({ width: 1440, height });
+      await page.waitForTimeout(200);
+      expect(Math.abs((await topOf(page, '#experience')) - 36)).toBeLessThan(3);
+    }
+  });
+
   test('keep a project on screen when it is scrolled by keyboard', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     await page.goto('/website-portfolio/');

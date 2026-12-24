@@ -19,8 +19,9 @@ html {
   overflow-x: clip;
 }
 
+// No min-height in vh: a value that changes with the window switches off scroll anchoring, and the
+// page would jump when only the window's height changes.
 body {
-  min-height: 100vh;
   background-color: $bg;
   color: $text;
   font: 400 17px/1.65 var(--font-work-sans), system-ui, sans-serif;
