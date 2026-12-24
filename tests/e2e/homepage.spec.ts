@@ -294,23 +294,70 @@ test.describe('Technologies Section', () => {
     await expect(page.locator('#technologies ul:not([aria-hidden]) li')).toHaveCount(16);
   });
 
+  // Each row's drift, quiet layer first.
+  const drifts = (page: Page) =>
+    page.locator('#technologies [class*="marqueeTrack"]').evaluateAll((tracks) =>
+      tracks.map((el) => new DOMMatrixReadOnly(getComputedStyle(el).transform).m41)
+    );
+
   test('marquee should keep animating under prefers-reduced-motion', async ({ page }) => {
     // Regression: a blanket reduced-motion rule once zeroed animation-duration
     // globally, freezing the marquee for users with OS-level reduce motion.
     await page.emulateMedia({ reducedMotion: 'reduce' });
 
-    const track = page.locator('#technologies [class*="marqueeTrack"]');
-    const readX = () =>
-      track.evaluate((el) => {
-        const t = getComputedStyle(el).transform;
-        return t === 'none' ? 0 : new DOMMatrixReadOnly(t).m41;
-      });
-
-    const before = await readX();
+    const before = await drifts(page);
     await page.waitForTimeout(1200);
-    const after = await readX();
-    expect(Math.abs(after - before)).toBeGreaterThan(1);
+    const after = await drifts(page);
+    // The rows drift apart, one each way.
+    expect(after[0]).toBeLessThan(before[0] - 1);
+    expect(after[1]).toBeGreaterThan(before[1] + 1);
   });
+
+  test('should keep the lit names exactly over the quiet ones', async ({ page, isMobile }) => {
+    const aligned = async () => {
+      const [top, bottom, litTop, litBottom] = await drifts(page);
+      expect(litTop).toBeCloseTo(top, 2);
+      expect(litBottom).toBeCloseTo(bottom, 2);
+    };
+
+    await aligned();
+    if (isMobile) return;
+    // Hovering pauses every row, still in step.
+    await page.locator('#technologies').hover();
+    const paused = await drifts(page);
+    await page.waitForTimeout(300);
+    expect(await drifts(page)).toEqual(paused);
+    await aligned();
+  });
+
+  for (const width of [320, 1440]) {
+    test(`should never run out of names at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      // Worst cases for a gap: each end of the drift, at each end of the scroll.
+      const gaps = await page.locator('#technologies').evaluate(async (strip) => {
+        const found: string[] = [];
+        const tracks = strip.querySelectorAll('[class*="marqueeTrack"]');
+        const drift = [...tracks].flatMap((track) => track.getAnimations());
+        for (const edge of ['start', 'end'] as const) {
+          strip.scrollIntoView({ block: edge, behavior: 'instant' });
+          for (const time of [0, 59999]) {
+            drift.forEach((animation) => {
+              animation.pause();
+              animation.currentTime = animation.effect!.getTiming().delay! + time;
+            });
+            await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+            const { left, right } = strip.getBoundingClientRect();
+            tracks.forEach((track, row) => {
+              const box = track.getBoundingClientRect();
+              if (box.left > left + 1 || box.right < right - 1) found.push(`${edge} ${time} row ${row}`);
+            });
+          }
+        }
+        return found;
+      });
+      expect(gaps).toEqual([]);
+    });
+  }
 });
 
 test.describe('Mobile scroll reveals', () => {

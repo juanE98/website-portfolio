@@ -1,21 +1,48 @@
 @use '../../styles/variables' as *;
 
+$push: 320px; // how far scrolling moves a row
+
 // clip, not hidden: hidden makes a scroll container and stops the view() nudge.
 .marqueeMask {
+  position: relative;
   overflow: clip;
   border-bottom: 1px solid $border;
   // Its own compositing layer, so the animation does not stall on iOS.
   transform: translateZ(0);
 }
 
+.quiet,
+.lit {
+  padding: 30px 0;
+  font: 400 clamp(22px, 2.7vw, 34px)/1.7 gugi, var(--font-work-sans), sans-serif;
+}
+
+.quiet {
+  color: #7d8a9d;
+  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
+}
+
+// The same rows in step with the quiet ones, seen only through a soft window in the centre.
+.lit {
+  position: absolute;
+  inset: 0;
+  color: $accent;
+  mask-image: linear-gradient(90deg, transparent 30%, #000 45%, #000 55%, transparent 70%);
+  pointer-events: none;
+}
+
 // No static transform or will-change here: iOS WebKit then never applies the animated one.
 .marqueeTrack {
   display: flex;
   width: max-content;
-  padding: 26px 0;
-  color: $muted;
-  font: 400 15px/1.65 var(--font-jetbrains-mono), monospace;
-  animation: drift 60s linear infinite;
+  // Starts part-way round, so on a desktop Java and Spring Boot are the first through the centre.
+  animation: drift 60s linear -37s infinite;
+}
+
+// The second row runs the other way.
+.nudge:nth-child(2) .marqueeTrack {
+  animation-direction: reverse;
+  animation-delay: 0s;
 }
 
 .marqueeGroup {
@@ -24,7 +51,7 @@
   list-style: none;
 
   li {
-    padding-right: 44px;
+    padding-right: clamp(32px, 4.5vw, 60px);
     white-space: nowrap;
   }
 }
@@ -36,11 +63,24 @@
   }
 }
 
+// Forced colours drop the accent, so the lit layer would only thicken the text.
+@media (forced-colors: active) {
+  .lit {
+    display: none;
+  }
+}
+
+// Scrolling pushes the rows apart, each the way it already drifts. Both start or end at rest on
+// the left edge, never past it, so no gap opens there.
 @supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
   @media (prefers-reduced-motion: no-preference) {
     .nudge {
       animation: nudge linear both;
       animation-timeline: view();
+    }
+
+    .nudge:nth-child(2) {
+      animation-direction: reverse;
     }
   }
 }
@@ -53,6 +93,6 @@
 
 @keyframes nudge {
   to {
-    transform: translateX(-220px);
+    transform: translateX(-$push);
   }
 }
