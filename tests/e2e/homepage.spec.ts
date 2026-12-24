@@ -879,6 +879,74 @@ test.describe('About Section', () => {
     await expect(aboutSection).toContainText('AWS Solutions Architect');
     await expect(aboutSection).toContainText('University of Queensland');
   });
+
+  test('should keep its words apart, though each is its own element', async ({ page }) => {
+    // innerText is what is seen and read out.
+    const text = await page.locator('#about p').evaluateAll((all) => all.map((p) => (p as HTMLElement).innerText.replace(/\s+/g, ' ')));
+    expect(text[0]).toContain('I picked up my AWS Solutions Architect Associate along the way.');
+    expect(text[1]).toContain("I've worked across healthcare and government sectors, optimising");
+    expect(text[1]).toContain('making it quiet and reliable.');
+    expect(text[2]).toContain('on the padel courts, tinkering with side projects');
+  });
+
+  /** How many words have reached their final colour, by paragraph. */
+  const lit = (page: Page) =>
+    page.locator('#about p').evaluateAll((all) =>
+      all.map((p) => {
+        const words = [...p.querySelectorAll('span')];
+        const done = words.filter((w) => ['rgb(182, 194, 209)', 'rgb(230, 237, 243)'].includes(getComputedStyle(w).color));
+        return done.length / words.length;
+      })
+    );
+
+  test('should light every word once it has been scrolled through', async ({ page }) => {
+    for (const p of await page.locator('#about p').all()) {
+      await p.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await page.waitForTimeout(100);
+    }
+    await page.locator('#experience').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    await expect.poll(() => lit(page)).toEqual([1, 1, 1]);
+  });
+
+  test('should show every word lit under reduced motion', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/website-portfolio/');
+    expect(await lit(page)).toEqual([1, 1, 1]);
+  });
+
+  for (const [width, height] of [[1024, 640], [1024, 768], [1440, 900], [1920, 1080], [2560, 1440]]) {
+    test(`should hold still while its words light at ${width}x${height}`, async ({ page, isMobile }) => {
+      test.skip(!!isMobile, 'Phones do not pin it');
+      await page.setViewportSize({ width, height });
+      await page.goto('/website-portfolio/');
+      await page.waitForLoadState('networkidle');
+      // As a link to the section lands: the first paragraph can be read.
+      await page.locator('#about').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+      await expect.poll(async () => (await lit(page))[0]).toBe(1);
+      expect((await lit(page))[2]).toBe(0);
+
+      const text = page.locator('#about p');
+      const scroll = (by: number) =>
+        page.evaluate(async (top) => {
+          window.scrollBy({ top, behavior: 'instant' });
+          await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+        }, by);
+      await scroll(120); // on to where it holds
+      const top = (await text.first().boundingBox())!.y;
+      // All of it fits between the header and the bottom of the window.
+      expect(top).toBeGreaterThanOrEqual(72);
+      const last = (await text.last().boundingBox())!;
+      expect(last.y + last.height).toBeLessThanOrEqual(height);
+
+      let y = top;
+      for (let i = 0; i < 20 && Math.abs(y - top) < 1 && (await lit(page))[2] < 1; i++) {
+        await scroll(height * 0.05);
+        y = (await text.first().boundingBox())!.y;
+      }
+      expect(await lit(page)).toEqual([1, 1, 1]);
+      expect(Math.abs(y - top)).toBeLessThan(1); // still held when the last word lit
+    });
+  }
 });
 
 test.describe('Experience Section (Timeline)', () => {

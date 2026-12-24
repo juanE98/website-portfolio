@@ -1,5 +1,7 @@
 @use '../../styles/variables' as *;
 
+$unlit: #727f92; // still meets AA contrast on the background
+
 .proseColumn {
   display: flex;
   flex-direction: column;
@@ -7,58 +9,86 @@
   color: $soft;
 }
 
-.highlight {
+.bright {
   color: $text;
 }
 
-// Scroll-linked text sweep, desktop only. `screen` keeps the text from printing transparent.
+// The words light one after another, each passing through the accent on its way to its own colour.
+// `screen` keeps unlit words off paper.
 @supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
   @media screen and (min-width: 769px) and (prefers-reduced-motion: no-preference) {
-    .proseColumn {
+    .about {
+      --step: 0.6vh; // of scrolling, from one word to the next
       view-timeline-name: --about;
+      view-timeline-inset: 0; // auto would start 96px early, at the page's scroll padding
     }
 
-    // The unlit colour still meets AA contrast on the background.
-    .lit {
-      color: transparent;
-      background: linear-gradient(90deg, #dbe4ee 50%, #727f92 50%) 0 0 / 200% 100%;
-      background-clip: text;
-      animation: sweep linear both;
+    .word {
+      --lights: calc(23vh + var(--place) * var(--step));
+      animation: light linear both;
       animation-timeline: --about;
-      animation-range: cover 13% cover 27%;
+      animation-range: cover var(--lights) cover calc(var(--lights) + 9vh);
+    }
+  }
 
-      .highlight {
-        color: inherit;
+  // Large type that holds still while it lights. Smaller windows could not show all of it at once.
+  @media screen and (min-width: 1024px) and (min-height: 640px) and (prefers-reduced-motion: no-preference) {
+    .about {
+      --pin: max(-16px, calc(50vh - 400px)); // about centred, and never under the header
+      --step: 1.15vh; // the first paragraph is lit by the time a link to the section lands
+
+      &::after {
+        content: '';
+        display: block;
+        height: calc(50vh + var(--pin)); // holds until just after the last word
       }
     }
 
-    .lit2 {
-      animation-range: cover 27% cover 39%;
+    .stage {
+      position: sticky;
+      top: var(--pin);
     }
 
-    .lit3 {
-      animation-range: cover 39% cover 47%;
+    .proseColumn {
+      gap: 1em;
+      max-width: none;
+      font-size: clamp(20px, min(2.2vw, 3.3vh), 32px);
+      line-height: 1.42;
     }
   }
 }
 
-// Phones: the paragraphs follow one another instead of arriving as a block.
+// Phones: each paragraph rises and lights once, as it arrives.
 @media screen and (max-width: 768px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  .proseColumn p {
+  .words {
     transform: translateY(28px);
     transition: transform 0.8s cubic-bezier(0.16, 1, 0.3, 1);
-
-    &:nth-child(2) { transition-delay: 0.1s; }
-    &:nth-child(3) { transition-delay: 0.2s; }
   }
 
-  .proseColumn:global(.in-view) p {
+  .word {
+    color: $unlit;
+  }
+
+  .words:global(.in-view) {
     transform: none;
+
+    .word {
+      color: inherit;
+      animation: light 0.7s ease-out calc((var(--place) - var(--first)) * 22ms) backwards;
+    }
+
+    .bright {
+      color: $text;
+    }
   }
 }
 
-@keyframes sweep {
+@keyframes light {
   from {
-    background-position: 100% 0;
+    color: $unlit;
+  }
+
+  45% {
+    color: $accent;
   }
 }
