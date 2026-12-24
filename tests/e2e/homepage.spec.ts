@@ -176,8 +176,8 @@ test.describe('Header and Navigation', () => {
   test('should show a hero link that takes keyboard focus after scrolling', async ({ page, isMobile }) => {
     test.skip(!!isMobile, 'The hero is not pinned on phones');
 
-    // Shift+Tab back into the hero from the first link below it.
-    const next = page.locator('#projects a[href$="/padel"]');
+    // Shift+Tab back into the hero from the first control below it.
+    const next = page.locator('#technologies button').first();
     // Instant: a smooth scroll has not moved yet when Shift+Tab is pressed.
     await next.evaluate((el) => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
     await next.focus();
@@ -281,6 +281,9 @@ test.describe('Home Section', () => {
 
 test.describe('Technologies Section', () => {
   test.beforeEach(async ({ page }) => {
+    await page.route('https://cdn.simpleicons.org/**', (route) =>
+      route.fulfill({ contentType: 'image/svg+xml', body: '<svg xmlns="http://www.w3.org/2000/svg" width="24" height="24"/>' })
+    );
     await page.goto('/website-portfolio/');
     await page.waitForLoadState('networkidle');
   });
@@ -318,17 +321,95 @@ test.describe('Technologies Section', () => {
       const [top, bottom, litTop, litBottom] = await drifts(page);
       expect(litTop).toBeCloseTo(top, 2);
       expect(litBottom).toBeCloseTo(bottom, 2);
+      const tops = await page.locator('#technologies [data-row]').evaluateAll((tracks) =>
+        tracks.map((track) => {
+          const range = document.createRange();
+          range.selectNodeContents(track.querySelector('li > *')!);
+          return range.getBoundingClientRect().top;
+        })
+      );
+      expect(tops[2]).toBeCloseTo(tops[0], 0);
+      expect(tops[3]).toBeCloseTo(tops[1], 0);
     };
 
     await aligned();
     if (isMobile) return;
     // Hovering pauses every row, still in step.
-    await page.locator('#technologies').hover();
+    await page.locator('#technologies [class*="marqueeMask"]').hover();
     const paused = await drifts(page);
     await page.waitForTimeout(300);
     expect(await drifts(page)).toEqual(paused);
     await aligned();
   });
+
+  test('should show how a technology is used when it is clicked', async ({ page }) => {
+    const card = page.locator('#technologies [aria-live]');
+    await expect(card).toContainText('My daily driver. Spring Boot APIs, the works.');
+
+    const docker = page.locator('#technologies ul:not([aria-hidden])').getByRole('button', { name: 'Docker' });
+    // Dispatched, as the name may have drifted out of sight.
+    await docker.dispatchEvent('click');
+    await expect(card).toContainText('DevOps');
+    await expect(card).toContainText('Local dev parity, CI image builds, multi-stage Dockerfiles.');
+    await expect(card.locator('img')).toHaveJSProperty('complete', true);
+    expect(await card.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
+    await expect(docker).toHaveAttribute('aria-pressed', 'true');
+    await expect(page.locator('#technologies ul:not([aria-hidden]) [aria-pressed="true"]')).toHaveCount(1);
+  });
+
+  test('should respond to a real click or tap on a moving name', async ({ page, isMobile }) => {
+    const strip = page.locator('#technologies [class*="marqueeMask"]');
+    await strip.evaluate(async (el) => {
+      el.scrollIntoView({ block: 'center', behavior: 'instant' });
+      // Scrolling pushes the rows, from the next frame.
+      await new Promise((done) => requestAnimationFrame(() => requestAnimationFrame(done)));
+    });
+    const box = (await strip.boundingBox())!;
+    // Whatever name is nearest the middle of the bottom row, through the lit window.
+    const target = await strip.evaluate((el) => {
+      const middle = el.getBoundingClientRect().left + el.clientWidth / 2;
+      const names = [...el.querySelectorAll<HTMLElement>('button')].filter((b) => b.closest('[data-row="1"]'));
+      const gap = (b: HTMLElement) => Math.abs(b.getBoundingClientRect().left + b.offsetWidth / 2 - middle);
+      const nearest = names.sort((a, b) => gap(a) - gap(b))[0];
+      const { left, width, top, height } = nearest.getBoundingClientRect();
+      return { name: nearest.textContent!, x: left + width / 2, y: top + height / 2 };
+    });
+    expect(target.y).toBeLessThan(box.y + box.height);
+    if (isMobile) await page.touchscreen.tap(target.x, target.y);
+    else await page.mouse.click(target.x, target.y);
+    await expect(page.locator('#technologies [aria-live]')).toContainText(target.name);
+  });
+
+  test('should bring a name into view when the keyboard reaches it', async ({ page }) => {
+    const names = page.locator('#technologies ul:not([aria-hidden]) button');
+    await page.locator('#home').getByRole('link', { name: 'LinkedIn' }).focus();
+    for (let i = 0; i < 16; i++) {
+      await page.keyboard.press('Tab');
+      await expect(names.nth(i)).toBeFocused();
+      const hidden = () =>
+        names.nth(i).evaluate((el) => {
+          const strip = el.closest('[class*="marqueeMask"]')!.getBoundingClientRect();
+          const name = el.getBoundingClientRect();
+          return Math.max(strip.left - name.left, name.right - strip.right);
+        });
+      await expect.poll(hidden).toBeLessThan(3);
+    }
+    await page.keyboard.press('Enter');
+    await expect(page.locator('#technologies [aria-live]')).toContainText('Claude Code');
+  });
+
+  for (const width of [320, 390, 1440]) {
+    test(`should not move the page when another technology is chosen at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 800 });
+      const heights = new Set<number>();
+      for (const name of await page.locator('#technologies ul:not([aria-hidden]) button').all()) {
+        await name.dispatchEvent('click');
+        await expect(name).toHaveAttribute('aria-pressed', 'true');
+        heights.add(await page.locator('#technologies').evaluate((el) => el.getBoundingClientRect().height));
+      }
+      expect([...heights]).toHaveLength(1);
+    });
+  }
 
   for (const width of [320, 1440]) {
     test(`should never run out of names at ${width}px`, async ({ page }) => {
@@ -534,7 +615,8 @@ test.describe('Desktop section transitions', () => {
     await page.goto('/website-portfolio/');
     await page.waitForLoadState('networkidle');
     const link = page.getByRole('link', { name: 'See it live: Court Weather' });
-    await page.locator('#home').getByRole('link', { name: 'LinkedIn' }).focus();
+    // The last control above the projects.
+    await page.locator('#technologies ul:not([aria-hidden]) button').last().focus();
     await page.keyboard.press('Tab');
     await expect(link).toBeFocused();
     await page.waitForTimeout(700); // the smooth scroll to it
@@ -565,6 +647,7 @@ test.describe('Desktop section transitions', () => {
   test('do not leave a jumped-to section half drawn', async ({ page }) => {
     await page.setViewportSize({ width: 1440, height: 900 });
     for (const id of ['about', 'experience', 'projects']) {
+      await page.goto('about:blank'); // a fresh visit: only changing the hash would not reload
       await page.goto(`/website-portfolio/#${id}`);
       await expect.poll(() => unsettled(page, `#${id} h2`)).toEqual([]);
     }
@@ -751,8 +834,8 @@ test.describe('Accessibility', () => {
 
     for (let i = 0; i < Math.min(count, 20); i++) {
       const img = images.nth(i);
-      const alt = await img.getAttribute('alt');
-      expect(alt).toBeTruthy();
+      // Empty marks decoration, as for an icon beside its own name.
+      await expect(img).toHaveAttribute('alt');
     }
   });
 

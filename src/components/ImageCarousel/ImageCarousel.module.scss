@@ -1,34 +1,86 @@
+@use 'sass:math';
 @use '../../styles/variables' as *;
 
 $push: 320px; // how far scrolling moves a row
+
+$lens: 30%; // the lit window's share of the strip
+
+.technologies {
+  padding-bottom: 28px;
+  border-bottom: 1px solid $border;
+}
 
 // clip, not hidden: hidden makes a scroll container and stops the view() nudge.
 .marqueeMask {
   position: relative;
   overflow: clip;
-  border-bottom: 1px solid $border;
   // Its own compositing layer, so the animation does not stall on iOS.
   transform: translateZ(0);
+
+  // Edge fades as boxes on top: mask-image breaks the animation on iOS.
+  &::before,
+  &::after {
+    content: '';
+    position: absolute;
+    inset: 0 auto 0 0;
+    z-index: 1;
+    width: 14%;
+    background: linear-gradient(90deg, $bg, transparent);
+    pointer-events: none;
+  }
+
+  &::after {
+    inset: 0 0 0 auto;
+    background: linear-gradient(270deg, $bg, transparent);
+  }
 }
 
 .quiet,
 .lit {
-  padding: 30px 0;
+  padding: 28px 0;
   font: 400 clamp(22px, 2.7vw, 34px)/1.7 gugi, var(--font-work-sans), sans-serif;
 }
 
 .quiet {
   color: #7d8a9d;
-  mask-image: linear-gradient(90deg, transparent, #000 14%, #000 86%, transparent);
 }
 
-// The same rows in step with the quiet ones, seen only through a soft window in the centre.
+// The same rows in step with the quiet ones, seen only through a window in the centre.
 .lit {
   position: absolute;
-  inset: 0;
+  inset: 0 math.div(100% - $lens, 2);
+  overflow: clip;
+  background: $bg;
   color: $accent;
-  mask-image: linear-gradient(90deg, transparent 30%, #000 45%, #000 55%, transparent 70%);
   pointer-events: none;
+
+  .nudge {
+    margin-left: math.div(100% - $lens, -2) * math.div(100%, $lens); // back to the strip's edge
+  }
+}
+
+// Flex, so the buttons and the lit copies' spans centre their text alike.
+.name {
+  display: flex;
+  align-items: center;
+  min-height: 44px;
+  transition: color 0.2s;
+}
+
+@media (hover: hover) and (pointer: fine) {
+  .quiet .name:hover {
+    color: $text;
+  }
+}
+
+.selected {
+  color: $text;
+  text-decoration: underline 2px $accent;
+  text-underline-offset: 8px;
+
+  .lit & {
+    color: inherit;
+  }
 }
 
 // No static transform or will-change here: iOS WebKit then never applies the animated one.
@@ -60,6 +112,105 @@ $push: 320px; // how far scrolling moves a row
 @media (hover: hover) and (pointer: fine) {
   .marqueeMask:hover .marqueeTrack {
     animation-play-state: paused;
+  }
+}
+
+// While the keyboard is on a name, hold still, and let nothing push it off the edge or fade it.
+.marqueeMask:has(:focus-visible) {
+  .marqueeTrack {
+    animation-play-state: paused;
+  }
+
+  .nudge {
+    animation: none;
+  }
+
+  &::before,
+  &::after {
+    content: none;
+  }
+}
+
+// The chosen technology.
+.card {
+  display: grid;
+  grid-template-columns: auto minmax(180px, auto) 1fr auto;
+  align-items: center;
+  gap: 12px 24px;
+}
+
+.icon {
+  display: grid;
+  place-items: center;
+  width: 64px;
+  height: 64px;
+  border: 1px solid color-mix(in srgb, var(--brand) 40%, transparent);
+  border-radius: 6px;
+  background: color-mix(in srgb, var(--brand) 8%, transparent);
+
+  img {
+    object-fit: contain;
+  }
+}
+
+.tag,
+.count {
+  color: $muted;
+  font: 400 13px/22px var(--font-jetbrains-mono), monospace;
+}
+
+.title {
+  font: 400 24px/1.3 gugi, var(--font-work-sans), sans-serif;
+}
+
+.blurb {
+  color: $soft;
+}
+
+.hint {
+  margin-top: 20px;
+  color: $muted;
+  font-size: 14px;
+}
+
+// Room for the longest note, so choosing another does not move the page.
+@media (max-width: 768px) {
+  .card {
+    grid-template-columns: auto 1fr auto;
+  }
+
+  .blurb {
+    grid-column: 1 / -1;
+    min-height: 3lh;
+  }
+}
+
+@media (max-width: 479px) {
+  .count {
+    display: none;
+  }
+}
+
+@media (max-width: 359px) {
+  .title {
+    font-size: 20px;
+  }
+
+  .blurb {
+    min-height: 4lh;
+  }
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .card {
+    animation: swap 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+  }
+}
+
+@keyframes swap {
+  from {
+    opacity: 0;
+    transform: translateY(10px);
   }
 }
 
