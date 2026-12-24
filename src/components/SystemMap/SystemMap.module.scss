@@ -287,14 +287,6 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
           top: -5px;
           bottom: -5px;
         }
-
-        &:first-child::before {
-          top: 50%;
-        }
-
-        &:last-child::before {
-          bottom: calc(50% - 1px);
-        }
       }
     }
 
