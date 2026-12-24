@@ -562,8 +562,11 @@ test.describe('Technologies Section', () => {
     await settle(page);
     const first = await inView(row(page, 0), 'left');
     await page.mouse.click(first.x, first.y);
+    await page.mouse.move(0, 0);
     await page.keyboard.press('Shift'); // the clicked name now counts as focused by keyboard
+    const drifting = (await drifts(page))[1];
     await page.waitForTimeout(800);
+    expect((await drifts(page))[1]).not.toBeCloseTo(drifting, 0);
     const target = await inView(row(page, 1), 'right');
     await page.mouse.move(target.x, target.y);
     const still = await inView(row(page, 1), 'right');

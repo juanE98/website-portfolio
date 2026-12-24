@@ -129,12 +129,8 @@ $lens: 30%; // the lit window's share of the strip
   }
 }
 
-// While the keyboard is on a name, hold still, and let nothing cover or fade its focus ring.
+// While the keyboard is on a name, let nothing cover or fade its focus ring.
 .marqueeMask:has(:focus-visible) {
-  .marqueeTrack {
-    animation-play-state: paused;
-  }
-
   .lit {
     opacity: 0;
   }
@@ -145,18 +141,19 @@ $lens: 30%; // the lit window's share of the strip
   }
 }
 
+// Hold it still too, in both layers. A held row stands still already, so the other can drift on.
+.marqueeMask:has(.nudge:not(.held) :focus-visible) .marqueeTrack {
+  animation-play-state: paused;
+}
+
 // Nor push it off the edge. Only its own row: the other would jump, perhaps from under a pointer.
 .marqueeMask .nudge:has(:focus-visible) {
   animation: none;
 }
 
-// The chosen name stays in the middle. After the rule that sets a row's own drift.
-.nudge.held {
-  animation: none;
-
-  .marqueeTrack {
-    animation-play-state: paused;
-  }
+// The chosen name stays in the middle. Scrolling does not push a held row either: see :not(.held) below.
+.nudge.held .marqueeTrack {
+  animation-play-state: paused;
 }
 
 // The chosen technology.
