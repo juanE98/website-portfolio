@@ -318,6 +318,24 @@ test.describe('Home Section', () => {
     await expect(page.locator('#home ul li')).toHaveText(['4+ years shipping', 'AWS SAA certified', 'UQ CompSci grad']);
   });
 
+  test('should not wrap the typed line when text is enlarged', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.clock.install();
+    await page.goto('/website-portfolio/');
+    const line = page.locator('#home p[aria-hidden]');
+    await line.evaluate((el: HTMLElement) => (el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * 1.3}px`));
+    const height = () => page.locator('#home').evaluate((el: HTMLElement) => el.offsetHeight);
+    const before = await height();
+
+    // Stop on the longest phrase, part typed or whole.
+    await expect(async () => {
+      await page.clock.runFor(500);
+      expect(await line.textContent()).toBe('$ I design system architecture');
+    }).toPass({ intervals: [0], timeout: 20_000 });
+    expect(await height()).toBe(before);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+
   test('should type its phrases without changing the height of a 320px hero', async ({ page }) => {
     await page.setViewportSize({ width: 320, height: 700 });
     await page.clock.install();

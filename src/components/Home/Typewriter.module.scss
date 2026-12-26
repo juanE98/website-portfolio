@@ -1,8 +1,12 @@
 @use '../../styles/variables' as *;
 
-// The vw cap keeps the longest phrase on one line at 320px.
+// The vw cap keeps the longest phrase on one line at 320px. Enlarged text is clipped, not wrapped,
+// so the page never shifts as it types.
 .line {
+  max-width: 100%;
   min-height: 1.65em;
+  overflow: clip;
+  white-space: nowrap;
   margin-top: 18px;
   font-family: var(--font-jetbrains-mono), monospace;
   font-size: min(4.4vw, clamp(16px, 1.5vw, 20px));
