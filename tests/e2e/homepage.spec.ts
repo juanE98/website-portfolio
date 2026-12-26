@@ -382,6 +382,7 @@ test.describe('Home Section', () => {
 
   test('should keep the arrow in view while the keyboard is on it', async ({ page, isMobile }) => {
     test.skip(!!isMobile, 'Phones have no arrow');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
 
     const arrow = page.getByRole('link', { name: 'Scroll to technologies' });
     await page.getByRole('link', { name: 'LinkedIn' }).first().focus();
@@ -389,7 +390,11 @@ test.describe('Home Section', () => {
     await expect(arrow).toBeFocused();
     await page.evaluate(() => window.scrollTo({ top: 100, behavior: 'instant' }));
     await expect(arrow).toHaveClass(/gone/);
+    // A hidden arrow stays visible until its fade ends, so look after that.
+    await page.waitForTimeout(500);
     await expect(arrow).toBeVisible();
+    await expect(arrow).toHaveCSS('opacity', '1');
+    await expect(arrow).toBeFocused();
   });
 
   for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
