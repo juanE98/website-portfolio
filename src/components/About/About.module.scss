@@ -19,7 +19,7 @@ $mono: var(--font-jetbrains-mono), monospace;
 .side {
   flex: 1 1 100%;
   min-width: 0;
-  overflow-x: clip; // the covers slide past the edge
+  overflow-x: clip; // the lines cannot wrap, and enlarged they must not widen the page
 }
 
 // Over page.module's sticky title, which has no place inside this scene.
@@ -89,13 +89,11 @@ $mono: var(--font-jetbrains-mono), monospace;
   display: block;
 }
 
-// Typing: a cover in the page colour slides off the line, and the caret is its leading edge,
-// so the two can never drift apart.
+// Typing: the line is uncovered from the left, and the caret slides along with the edge.
 .caret {
   position: absolute;
-  inset: 0;
-  opacity: 0;
-  background: $bg;
+  top: 0;
+  left: 0;
   pointer-events: none;
 
   &::after {
@@ -106,6 +104,7 @@ $mono: var(--font-jetbrains-mono), monospace;
     width: 2px;
     height: 1.24em;
     background: $accent;
+    opacity: 0;
   }
 }
 
@@ -196,7 +195,6 @@ $mono: var(--font-jetbrains-mono), monospace;
         grid-template-columns: max-content minmax(0, 610px);
       }
 
-      .caret,
       .wires {
         display: none;
       }
@@ -227,8 +225,14 @@ $mono: var(--font-jetbrains-mono), monospace;
       animation-range: entry 94% entry 99%;
     }
 
+    .ln:not(.open) .t {
+      animation: type linear both;
+      animation-timing-function: steps(var(--n));
+      animation-timeline: --about;
+      animation-range: contain calc(var(--s) * 1%) contain calc((var(--s) + var(--d)) * 1%);
+    }
+
     .caret {
-      opacity: 1;
       animation: tip linear both;
       animation-timing-function: steps(var(--n));
       animation-timeline: --about;
@@ -300,18 +304,14 @@ $mono: var(--font-jetbrains-mono), monospace;
 @media screen and (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) and (scripting: enabled),
   screen and (max-height: 639.98px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
   .part:not(.play) {
-    .get {
+    .get,
+    .ln:not(.open) .t {
       clip-path: inset(-4px 100% -4px 0);
     }
 
     .ok,
-    .open .t,
-    .caret::after {
+    .open .t {
       opacity: 0;
-    }
-
-    .caret {
-      opacity: 1;
     }
 
     .req::after {
@@ -345,8 +345,11 @@ $mono: var(--font-jetbrains-mono), monospace;
       animation: fade-once 0.2s 0.7s both;
     }
 
+    .ln:not(.open) .t {
+      animation: type-once calc(var(--d) * 28ms) steps(var(--n)) calc(var(--s) * 28ms + 0.7s) both;
+    }
+
     .caret {
-      opacity: 1;
       animation: tip-once calc(var(--d) * 28ms) steps(var(--n)) calc(var(--s) * 28ms + 0.7s) both;
 
       &::after {
@@ -380,14 +383,15 @@ $mono: var(--font-jetbrains-mono), monospace;
   }
 }
 
+// Not a transform: that would run apart from the clip that uncovers the text, a frame or more ahead of it.
 @include both-ways(tip) {
   from {
-    transform: none;
+    left: 0;
   }
 
   99.9%,
   to {
-    transform: translateX(100%);
+    left: 100%;
   }
 }
 

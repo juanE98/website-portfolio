@@ -16,7 +16,6 @@ const FACTS = [
 export default function Home() {
   return (
     <section id="home" className={styles.hero}>
-      <div className={styles.grid} aria-hidden="true" />
       <div className={styles.words}>
         <div className={styles.away}>
           <div className={styles.boot} aria-hidden="true">

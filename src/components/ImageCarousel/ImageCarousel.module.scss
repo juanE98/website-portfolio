@@ -50,7 +50,6 @@ $lens: 30%; // the lit window's share of the strip
   position: absolute;
   inset: 0 math.div(100% - $lens, 2);
   overflow: clip;
-  background: $bg;
   color: $accent;
   pointer-events: none;
   transition: opacity 0.3s;

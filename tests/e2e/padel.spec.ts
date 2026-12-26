@@ -396,13 +396,11 @@ test.describe('Padel weather page on a phone', () => {
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
-  test('has a solid header that scrolls away with the page', async ({ page }) => {
+  test('has a header that scrolls away with the page', async ({ page }) => {
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
     await expect(page.getByRole('heading', { name: 'Play 17:00–22:00' })).toBeVisible();
     const header = page.locator('header');
-    await expect(header).toHaveCSS('background-color', 'rgb(13, 17, 23)');
-    await expect(header).toHaveCSS('backdrop-filter', 'none');
 
     await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }));
     await expect(header).not.toBeInViewport();

@@ -6,16 +6,14 @@ const revealOpacities = (page: Page) =>
   page.locator('.reveal').evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
 // Four timeline entries, two projects and their system maps, the footer links.
 const ALL_SHOWN = Array(9).fill('1');
-// Lines of the About section's object still under the cover that types them out.
+// Lines of the About section's object not yet typed to their end.
 const coveredLines = (page: Page) =>
-  page.locator('#about [class*="caret"]').evaluateAll((covers) =>
-    covers
-      .filter((cover) => {
-        const { display, opacity } = getComputedStyle(cover);
-        const line = cover.parentElement!.getBoundingClientRect();
-        return display !== 'none' && opacity !== '0' && cover.getBoundingClientRect().left < line.right - 1;
-      })
-      .map((cover) => cover.parentElement!.textContent)
+  page.locator('#about [class*="caret"]').evaluateAll((carets) =>
+    carets
+      .map((caret) => caret.previousElementSibling!)
+      // inset(top right bottom left), or none
+      .filter((text) => parseFloat(getComputedStyle(text).clipPath.split(' ')[1] ?? '0') > 0)
+      .map((text) => text.textContent)
   );
 // Every moving part of the section transitions that is not yet at rest, by its text.
 const unsettled = (page: Page, root = 'main') =>
@@ -201,13 +199,13 @@ test.describe('Header and Navigation', () => {
     await expect(header).toHaveCSS('backdrop-filter', 'blur(0px)');
   });
 
-  test('should only clear the header on the home page', async ({ page, isMobile }) => {
-    test.skip(!!isMobile, 'Phones have no scroll-linked header');
-
-    for (const path of ['fpl', 'padel']) {
+  test('should show the grid behind the whole of every page, header included', async ({ page }) => {
+    for (const path of ['', 'fpl', 'padel']) {
       await page.goto(`/website-portfolio/${path}`);
-      await expect(page.locator('header'), path).toHaveCSS('background-color', 'rgba(13, 17, 23, 0.78)');
-      await expect(page.locator('header'), path).toHaveCSS('backdrop-filter', 'blur(16px)');
+      await expect(page.locator('header'), path).toHaveCSS('background-color', /, 0\)$/);
+      // On body, with none on html, it is painted over the whole page, however short.
+      await expect(page.locator('body'), path).toHaveCSS('background-image', /linear-gradient.*linear-gradient/);
+      await expect(page.locator('html'), path).toHaveCSS('background-image', 'none');
     }
   });
 
@@ -1204,6 +1202,18 @@ test.describe('About Section', () => {
       expect(top).toBeGreaterThanOrEqual(72);
       const last = (await text.last().boundingBox())!;
       expect(last.y + last.height).toBeLessThanOrEqual(height);
+
+      // Part-way through, each caret stands where its line is uncovered to.
+      const apart = await page.locator('#about [class*="caret"]').evaluateAll((carets) =>
+        carets.map((caret) => {
+          const text = caret.previousElementSibling!;
+          const { left, width } = text.getBoundingClientRect();
+          const covered = parseFloat(getComputedStyle(text).clipPath.split(' ')[1]) / 100;
+          return Math.abs(caret.getBoundingClientRect().left - left - width * (1 - covered));
+        })
+      );
+      expect(apart).toHaveLength(13);
+      expect(Math.max(...apart)).toBeLessThan(1);
 
       let y = top;
       for (let i = 0; i < 20 && Math.abs(y - top) < 1 && (await lit(page))[2] < 1; i++) {

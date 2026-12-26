@@ -1,6 +1,7 @@
 @use '../styles/variables' as *;
 
 $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+$grid: rgba($accent, 0.06);
 
 @font-face {
   font-family: gugi;
@@ -22,7 +23,11 @@ html {
 // No min-height in vh: a value that changes with the window switches off scroll anchoring, and the
 // page would jump when only the window's height changes.
 body {
-  background-color: $bg;
+  // The faint grid behind every page. It scrolls with the page and covers the window even on a short one.
+  background:
+    linear-gradient($grid 1px, transparent 1px) 0 -1px / 88px 88px,
+    linear-gradient(90deg, $grid 1px, transparent 1px) 50% 0 / 88px 88px,
+    $bg;
   color: $text;
   font: 400 17px/1.65 var(--font-work-sans), system-ui, sans-serif;
   -webkit-font-smoothing: antialiased;
