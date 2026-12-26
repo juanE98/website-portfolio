@@ -8,8 +8,10 @@ $soft: #b6c2d1; // body copy
 $muted: #a3b0c2; // nav and meta
 $border: #232d3b;
 
-// Header, home, padel and FPL containers share this, with 24px side padding.
-$page-width: 1128px;
+// Header, home, padel and FPL containers share these. The gutter grows with the window, 24px on phones
+// to 48px on laptops; the width includes it, so wide windows get up to 1344px of content.
+$gutter: clamp(24px, 3.4vw, 48px);
+$page-width: 1440px;
 
 // Room for the sticky header above an anchor, on screens where it sticks.
 $anchor-offset: 96px;
