@@ -29,7 +29,8 @@ $mono: var(--font-jetbrains-mono), monospace;
 
 .json {
   margin-top: 28px;
-  font: 400 clamp(11.5px, calc((100vw - 48px) / 22.9), 15px) / 1.72 $mono;
+  // The longest line is 38 characters of 0.6em, with a little spare for browsers that round their widths up.
+  font: 400 clamp(11.5px, calc((100vw - 48px) / 23.2), 15px) / 1.72 $mono;
   font-variant-ligatures: none;
   color: $text;
   width: 38ch;
