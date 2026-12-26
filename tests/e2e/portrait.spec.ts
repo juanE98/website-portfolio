@@ -44,31 +44,62 @@ test.describe('Portrait', () => {
     await expect.poll(() => sweepOf(page)).toBe('360deg');
   });
 
-  test('should move the light without moving the artwork', async ({ page }) => {
-    await page.goto('/website-portfolio/');
-    await circuit(page).scrollIntoViewIfNeeded();
-    const light = page.locator('#home [class*="signal"] img');
-    await expect(light).toHaveCSS('animation-play-state', 'running');
+  // Dense screens are where a rounded layout offset shows as a doubled line.
+  test.describe('travelling light', () => {
+    test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });
 
-    for (const time of [3000, 4500, 8000]) {
-      const { turned, offset } = await light.evaluate((img, time) => {
-        const wrapper = img.parentElement!;
-        for (const animation of [...wrapper.getAnimations(), ...img.getAnimations()]) {
-          animation.pause();
-          animation.currentTime = time;
-        }
-        const still = wrapper.parentElement!.querySelector('img')!.getBoundingClientRect();
-        const moving = img.getBoundingClientRect();
-        return {
-          turned: getComputedStyle(wrapper).transform,
-          offset: Math.max(
-            ...(['x', 'y', 'width', 'height'] as const).map((side) => Math.abs(moving[side] - still[side]))
-          ),
-        };
-      }, time);
+    test('should move the light without moving the artwork', async ({ page }) => {
+      await page.goto('/website-portfolio/');
+      await circuit(page).scrollIntoViewIfNeeded();
+      const signal = page.locator('#home [class*="signal"]');
+      await expect(signal).toHaveCSS('opacity', '1');
+      await expect(signal).toHaveCSS('mask-image', /conic-gradient/);
+      await expect.poll(() => sweepOf(page)).toBe('360deg');
 
-      expect(turned).not.toBe('none');
-      expect(offset).toBeLessThan(0.5);
-    }
+      // Compare the whole artwork as drawn: no mask or filter, nothing else in the disc.
+      await page.addStyleTag({
+        content: `header, #home [class*="orbit"], #home [class*="figure"] { visibility: hidden !important }
+          #home [class*="circuit"] { opacity: 1 !important; transition: none !important }
+          #home [class*="signal"] { mask-image: none !important }
+          #home [class*="signal"] img { filter: none !important }`,
+      });
+      const drawnAt = async (time: number | null) => {
+        await signal.evaluate((wrapper: HTMLElement, time) => {
+          const img = wrapper.querySelector('img')!;
+          for (const animation of [...wrapper.getAnimations(), ...img.getAnimations()]) {
+            animation.pause();
+            if (time !== null) animation.currentTime = time;
+          }
+          wrapper.style.visibility = time === null ? 'hidden' : '';
+          wrapper.parentElement!.querySelector('img')!.style.visibility = time === null ? '' : 'hidden';
+        }, time);
+        return (await page.locator('#home [class*="disc"]').screenshot()).toString('base64');
+      };
+      const still = await drawnAt(null);
+
+      for (const time of [3000, 4500, 8000]) {
+        const moved = await drawnAt(time);
+        await expect(signal).not.toHaveCSS('transform', 'none');
+        const differing = await page.evaluate(
+          async (shots) => {
+            const [a, b] = await Promise.all(
+              shots.map(async (shot) => {
+                const bytes = Uint8Array.from(atob(shot), (c) => c.charCodeAt(0));
+                const bitmap = await createImageBitmap(new Blob([bytes], { type: 'image/png' }));
+                const context = new OffscreenCanvas(bitmap.width, bitmap.height).getContext('2d')!;
+                context.drawImage(bitmap, 0, 0);
+                return context.getImageData(0, 0, bitmap.width, bitmap.height).data;
+              })
+            );
+            // Green carries the cyan lines.
+            return a.filter((value, i) => i % 4 === 1 && Math.abs(value - b[i]) > 40).length;
+          },
+          [still, moved]
+        );
+
+        // A pixel of drift changes tens of thousands.
+        expect(differing).toBeLessThan(500);
+      }
+    });
   });
 });

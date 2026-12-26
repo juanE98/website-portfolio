@@ -49,6 +49,8 @@
   overflow: hidden;
   border: 1px solid rgba($accent, 0.4);
   border-radius: 50%;
+  // With the translates below, keeps the travelling light's artwork from wandering by a pixel.
+  will-change: transform;
   background: radial-gradient(44.3% 44.3% at 50% 55.8%, #141d29 99.4%, transparent), #0b111a;
   box-shadow:
     0 0 0 1px rgba($bg, 0.9),
@@ -71,18 +73,19 @@
 }
 
 // The travelling light. The box is centred on the circuit's hub and big enough to cover the
-// disc at any angle; the image inside lands exactly on the disc.
+// disc at any angle; the image inside lands exactly on the disc. Both are placed with translate:
+// layout offsets are rounded to whole pixels inside turning layers.
 .signal {
   position: absolute;
-  top: -19.2%;
-  left: -25%;
+  top: 0;
+  left: 0;
+  translate: calc(-25% / 1.5) calc(-19.2% / 1.5);
   width: 150%;
   height: 150%;
   opacity: 0;
 
   .disc & img {
-    top: calc(19.2% / 1.5);
-    left: calc(25% / 1.5);
+    translate: 25% 19.2%;
     width: calc(100% / 1.5);
     height: calc(100% / 1.5);
     transform-origin: 50% 55.8%;
