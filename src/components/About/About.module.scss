@@ -4,6 +4,18 @@ $unlit: #727f92; // still meets AA contrast on the background
 $lead: #17616f;
 $mono: var(--font-jetbrains-mono), monospace;
 
+// Once by scroll position, once by time, under two names: an animation that keeps its name through a
+// turn or resize keeps its scroll position as its time, and the reader waits minutes for it.
+@mixin both-ways($name) {
+  @keyframes #{$name} {
+    @content;
+  }
+
+  @keyframes #{$name}-once {
+    @content;
+  }
+}
+
 .side {
   flex: 1 1 100%;
   min-width: 0;
@@ -165,7 +177,8 @@ $mono: var(--font-jetbrains-mono), monospace;
     .about .stage {
       position: sticky;
       top: 72px;
-      min-height: calc(100vh - 72px);
+      // svh: fits a tablet with its address bar showing. Every browser with view timelines has it.
+      min-height: calc(100svh - 72px);
       padding: 0;
       align-content: center;
     }
@@ -178,6 +191,8 @@ $mono: var(--font-jetbrains-mono), monospace;
       // A margin, not padding: the hook measures the height.
       .stage {
         margin-top: 112px;
+        // The object's lines cannot wrap, so its column widens with them and the prose gives way.
+        grid-template-columns: max-content minmax(0, 610px);
       }
 
       .caret,
@@ -314,46 +329,46 @@ $mono: var(--font-jetbrains-mono), monospace;
 
   .play {
     .get {
-      animation: type 0.4s steps(10) both;
+      animation: type-once 0.4s steps(10) both;
     }
 
     .req::after {
-      animation: rule 0.6s 0.2s ease-out both;
+      animation: rule-once 0.6s 0.2s ease-out both;
     }
 
     .ok {
-      animation: fade 0.3s 0.5s both;
+      animation: fade-once 0.3s 0.5s both;
     }
 
     .open .t {
-      animation: fade 0.2s 0.7s both;
+      animation: fade-once 0.2s 0.7s both;
     }
 
     .caret {
       opacity: 1;
-      animation: tip calc(var(--d) * 28ms) steps(var(--n)) calc(var(--s) * 28ms + 0.7s) both;
+      animation: tip-once calc(var(--d) * 28ms) steps(var(--n)) calc(var(--s) * 28ms + 0.7s) both;
 
       &::after {
-        animation: tip-on calc(var(--h) * 28ms) linear calc(var(--s) * 28ms + 0.7s) both;
+        animation: tip-on-once calc(var(--h) * 28ms) linear calc(var(--s) * 28ms + 0.7s) both;
       }
     }
 
     .v {
-      animation: value 0.9s calc(var(--e) * 28ms + 0.7s) both;
+      animation: value-once 0.9s calc(var(--e) * 28ms + 0.7s) both;
     }
 
     .c {
-      animation: clause 0.7s calc((var(--c) - var(--p)) * 28ms + 0.15s + var(--late, 0ms)) both;
+      animation: clause-once 0.7s calc((var(--c) - var(--p)) * 28ms + 0.15s + var(--late, 0ms)) both;
     }
 
     .w {
-      animation: word 1.3s calc((var(--e) - var(--p)) * 28ms + 0.15s + var(--late, 0ms)) both;
+      animation: word-once 1.3s calc((var(--e) - var(--p)) * 28ms + 0.15s + var(--late, 0ms)) both;
     }
   }
 }
 
 // 99.9%: a rounded duration must not leave the last character off.
-@keyframes type {
+@include both-ways(type) {
   0% {
     clip-path: inset(-4px 100% -4px 0);
   }
@@ -364,7 +379,7 @@ $mono: var(--font-jetbrains-mono), monospace;
   }
 }
 
-@keyframes tip {
+@include both-ways(tip) {
   from {
     transform: none;
   }
@@ -375,7 +390,7 @@ $mono: var(--font-jetbrains-mono), monospace;
   }
 }
 
-@keyframes tip-on {
+@include both-ways(tip-on) {
   0% {
     opacity: 0;
   }
@@ -390,25 +405,25 @@ $mono: var(--font-jetbrains-mono), monospace;
   }
 }
 
-@keyframes fade {
+@include both-ways(fade) {
   from {
     opacity: 0;
   }
 }
 
-@keyframes rule {
+@include both-ways(rule) {
   from {
     transform: scaleX(0);
   }
 }
 
-@keyframes clause {
+@include both-ways(clause) {
   from {
     color: $unlit;
   }
 }
 
-@keyframes word {
+@include both-ways(word) {
   0% {
     color: inherit;
   }
@@ -423,7 +438,7 @@ $mono: var(--font-jetbrains-mono), monospace;
   }
 }
 
-@keyframes value {
+@include both-ways(value) {
   0%,
   40% {
     color: $accent;

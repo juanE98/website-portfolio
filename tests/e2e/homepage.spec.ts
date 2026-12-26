@@ -817,15 +817,31 @@ test.describe('Desktop section transitions', () => {
     const positions = () => scenes.evaluateAll((all) => all.map((el) => getComputedStyle(el).position));
     expect(await positions()).toEqual(['sticky', 'sticky']);
 
-    const style = await page.addStyleTag({ content: '#about p { font-size: 40px !important } #projects p { font-size: 40px !important }' });
+    const style = await page.addStyleTag({
+      content: '#about p { font-size: 40px !important } #about [class*="json"] { font-size: 32px !important } #projects p { font-size: 40px !important }',
+    });
     await expect.poll(positions).toEqual(['static', 'static']);
+    // The object keeps its width, rather than running over the prose.
+    const overlap = () =>
+      page.locator('#about').evaluate((about) => {
+        const lines = [...about.querySelectorAll('[class*="caret"]')].map((c) => c.parentElement!.getBoundingClientRect().right);
+        return Math.max(0, Math.max(...lines) - about.querySelector('p')!.getBoundingClientRect().left);
+      });
+    // Text at about twice its usual size at each width.
+    const bigger = [];
+    for (const [width, object, prose] of [[1024, 27, 36], [1440, 32, 40]]) {
+      await page.setViewportSize({ width, height: 900 });
+      bigger.push(await page.addStyleTag({ content: `#about [class*="json"] { font-size: ${object}px !important } #about p { font-size: ${prose}px !important }` }));
+      expect(await overlap(), `${width}px`).toBe(0);
+      expect(await page.locator('#about').evaluate((el) => el.scrollWidth - el.clientWidth), `${width}px`).toBe(0);
+    }
     // Shown as if already played, with nothing faint or half drawn.
     expect(await unsettled(page, '#projects')).toEqual([]);
     expect(await coveredLines(page)).toEqual([]);
     await expect(page.locator('#about p span').first()).toHaveCSS('color', 'rgb(182, 194, 209)');
     await expect(page.locator('#about p span').last()).toHaveCSS('color', 'rgb(230, 237, 243)');
 
-    await style.evaluate((el) => (el as HTMLElement).remove());
+    for (const tag of [style, ...bigger]) await tag.evaluate((el) => (el as HTMLElement).remove());
     await expect.poll(positions).toEqual(['sticky', 'sticky']);
   });
 
@@ -1003,9 +1019,33 @@ test.describe('About Section', () => {
     await expect(page.locator('#about [class*="wires"] path')).toHaveCount(0);
     await page.setViewportSize({ width: 1440, height: 900 });
     await expect(page.locator('#about [class*="wires"] path').first()).toBeAttached();
+    await expect(page.locator('#about [class*="wires"]')).toHaveCSS('display', 'block');
     await page.locator('#experience').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
     await expect.poll(() => lit(page)).toEqual([1, 1, 1]);
     await expect.poll(() => coveredLines(page)).toEqual([]);
+  });
+
+  test('should wait, covered and unlit, until a phone scrolls to it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/website-portfolio/');
+    await page.waitForLoadState('networkidle');
+    expect(await coveredLines(page)).toHaveLength(13);
+    expect((await lit(page))[0]).toBe(0);
+  });
+
+  test('should play at its own pace when a held window is turned part way through', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Needs a window to resize');
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await page.goto('/website-portfolio/');
+    await page.waitForLoadState('networkidle');
+    await page.locator('#about').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    // The scroll has to reach the timeline before the turn, or there is nothing to carry over.
+    await page.waitForTimeout(500);
+    expect(await coveredLines(page)).not.toEqual([]);
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await page.locator('#about p').last().evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect.poll(() => coveredLines(page), { timeout: 8000 }).toEqual([]);
+    await expect.poll(() => lit(page), { timeout: 8000 }).toEqual([1, 1, 1]);
   });
 
   for (const [width, height] of [[1024, 640], [1024, 768], [1440, 900], [1920, 1080], [2560, 1440]]) {
@@ -1019,6 +1059,7 @@ test.describe('About Section', () => {
       await expect.poll(async () => (await unlit(page))[0]).toBe(0);
       expect((await unlit(page))[2]).toBeGreaterThan(0);
       expect((await lit(page))[2]).toBe(0);
+      expect(await coveredLines(page)).not.toEqual([]);
 
       const text = page.locator('#about p');
       const scroll = (by: number) =>
