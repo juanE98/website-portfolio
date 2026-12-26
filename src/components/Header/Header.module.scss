@@ -25,6 +25,12 @@
   font: 400 15px/44px var(--font-jetbrains-mono), monospace;
 }
 
+// The file has a wide clear border: pulled left so the circle, not the border, meets the page edge.
+.logo {
+  margin-left: -10px;
+  vertical-align: top;
+}
+
 .brandDot {
   color: $accent;
 }

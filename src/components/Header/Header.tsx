@@ -1,5 +1,6 @@
 'use client';
 
+import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
 import { goToSection } from '@/lib/goToSection';
@@ -21,6 +22,14 @@ export default function Header() {
       <div className={styles.inner}>
         {/* next/link even for hashes: Back does not restore the page after a plain <a href="#..."> */}
         <Link href={isHomePage ? '#top' : '/'} className={styles.brand} onNavigate={() => goToSection('top')}>
+          <Image
+            src="/website-portfolio/assets/je-logo.png"
+            alt=""
+            width={44}
+            height={44}
+            loading="eager"
+            className={styles.logo}
+          />
           juan<span className={styles.brandDot}>.</span>espares
         </Link>
         <nav aria-label="Main" className={styles.nav}>

@@ -82,7 +82,10 @@ test.describe('Homepage', () => {
   });
 
   test('should display the brand link', async ({ page }) => {
-    await expect(page.locator('header').getByRole('link', { name: 'juan.espares' })).toBeVisible();
+    const brand = page.locator('header').getByRole('link', { name: 'juan.espares' });
+    await expect(brand).toBeVisible();
+    // With the logo, really loaded.
+    await expect.poll(() => brand.locator('img').evaluate((img: HTMLImageElement) => img.naturalWidth)).toBeGreaterThan(0);
   });
 
   test('should display navigation items', async ({ page }) => {
