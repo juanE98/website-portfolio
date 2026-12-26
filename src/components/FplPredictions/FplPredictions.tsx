@@ -32,11 +32,8 @@ export default function FplPredictions() {
   return (
     <div className={styles.container}>
       <section className={styles.hero}>
-        <p className={`${styles.eyebrow} enter`}>
-          Gameweek {gameweek ?? latestGameweek ?? '—'}, {getCurrentSeason()}
-        </p>
-        <h1 className={`${styles.title} enter d1`}>FPL Predictions</h1>
-        <p className={`${styles.lede} enter d2`}>
+        <h1 className={`${styles.title} enter`}>FPL Predictions</h1>
+        <p className={`${styles.lede} enter d1`}>
           Top predicted players for the upcoming round, scored by{' '}
           <a
             href="https://github.com/juanE98/auto-haaland"
@@ -46,6 +43,9 @@ export default function FplPredictions() {
             auto-haaland
           </a>
           . It ranks players on fixtures, form and xG before each gameweek.
+        </p>
+        <p className={`${styles.gameweek} enter d2`}>
+          Gameweek {gameweek ?? latestGameweek ?? '—'}, {getCurrentSeason()}
         </p>
       </section>
 

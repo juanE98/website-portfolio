@@ -17,13 +17,7 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   padding-top: 88px;
 }
 
-.eyebrow {
-  font: 400 15px/1.6 $mono;
-  color: $accent;
-}
-
 .title {
-  margin-top: 14px;
   font-family: gugi, var(--font-work-sans), sans-serif;
   font-size: clamp(38px, 6.4vw, 80px);
   font-weight: 400;
@@ -41,6 +35,12 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     text-decoration: underline;
     text-underline-offset: 5px;
   }
+}
+
+.gameweek {
+  margin-top: 24px;
+  font: 400 15px/1.6 $mono;
+  color: $accent;
 }
 
 .players {

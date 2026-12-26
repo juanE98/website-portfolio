@@ -115,7 +115,10 @@ test.describe('FPL Page Controls', () => {
   });
 
   test('should display upcoming gameweek label', async ({ page }) => {
-    await expect(page.getByText(/^Gameweek 25, \d{4}\/\d{2}$/)).toBeVisible({ timeout: 10000 });
+    const label = page.getByText(/^Gameweek 25, \d{4}\/\d{2}$/);
+    await expect(label).toBeVisible({ timeout: 10000 });
+    // Straight after the description.
+    await expect(page.locator('p', { hasText: 'Top predicted players' }).locator('+ p')).toHaveText(/^Gameweek 25/);
   });
 
   test('should display position filter buttons', async ({ page }) => {
