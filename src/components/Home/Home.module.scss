@@ -64,50 +64,6 @@
   padding: 40px 0 44px;
 }
 
-// The portrait stands in a circle, with the head clear of the rim.
-.badge {
-  position: relative;
-  width: 100%;
-  max-width: 416px;
-  aspect-ratio: 1;
-  margin: 0 auto;
-
-  &:hover .ring {
-    transform: rotate(8deg) scale(1.02);
-  }
-}
-
-.ring {
-  position: absolute;
-  inset: 0;
-  color: $accent;
-  transition: transform 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
-}
-
-.disc {
-  position: absolute;
-  inset: 6%;
-  border: 1px solid rgba($accent, 0.3);
-  border-radius: 50%;
-  background: radial-gradient(circle at 50% 30%, #1e293b, #0b1220);
-  box-shadow: 0 0 14px rgba($accent, 0.2), 0 30px 60px -20px rgba($accent, 0.3);
-}
-
-// The disc's lower half and everything above it, so only the rim below cuts the figure off.
-.figure {
-  position: absolute;
-  inset: -3% 6% 6%;
-  overflow: hidden;
-  border-radius: 0 0 50% 50% / 0 0 48.35% 48.35%; // half the disc's height, as a share of this box
-}
-
-.portrait {
-  display: block;
-  width: 74%;
-  height: auto;
-  margin-left: 17%; // the face, not the frame, on the centre line
-}
-
 @media (min-width: 980px) and (prefers-reduced-motion: no-preference) {
   .pin {
     position: sticky;
