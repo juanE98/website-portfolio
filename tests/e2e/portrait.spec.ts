@@ -44,6 +44,16 @@ test.describe('Portrait', () => {
     await expect.poll(() => sweepOf(page)).toBe('360deg');
   });
 
+  test('should print the circuit drawn before it has been seen', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 400 });
+    await page.goto('/website-portfolio/');
+    await expect(circuit(page)).toHaveCSS('animation-play-state', 'paused');
+
+    await page.emulateMedia({ media: 'print' });
+
+    await expect.poll(() => sweepOf(page)).toBe('360deg');
+  });
+
   // Dense screens are where a rounded layout offset shows as a doubled line.
   test.describe('travelling light', () => {
     test.use({ viewport: { width: 390, height: 844 }, deviceScaleFactor: 3 });

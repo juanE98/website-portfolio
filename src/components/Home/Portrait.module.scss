@@ -92,7 +92,7 @@
   }
 }
 
-@media (prefers-reduced-motion: no-preference) {
+@media screen and (prefers-reduced-motion: no-preference) {
   .circuit {
     animation: sweep 2s cubic-bezier(0.5, 0, 0.15, 1) 0.35s backwards;
   }
@@ -114,14 +114,14 @@
   }
 }
 
-@media (max-width: 979px) and (prefers-reduced-motion: no-preference) {
+@media screen and (max-width: 979px) and (prefers-reduced-motion: no-preference) {
   .ring {
     animation: arrive 1.8s cubic-bezier(0.16, 1, 0.3, 1) backwards;
   }
 }
 
 // Without scripts nothing would ever start it.
-@media (max-width: 979px) and (scripting: enabled) {
+@media screen and (max-width: 979px) and (scripting: enabled) {
   .draw:not(:global(.in-view)) {
     .ring,
     .circuit,
