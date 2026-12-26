@@ -1,28 +1,64 @@
 @use '../../styles/variables' as *;
 
-.pin {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: flex-end;
-  justify-content: space-between;
-  gap: 0 48px;
-  border-bottom: 1px solid $border;
+$mono: var(--font-jetbrains-mono), monospace;
+$gugi: gugi, var(--font-work-sans), sans-serif;
+$dim: #8b99ac;
+
+.hero {
+  position: relative;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 41.5%);
+  grid-template-areas:
+    'words portrait'
+    'facts facts'
+    'down down';
+  grid-template-rows: 1fr auto auto;
+  gap: 28px 48px;
+  align-items: center;
+  min-height: calc(100vh - 72px); // 72px is the header
+  padding: 24px 0 20px;
+}
+
+// Full width, and up behind the header.
+.grid {
+  position: absolute;
+  inset: -73px calc(50% - 50vw) 0;
+  z-index: -1;
+  background:
+    linear-gradient($accent 1px, transparent 1px) 0 0 / 88px 88px,
+    linear-gradient(90deg, $accent 1px, transparent 1px) 50% 0 / 88px 88px;
+  opacity: 0.07;
+  mask-image: radial-gradient(60% 75% at 72% 45%, #000, transparent);
+}
+
+.words {
+  grid-area: words;
 }
 
 .away {
   display: flex;
-  flex: 1 1 520px;
   flex-direction: column;
   align-items: flex-start;
-  gap: 28px;
-  min-width: 0;
-  padding: 72px 0 104px;
+}
+
+.boot {
+  color: $dim;
+  font: 400 13px/1.8 $mono;
+}
+
+.ok {
+  color: #f59e0b;
+}
+
+.info {
+  color: $accent;
 }
 
 .title {
-  font-family: gugi, var(--font-work-sans), sans-serif;
+  margin-top: 26px;
+  font-family: $gugi;
   font-weight: 400;
-  font-size: clamp(44px, 6.4vw, 88px);
+  font-size: clamp(44px, 6.4vw, 84px);
   line-height: 1.02;
   letter-spacing: -0.02em;
 }
@@ -32,9 +68,10 @@
 }
 
 .blurb {
-  max-width: 480px;
+  max-width: 500px;
+  margin-top: 18px;
   color: $soft;
-  font-size: 20px;
+  font-size: 18px;
   line-height: 1.6;
 }
 
@@ -42,39 +79,129 @@
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  gap: 12px 22px;
+  gap: 12px;
+  margin-top: 28px;
+}
 
-  a {
-    display: inline-flex;
-    align-items: center;
-    min-height: 48px;
+.cmd,
+.text {
+  display: inline-flex;
+  align-items: center;
+  min-height: 48px;
+}
+
+.cmd {
+  padding: 0 22px;
+  border-radius: 6px;
+  font: 500 15px $mono;
+  transition: scale 0.15s cubic-bezier(0.2, 0, 0, 1), background-color 0.2s, border-color 0.2s;
+
+  &:hover {
+    text-decoration: none;
+  }
+
+  &:active {
+    scale: 0.96;
   }
 }
 
-.primary {
-  padding: 0 24px;
-  border-radius: 6px;
+.go {
   background: $accent;
   color: $bg;
-  font-weight: 500;
+
+  &:hover {
+    background: #67e3f5;
+    color: $bg;
+  }
+
+  svg {
+    margin-left: 10px;
+    transition: translate 0.3s cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  &:hover svg {
+    translate: 4px 0;
+  }
 }
 
-.sink {
-  flex: 0 1 416px;
-  padding: 40px 0 44px;
+.cat {
+  border: 1px solid #2c4a57;
+
+  &:hover {
+    border-color: $accent;
+    background: rgba($accent, 0.08);
+  }
 }
 
-@media (min-width: 980px) and (prefers-reduced-motion: no-preference) {
-  .pin {
-    position: sticky;
-    // 72px is the header: any more shifts the hero under the next block and hides its hairline.
-    top: min(72px, calc(100vh - 501px));
+.text {
+  margin-left: 10px;
+}
 
-    // A focused link must not sit under the content that slides over the hero.
-    &:has(:focus-visible) {
-      position: relative;
-      top: 0;
+.portrait {
+  grid-area: portrait;
+}
+
+.facts {
+  grid-area: facts;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
+
+  li {
+    padding-top: 10px;
+  }
+
+  strong {
+    display: block;
+    font: 400 clamp(26px, 3vw, 36px) / 1.15 $gugi;
+  }
+
+  span {
+    display: block;
+    margin-top: 6px;
+    color: $muted;
+    font: 400 13px/1.5 $mono;
+  }
+}
+
+.down {
+  grid-area: down;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
+  border-radius: 50%;
+  color: $dim;
+  transition: opacity 0.3s, visibility 0.3s, color 0.2s;
+
+  &:hover {
+    color: $accent;
+  }
+}
+
+// Not while the keyboard is on it.
+.gone:not(:focus-visible) {
+  opacity: 0;
+  visibility: hidden;
+}
+
+@media (prefers-reduced-motion: no-preference) {
+  .boot div {
+    animation: boot 0.6s ease-out backwards;
+
+    &:nth-child(2) {
+      animation-delay: 0.14s;
     }
+
+    &:nth-child(3) {
+      animation-delay: 0.28s;
+    }
+  }
+
+  .down svg {
+    animation: nod 1.8s ease-in-out 2.4s 3;
   }
 }
 
@@ -83,19 +210,91 @@
     .away {
       animation: away ease-in both;
       animation-timeline: scroll();
-      animation-range: 40px 480px;
+      animation-range: 80px 520px;
     }
 
     .sink {
       animation: sink linear both;
       animation-timeline: scroll();
-      animation-range: 0px 560px;
+      animation-range: 40px 600px;
     }
 
     // Nor be faded while it has focus.
-    .pin:has(:focus-visible) .away {
+    .hero:has(:focus-visible) .away {
       animation: none;
     }
+  }
+}
+
+@media (max-width: 979px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'words'
+      'facts'
+      'portrait';
+    grid-template-rows: none;
+    gap: 36px;
+    min-height: 0;
+    padding-top: 28px;
+  }
+
+  .down {
+    display: none;
+  }
+
+  .portrait {
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto 40px;
+  }
+
+  .grid {
+    mask-image: linear-gradient(#000, transparent 70%);
+  }
+}
+
+@media (min-width: 980px) and (max-height: 760px) {
+  .hero {
+    gap: 10px 48px;
+    padding: 8px 0 6px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .cmd {
+    padding: 0 16px;
+  }
+
+  .text {
+    margin-left: 2px;
+  }
+}
+
+@media (max-width: 560px) {
+  .cmd {
+    padding: 0 15px;
+  }
+
+  .facts {
+    gap: 12px;
+
+    span {
+      font-size: 12px;
+    }
+  }
+}
+
+@keyframes boot {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+
+@keyframes nod {
+  50% {
+    transform: translateY(6px);
   }
 }
 

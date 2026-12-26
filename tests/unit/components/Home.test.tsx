@@ -15,3 +15,14 @@ it('links to Projects through next/link', () => {
   expect(link).toHaveAttribute('href', '#projects');
   expect(link).toHaveAttribute('data-next-link');
 });
+
+it('names its commands in words, and lists the facts', () => {
+  render(<Home />);
+  expect(screen.getByRole('link', { name: 'cat about.md (about me)' })).toHaveAttribute('href', '#about');
+  expect(screen.getByRole('link', { name: 'Scroll to technologies' })).toHaveAttribute('href', '#technologies');
+  expect(screen.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+    '4+ years shipping',
+    'AWS SAA certified',
+    'UQ CompSci grad',
+  ]);
+});

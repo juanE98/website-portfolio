@@ -22,6 +22,8 @@ const unsettled = (page: Page, root = 'main') =>
       })
       .map(([el, pseudo]) => `${el.textContent!.trim().slice(0, 30)}${pseudo ?? ''}`);
   });
+// The control just before the technologies: the arrow, or LinkedIn where there is none.
+const lastHeroLink = (page: Page) => page.locator('#home a:visible').last();
 const topOf = (page: Page, selector: string) =>
   page.locator(selector).evaluate((el) => el.getBoundingClientRect().top);
 
@@ -162,30 +164,57 @@ test.describe('Header and Navigation', () => {
     }
   });
 
-  test('should keep the header at the top and pin the hero while scrolling', async ({ page, isMobile }) => {
+  test('should keep the header at the top while the hero scrolls away', async ({ page, isMobile }) => {
     test.skip(!!isMobile, 'Nothing sticks on phones');
 
-    const heroY = (await page.locator('#home').boundingBox())?.y;
-    // An overflow rule on body or an ancestor silently breaks both.
+    const heroY = (await page.locator('#home').boundingBox())!.y;
+    // An overflow rule on body or an ancestor silently breaks the header.
     await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }));
 
     expect((await page.locator('header').boundingBox())?.y).toBe(0);
-    expect((await page.locator('#home').boundingBox())?.y).toBe(heroY);
+    expect((await page.locator('#home').boundingBox())?.y).toBeCloseTo(heroY - 600, 0);
+  });
+
+  test('should be clear at the very top of a wide window, and solid once scrolled', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Phones have no scroll-linked header');
+
+    const header = page.locator('header');
+    await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await page.evaluate(() => window.scrollTo({ top: 200, behavior: 'instant' }));
+    await expect(header).toHaveCSS('background-color', 'rgba(13, 17, 23, 0.78)');
+
+    // Nothing moves, so reduced motion gets the clear header too.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(header).toHaveCSS('backdrop-filter', 'blur(0px)');
+  });
+
+  test('should only clear the header on the home page', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Phones have no scroll-linked header');
+
+    for (const path of ['fpl', 'padel']) {
+      await page.goto(`/website-portfolio/${path}`);
+      await expect(page.locator('header'), path).toHaveCSS('background-color', 'rgba(13, 17, 23, 0.78)');
+      await expect(page.locator('header'), path).toHaveCSS('backdrop-filter', 'blur(16px)');
+    }
   });
 
   test('should show a hero link that takes keyboard focus after scrolling', async ({ page, isMobile }) => {
-    test.skip(!!isMobile, 'The hero is not pinned on phones');
+    test.skip(!!isMobile, 'The hero does not fade on phones');
 
     // Shift+Tab back into the hero from the first control below it.
     const next = page.locator('#technologies button').first();
     // Instant: a smooth scroll has not moved yet when Shift+Tab is pressed.
     await next.evaluate((el) => el.scrollIntoView({ behavior: 'instant', block: 'center' }));
     await next.focus();
+    // The arrow leaves the tab order once it has faded out.
+    await expect(page.locator('#home a[aria-label="Scroll to technologies"]')).toBeHidden();
     await page.keyboard.press('Shift+Tab');
     const link = page.locator('#home').getByRole('link', { name: 'LinkedIn' });
     await expect(link).toBeFocused();
 
-    // Not under the content that slides over the hero, and not faded out.
+    // Not under anything, such as the header.
     await expect
       .poll(() =>
         link.evaluate((el) => {
@@ -277,6 +306,107 @@ test.describe('Home Section', () => {
 
     await expect(page.locator('#projects')).toBeInViewport();
   });
+
+  test('should offer About beside the projects', async ({ page }) => {
+    await page.locator('#home').getByRole('link', { name: 'cat about.md (about me)' }).click();
+
+    await expect(page).toHaveURL(/#about$/);
+    await expect(page.locator('#about')).toBeFocused();
+  });
+
+  test('should list three facts', async ({ page }) => {
+    await expect(page.locator('#home ul li')).toHaveText(['4+ years shipping', 'AWS SAA certified', 'UQ CompSci grad']);
+  });
+
+  test('should not wrap the typed line when text is enlarged', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.clock.install();
+    await page.goto('/website-portfolio/');
+    const line = page.locator('#home p[aria-hidden]');
+    await line.evaluate((el: HTMLElement) => (el.style.fontSize = `${parseFloat(getComputedStyle(el).fontSize) * 1.3}px`));
+    const height = () => page.locator('#home').evaluate((el: HTMLElement) => el.offsetHeight);
+    const before = await height();
+
+    // Stop on the longest phrase, part typed or whole.
+    await expect(async () => {
+      await page.clock.runFor(500);
+      expect(await line.textContent()).toBe('$ I design system architecture');
+    }).toPass({ intervals: [0], timeout: 20_000 });
+    expect(await height()).toBe(before);
+    expect(await page.evaluate(() => document.documentElement.scrollWidth)).toBeLessThanOrEqual(320);
+  });
+
+  test('should type its phrases without changing the height of a 320px hero', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 700 });
+    await page.clock.install();
+    await page.goto('/website-portfolio/');
+    const line = page.locator('#home p[aria-hidden]');
+    await expect(line).toHaveText(/^\$ I/);
+
+    // Note the heights at every keystroke, then run through all the phrases.
+    await line.evaluate((el) => {
+      const seen = { texts: [] as string[], heights: new Set<string>() };
+      Object.assign(window, { seen });
+      new MutationObserver(() => {
+        seen.texts.push(el.textContent!);
+        seen.heights.add(`${document.getElementById('home')!.offsetHeight} ${(el as HTMLElement).offsetHeight}`);
+      }).observe(el, { subtree: true, childList: true, characterData: true });
+    });
+    await page.clock.runFor(40_000);
+    const { texts, heights } = await page.evaluate(() => {
+      const { seen } = window as unknown as { seen: { texts: string[]; heights: Set<string> } };
+      return { texts: seen.texts, heights: [...seen.heights] };
+    });
+    expect(texts).toContain('$ I design system architecture');
+    expect(texts).toContain('$ I secure systems');
+    expect(heights).toHaveLength(1);
+    // One line, not two.
+    expect(Number(heights[0].split(' ')[1])).toBeLessThan(30);
+  });
+
+  test('should hide the arrow once scrolled, and follow it to the technologies', async ({ page, isMobile }) => {
+    const arrow = page.locator('#home a[aria-label="Scroll to technologies"]');
+    if (isMobile) return expect(arrow).toBeHidden();
+
+    await expect(arrow).toBeVisible();
+    await page.evaluate(() => window.scrollTo({ top: 100, behavior: 'instant' }));
+    await expect(arrow).toBeHidden();
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(arrow).toBeVisible();
+
+    await arrow.click();
+    await expect(page).toHaveURL(/#technologies$/);
+    await expect(page.locator('#technologies')).toBeFocused();
+    await expect(arrow).toBeHidden();
+  });
+
+  test('should keep the arrow in view while the keyboard is on it', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Phones have no arrow');
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+
+    const arrow = page.getByRole('link', { name: 'Scroll to technologies' });
+    await page.getByRole('link', { name: 'LinkedIn' }).first().focus();
+    await page.keyboard.press('Tab');
+    await expect(arrow).toBeFocused();
+    await page.evaluate(() => window.scrollTo({ top: 100, behavior: 'instant' }));
+    await expect(arrow).toHaveClass(/gone/);
+    // A hidden arrow stays visible until its fade ends, so look after that.
+    await page.waitForTimeout(500);
+    await expect(arrow).toBeVisible();
+    await expect(arrow).toHaveCSS('opacity', '1');
+    await expect(arrow).toBeFocused();
+  });
+
+  for (const [width, height] of [[1280, 720], [1440, 900], [1920, 1080]]) {
+    test(`should fit everything on the first screen at ${width}x${height}`, async ({ page, isMobile }) => {
+      test.skip(!!isMobile, 'Phones scroll through the hero');
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.setViewportSize({ width, height });
+      for (const part of await page.locator('#home').locator('h1, ul, a, svg[viewBox="0 0 400 400"]').all()) {
+        await expect(part).toBeInViewport({ ratio: 1 });
+      }
+    });
+  }
 });
 
 test.describe('Technologies Section', () => {
@@ -540,7 +670,7 @@ test.describe('Technologies Section', () => {
 
   test('should put the chosen name back after the keyboard has moved on', async ({ page }) => {
     const names = page.locator('#technologies ul:not([aria-hidden]) button');
-    await page.locator('#home').getByRole('link', { name: 'LinkedIn' }).focus();
+    await lastHeroLink(page).focus();
     await page.keyboard.press('Tab');
     await page.keyboard.press('Tab');
     await page.keyboard.press('Enter');
@@ -551,7 +681,7 @@ test.describe('Technologies Section', () => {
   });
 
   test('should leave the focused name uncovered', async ({ page }) => {
-    await page.locator('#home').getByRole('link', { name: 'LinkedIn' }).focus();
+    await lastHeroLink(page).focus();
     await page.keyboard.press('Tab');
     // The lit window would hide its focus ring.
     await expect(page.locator('#technologies [class*="lit"]')).toHaveCSS('opacity', '0');
@@ -584,7 +714,7 @@ test.describe('Technologies Section', () => {
 
   test('should bring a name to the middle when the keyboard reaches it', async ({ page }) => {
     const names = page.locator('#technologies ul:not([aria-hidden]) button');
-    await page.locator('#home').getByRole('link', { name: 'LinkedIn' }).focus();
+    await lastHeroLink(page).focus();
     for (let i = 0; i < 16; i++) {
       await page.keyboard.press('Tab');
       await expect(names.nth(i)).toBeFocused();
