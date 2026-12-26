@@ -13,13 +13,11 @@ export default function Page() {
       <Header />
       <div className={styles.shell}>
         <Home />
-        <div className={styles.rest}>
-          <ImageCarousel />
-          <About />
-          <Timeline />
-          <Projects />
-          <Footer />
-        </div>
+        <ImageCarousel />
+        <About />
+        <Timeline />
+        <Projects />
+        <Footer />
       </div>
     </main>
   );
