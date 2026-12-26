@@ -1,268 +1,480 @@
-@use "../../styles/variables" as *;
+@use '../../styles/variables' as *;
 
-.aboutContainer {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 6em 1.5em 4em;
+$unlit: #727f92; // still meets AA contrast on the background
+$lead: #17616f;
+$mono: var(--font-jetbrains-mono), monospace;
+
+// Once by scroll position, once by time, under two names: an animation that keeps its name through a
+// turn or resize keeps its scroll position as its time, and the reader waits minutes for it.
+@mixin both-ways($name) {
+  @keyframes #{$name} {
+    @content;
+  }
+
+  @keyframes #{$name}-once {
+    @content;
+  }
+}
+
+.side {
+  flex: 1 1 100%;
+  min-width: 0;
+  overflow-x: clip; // the lines cannot wrap, and enlarged they must not widen the page
+}
+
+// Over page.module's sticky title, which has no place inside this scene.
+.about .title {
+  position: static;
+}
+
+.json {
+  margin-top: 28px;
+  // The longest line is 38 characters of 0.6em, with a little spare for browsers that round their widths up.
+  font: 400 clamp(11.5px, calc((100vw - 48px) / 23.2), 15px) / 1.72 $mono;
+  font-variant-ligatures: none;
+  color: $text;
+  width: 38ch;
+  max-width: 100%;
+
+  i {
+    font-style: normal;
+    color: $unlit;
+  }
+
+  em {
+    font-style: normal;
+    color: $muted;
+  }
+}
+
+.req {
   position: relative;
-}
-
-// ─── Section header ────────────────────────────────────────────────
-.sectionHeader {
-  margin-bottom: 2.5em;
-}
-
-.cmdLine {
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 0.82rem;
-  color: $dim;
-  margin-bottom: 0.9em;
-  letter-spacing: 0.02em;
-}
-
-.cmdPrompt {
-  color: $accent;
-}
-
-.titleRow {
   display: flex;
-  align-items: baseline;
-  gap: 1rem;
-  flex-wrap: wrap;
+  justify-content: space-between;
+  padding-bottom: 12px;
+  margin-bottom: 12px;
 
-  h2 {
-    margin: 0;
-    font-family: gugi, serif;
-    font-size: clamp(2.25rem, 4.5vw, 3.5rem);
-    font-weight: 600;
-    letter-spacing: -0.025em;
-    color: $text;
-    line-height: 1.05;
+  &::after {
+    content: '';
+    position: absolute;
+    inset: auto 0 0;
+    height: 1px;
+    background: $border;
+    transform-origin: 0 0;
   }
 }
 
-.indexNum {
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 0.9rem;
+.ok {
   color: $accent;
-  letter-spacing: 0.1em;
 }
 
-.titleRule {
-  flex: 1;
-  min-width: 40px;
-  height: 1px;
-  background: linear-gradient(90deg, rgba(34, 211, 238, 0.33), transparent);
-  align-self: center;
-  margin: 0 0.5rem;
-}
-
-.kicker {
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 0.7rem;
-  color: $dim;
-  letter-spacing: 0.18em;
-}
-
-// ─── Grid layout ──────────────────────────────────────────────────
-.grid {
-  display: grid;
-  grid-template-columns: 1.4fr 1fr;
-  gap: 3.5rem;
-  align-items: start;
-}
-
-.proseColumn {
+.obj {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
 }
 
-.factsColumn {
+.ln {
+  position: relative;
+  display: block;
+  white-space: pre;
+  clip-path: inset(-2px -6px -2px 0);
+}
+
+.ln.in {
+  margin-left: 16ch;
+}
+
+.t {
+  display: block;
+}
+
+// Typing: the line is uncovered from the left, and the caret slides along with the edge.
+.caret {
+  position: absolute;
+  top: 0;
+  left: 0;
+  pointer-events: none;
+
+  &::after {
+    content: '';
+    position: absolute;
+    left: 2px;
+    top: 0.24em;
+    width: 2px;
+    height: 1.24em;
+    background: $accent;
+    opacity: 0;
+  }
+}
+
+.column {
   display: flex;
   flex-direction: column;
+  gap: 20px;
+  color: $soft;
 }
 
-.prose {
-  font-family: 'Work Sans', sans-serif;
+.w,
+.key {
+  color: $text;
+}
 
-  p {
-    font-size: 1.05rem;
-    line-height: 1.7;
-    color: #cbd5e1;
-    margin: 0 0 1.1em;
-    text-indent: 0;
+.wires {
+  display: none;
+}
 
-    &:last-child {
+@media (min-width: 1024px) {
+  .about .stage {
+    display: grid;
+    grid-template-columns: auto minmax(0, 610px);
+    justify-content: space-between;
+    gap: clamp(72px, 7vw, 104px);
+  }
+
+  .side {
+    overflow-x: visible;
+  }
+
+  .json {
+    font-size: clamp(13.5px, min(1.12vw, 2.05vh), 16px);
+  }
+
+  // The first line of prose sits level with the request line.
+  .about .column {
+    padding-top: 59px;
+    font-size: clamp(18px, min(1.46vw, 2.6vh), 21px);
+    line-height: 1.6;
+    gap: 1.15em;
+  }
+}
+
+// The held scene overlaps what follows, so Chrome would keep its place by this section and lose the
+// reader's place below it. At any height: the window can change from one layout to the other.
+@media (min-width: 1024px) and (prefers-reduced-motion: no-preference) {
+  .about {
+    overflow-anchor: none;
+  }
+}
+
+// The section holds still while the response is typed, and the text answers it.
+@supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
+  @media screen and (min-width: 1024px) and (min-height: 640px) and (prefers-reduced-motion: no-preference) {
+    .about {
+      margin-bottom: -96px; // the held window already leaves this space
+      scroll-margin-top: calc(-78vh - 96px); // a link lands once the first paragraph has lit
+      view-timeline: --about block;
+      view-timeline-inset: 0; // auto would start 96px early, at the page's scroll padding
+
+      &::after {
+        content: '';
+        display: block;
+        height: 150vh;
+      }
+    }
+
+    // Sticky here only: useTallScene reads `top`, which is 0 rather than auto on a relative box.
+    .about .stage {
+      position: sticky;
+      top: 72px;
+      // svh: fits a tablet with its address bar showing. Every browser with view timelines has it.
+      min-height: calc(100svh - 72px);
+      padding: 0;
+      align-content: center;
+    }
+
+    // Enlarged text does not fit, so nothing holds (useTallScene, globals.scss).
+    .about[data-tall] {
       margin-bottom: 0;
+      scroll-margin-top: 0;
+
+      // A margin, not padding: the hook measures the height.
+      .stage {
+        margin-top: 112px;
+        // The object's lines cannot wrap, so its column widens with them and the prose gives way.
+        grid-template-columns: max-content minmax(0, 610px);
+      }
+
+      .wires {
+        display: none;
+      }
     }
 
-    strong {
-      color: $text;
-      font-weight: 600;
+    .get {
+      animation: type linear both;
+      animation-timing-function: steps(10);
+      animation-timeline: --about;
+      animation-range: entry 45% entry 70%;
+    }
+
+    .req::after {
+      animation: rule linear both;
+      animation-timeline: --about;
+      animation-range: entry 60% entry 92%;
+    }
+
+    .ok {
+      animation: fade linear both;
+      animation-timeline: --about;
+      animation-range: entry 84% entry 92%;
+    }
+
+    .open .t {
+      animation: fade linear both;
+      animation-timeline: --about;
+      animation-range: entry 94% entry 99%;
+    }
+
+    .ln:not(.open) .t {
+      animation: type linear both;
+      animation-timing-function: steps(var(--n));
+      animation-timeline: --about;
+      animation-range: contain calc(var(--s) * 1%) contain calc((var(--s) + var(--d)) * 1%);
+    }
+
+    .caret {
+      animation: tip linear both;
+      animation-timing-function: steps(var(--n));
+      animation-timeline: --about;
+      animation-range: contain calc(var(--s) * 1%) contain calc((var(--s) + var(--d)) * 1%);
+
+      &::after {
+        animation: tip-on linear both;
+        animation-timeline: --about;
+        animation-range: contain calc(var(--s) * 1%) contain calc((var(--s) + var(--h)) * 1%);
+      }
+    }
+
+    .v {
+      animation: value linear both;
+      animation-timeline: --about;
+      animation-range: contain calc(var(--e) * 1%) contain calc((var(--e) + 11) * 1%);
+    }
+
+    .c {
+      animation: clause linear both;
+      animation-timeline: --about;
+      animation-range: contain calc(var(--c) * 1%) contain calc((var(--c) + 9) * 1%);
+    }
+
+    .w {
+      animation: word linear both;
+      animation-timeline: --about;
+      animation-range: contain calc((var(--e) + 1.5) * 1%) contain calc((var(--e) + 11) * 1%);
+    }
+
+    .wires {
+      display: block;
+      position: absolute;
+      inset: 0;
+      width: 100%;
+      height: 100%;
+      overflow: visible;
+      pointer-events: none;
+      fill: none;
+      stroke-width: 1;
+
+      g {
+        animation: wire linear both;
+        animation-timeline: --about;
+        animation-range: contain calc(var(--e) * 1%) contain calc((var(--e) + 10) * 1%);
+      }
+
+      path {
+        stroke-dasharray: 1 1;
+        animation: draw linear both;
+        animation-timeline: --about;
+      }
+
+      .lead {
+        stroke: $lead;
+        animation-range: contain calc(var(--e) * 1%) contain calc((var(--e) + 2.6) * 1%);
+      }
+
+      .under {
+        stroke: $accent;
+        animation-range: contain calc((var(--e) + 2.4) * 1%) contain calc((var(--e) + 4) * 1%);
+      }
     }
   }
 }
 
-.accent {
-  color: $secondary;
-}
-
-.facts {
-  margin: 0;
-  padding: 0;
-  display: grid;
-  gap: 0;
-  border-top: 1px solid $border;
-}
-
-.factRow {
-  display: grid;
-  grid-template-columns: 110px 1fr;
-  padding: 0.85rem 0;
-  border-bottom: 1px solid $border;
-
-  dt {
-    font-family: var(--font-jetbrains-mono), monospace;
-    font-size: 0.7rem;
-    color: $dim;
-    letter-spacing: 0.12em;
-    text-transform: uppercase;
-    align-self: center;
-    margin: 0;
-  }
-
-  dd {
-    margin: 0;
-    font-size: 0.95rem;
-    color: $text;
-    align-self: center;
-    font-family: 'Work Sans', sans-serif;
-  }
-}
-
-// ─── Reveal animation ─────────────────────────────────────────────
-// Transitions rather than keyframes: an interrupted reveal continues from
-// its current position instead of restarting from the keyframe `from`
-// state, so class flips at the viewport boundary never jump.
-.proseColumn.reveal {
-  opacity: 0;
-  transform: translateX(-24px);
-  transition: opacity 0.8s ease-out, transform 0.8s ease-out;
-
-  &:global(.in-view) {
-    opacity: 1;
-    transform: translateX(0);
-  }
-
-  &:global(.out-of-view) {
-    opacity: 0;
-    transform: translateX(-24px);
-    transition-duration: 0.5s;
-    transition-timing-function: ease-in;
-  }
-}
-
-.factsColumn.reveal {
-  opacity: 0;
-  transform: translateX(24px);
-  transition: opacity 0.8s ease-out, transform 0.8s ease-out;
-
-  &:global(.in-view) {
-    opacity: 1;
-    transform: translateX(0);
-  }
-
-  &:global(.out-of-view) {
-    opacity: 0;
-    transform: translateX(24px);
-    transition-duration: 0.5s;
-    transition-timing-function: ease-in;
-  }
-}
-
-.sectionHeader.reveal {
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 0.6s ease-out, transform 0.6s ease-out;
-
-  &:global(.in-view) {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
-  &:global(.out-of-view) {
-    opacity: 0;
-    transform: translateY(8px);
-    transition-duration: 0.4s;
-    transition-timing-function: ease-in;
-  }
-}
-
-// ─── Responsive ───────────────────────────────────────────────────
-@media (max-width: 992px) {
-  .aboutContainer {
-    padding: 4em 1.5em 3em;
-  }
-
-  .grid {
-    grid-template-columns: 1fr;
-    gap: 2.5rem;
-  }
-}
-
-@media (max-width: 768px) {
-  // Vertical-only reveals: horizontal slides risk overflow on narrow screens.
-  // A gentle upward rise on a decelerating ease-out-expo curve (shared with the
-  // FPL reveals) glides and settles instead of snapping, reading smoother under
-  // momentum scrolling than the short ease-out it replaces. Mobile is reveal-once
-  // (see useScrollVisibility), so only the in-view direction runs; will-change
-  // promotes a compositor layer so the fade stays crisp on low-end devices. The
-  // out-of-view rule is inert here but kept for parity with desktop.
-  .proseColumn.reveal,
-  .factsColumn.reveal,
-  .sectionHeader.reveal {
-    transform: translateY(16px);
-    transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
-      transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-    will-change: opacity, transform;
-
-    &:global(.in-view) {
-      opacity: 1;
-      transform: translateY(0);
+// Phones, tablets and short windows: nothing holds, each part waits for .play and runs once.
+// Without scripts nothing waits. `screen` keeps the waiting state off paper.
+@media screen and (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) and (scripting: enabled),
+  screen and (max-height: 639.98px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .part:not(.play) {
+    .get,
+    .ln:not(.open) .t {
+      clip-path: inset(-4px 100% -4px 0);
     }
 
-    &:global(.out-of-view) {
+    .ok,
+    .open .t {
       opacity: 0;
-      transform: translateY(16px);
-      transition-duration: 0.4s;
+    }
+
+    .req::after {
+      transform: scaleX(0);
+    }
+
+    .c,
+    .key {
+      color: $unlit;
+    }
+
+    .w {
+      color: inherit;
+    }
+  }
+
+  .play {
+    .get {
+      animation: type-once 0.4s steps(10) both;
+    }
+
+    .req::after {
+      animation: rule-once 0.6s 0.2s ease-out both;
+    }
+
+    .ok {
+      animation: fade-once 0.3s 0.5s both;
+    }
+
+    .open .t {
+      animation: fade-once 0.2s 0.7s both;
+    }
+
+    .ln:not(.open) .t {
+      animation: type-once calc(var(--d) * 28ms) steps(var(--n)) calc(var(--s) * 28ms + 0.7s) both;
+    }
+
+    .caret {
+      animation: tip-once calc(var(--d) * 28ms) steps(var(--n)) calc(var(--s) * 28ms + 0.7s) both;
+
+      &::after {
+        animation: tip-on-once calc(var(--h) * 28ms) linear calc(var(--s) * 28ms + 0.7s) both;
+      }
+    }
+
+    .v {
+      animation: value-once 0.9s calc(var(--e) * 28ms + 0.7s) both;
+    }
+
+    .c {
+      animation: clause-once 0.7s calc((var(--c) - var(--p)) * 28ms + 0.15s + var(--late, 0ms)) both;
+    }
+
+    .w {
+      animation: word-once 1.3s calc((var(--e) - var(--p)) * 28ms + 0.15s + var(--late, 0ms)) both;
     }
   }
 }
 
-@media (max-width: 480px) {
-  .aboutContainer {
-    padding: 3em 1em 2em;
+// 99.9%: a rounded duration must not leave the last character off.
+@include both-ways(type) {
+  0% {
+    clip-path: inset(-4px 100% -4px 0);
   }
 
-  .titleRow {
-    gap: 0.6rem;
+  99.9%,
+  100% {
+    clip-path: inset(-4px 0 -4px 0);
+  }
+}
+
+// Not a transform: that would run apart from the clip that uncovers the text, a frame or more ahead of it.
+@include both-ways(tip) {
+  from {
+    left: 0;
   }
 
-  .titleRule {
-    display: none;
+  99.9%,
+  to {
+    left: 100%;
+  }
+}
+
+@include both-ways(tip-on) {
+  0% {
+    opacity: 0;
   }
 
-  .kicker {
-    flex-basis: 100%;
-    margin-top: 0.3rem;
+  0.1%,
+  99.9% {
+    opacity: 1;
   }
 
-  .factRow {
-    grid-template-columns: 88px 1fr;
-    padding: 0.7rem 0;
+  100% {
+    opacity: 0;
+  }
+}
+
+@include both-ways(fade) {
+  from {
+    opacity: 0;
+  }
+}
+
+@include both-ways(rule) {
+  from {
+    transform: scaleX(0);
+  }
+}
+
+@include both-ways(clause) {
+  from {
+    color: $unlit;
+  }
+}
+
+@include both-ways(word) {
+  0% {
+    color: inherit;
   }
 
-  .prose p {
-    font-size: 1rem;
+  25%,
+  55% {
+    color: $accent;
+  }
+
+  100% {
+    color: $text;
+  }
+}
+
+@include both-ways(value) {
+  0%,
+  40% {
+    color: $accent;
+  }
+
+  100% {
+    color: $text;
+  }
+}
+
+@keyframes draw {
+  from {
+    stroke-dashoffset: 1;
+  }
+
+  to {
+    stroke-dashoffset: 0;
+  }
+}
+
+@keyframes wire {
+  0% {
+    opacity: 0;
+  }
+
+  1%,
+  55% {
+    opacity: 1;
+  }
+
+  100% {
+    opacity: 0;
   }
 }

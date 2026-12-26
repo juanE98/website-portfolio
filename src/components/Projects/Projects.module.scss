@@ -1,417 +1,184 @@
-@use "../../styles/variables" as *;
+@use '../../styles/variables' as *;
 
-.container {
-  max-width: 1280px;
-  margin: 0 auto;
-  padding: 6em 1.5em 4em;
+$lead: 72px; // above each project
+$title: gugi, var(--font-work-sans), sans-serif;
+
+.projects {
+  padding-top: 112px;
+}
+
+.heading {
+  font: 400 28px/1.2 $title;
+}
+
+.project {
   position: relative;
+  padding-top: 40px;
+
+  & + & {
+    margin-top: $lead;
+    padding-top: $lead;
+
+    // The divider, as a box of its own so it can draw itself.
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0 0 auto;
+      border-top: 1px solid $border;
+      transform-origin: left;
+    }
+  }
 }
 
-// ─── Section header (mirrors Timeline) ────────────────────────────
-.sectionHeader {
-  margin-bottom: 2.5em;
-}
-
-.cmdLine {
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 0.82rem;
-  color: $dim;
-  margin-bottom: 0.9em;
-  letter-spacing: 0.02em;
-}
-
-.cmdPrompt {
-  color: $accent;
-}
-
-.titleRow {
-  display: flex;
-  align-items: baseline;
-  gap: 1rem;
-  flex-wrap: wrap;
-}
-
-.indexNum {
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 0.9rem;
-  color: $accent;
-  letter-spacing: 0.1em;
-}
-
-.sectionTitle {
-  margin: 0;
-  font-family: gugi, serif;
-  font-size: clamp(2.25rem, 4.5vw, 3.5rem);
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  color: $text;
-  line-height: 1.05;
-}
-
-.titleRule {
-  flex: 1;
-  min-width: 40px;
-  height: 1px;
-  background: linear-gradient(90deg, rgba(34, 211, 238, 0.33), transparent);
-  align-self: center;
-  margin: 0 0.5rem;
-}
-
-// ─── Two-column grid ──────────────────────────────────────────────
-.projectGrid {
-  display: grid;
-  grid-template-columns: 1fr 1.4fr;
-  gap: 48px;
-  align-items: center;
-}
-
-// ─── Left column ──────────────────────────────────────────────────
-.leftCol {
+.stage {
   display: flex;
   flex-direction: column;
-  align-items: flex-start;
+  gap: 40px;
 }
 
-.featuredKicker {
-  display: inline-block;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 11px;
-  color: $secondary;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-}
-
-.projectTitle {
-  margin: 12px 0 16px;
-  font-family: gugi, serif;
-  font-size: 36px;
-  font-weight: 500;
-  color: #f4f6f8;
-  letter-spacing: -0.02em;
-  line-height: 1.1;
-}
-
-.projectBody {
-  margin: 0;
-  color: $muted;
-  line-height: 1.7;
-  font-size: 16px;
-  font-family: 'Work Sans', var(--font-work-sans), sans-serif;
-}
-
-.stackChips {
-  margin-top: 24px;
+.intro {
   display: flex;
   flex-wrap: wrap;
-  gap: 6px;
+  gap: 10px 48px;
+
+  // Set over the shared section title: these do not stick, and are a size up.
+  > h3 {
+    position: static;
+    font: 400 32px/1.2 $title;
+  }
+
+  p {
+    color: $soft;
+  }
+
+  a {
+    display: inline-flex;
+    align-items: center;
+    min-height: 44px;
+  }
 }
 
-.chip {
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 11px;
-  padding: 4px 10px;
-  border: 1px solid $border;
-  color: $muted;
-  border-radius: 4px;
-  letter-spacing: 0.05em;
-}
-
-.actions {
-  margin-top: 28px;
+.links {
   display: flex;
   flex-wrap: wrap;
-  gap: 10px;
-}
+  gap: 0 28px;
+  margin-top: 6px;
 
-.primaryBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 10px 16px;
-  background: rgba(34, 211, 238, 0.09);
-  border: 1px solid rgba(34, 211, 238, 0.4);
-  color: $accent;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 12px;
-  text-decoration: none;
-  border-radius: 6px;
-  letter-spacing: 0.04em;
-  transition: background 0.2s ease, box-shadow 0.2s ease, border-color 0.2s ease;
-
-  &:hover {
-    background: rgba(34, 211, 238, 0.16);
-    box-shadow:
-      0 0 0 1px rgba(34, 211, 238, 0.4),
-      0 0 24px -4px rgba(34, 211, 238, 0.55);
-    border-color: rgba(34, 211, 238, 0.6);
+  .live {
+    color: $accent;
   }
 }
 
-.secondaryBtn {
-  display: inline-flex;
-  align-items: center;
-  gap: 8px;
-  min-height: 44px;
-  padding: 10px 16px;
-  background: transparent;
-  border: 1px solid $border;
-  color: $muted;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 12px;
-  text-decoration: none;
-  border-radius: 6px;
-  letter-spacing: 0.04em;
-  transition: color 0.2s ease, border-color 0.2s ease;
+@supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .project + .project::before {
+      animation: across ease-out both;
+      animation-timeline: view();
+      animation-range: entry 0px entry 340px;
+    }
+  }
 
-  &:hover {
-    color: $text;
-    border-color: #334155;
+  // Titles arrive oversized and settle to their real size.
+  @media screen and (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+    .intro > h3 {
+      transform-origin: left bottom;
+      // Linear: eased out, it would do most of its shrinking while the text is still faint.
+      animation: settle linear both;
+      animation-timeline: view();
+      animation-range: entry 0px entry 380px;
+    }
+  }
+
+  // Both projects hold still together while scrolling runs the flow through the first map, then the
+  // second. Windows too short to show them both keep the plain layout. SystemMap uses the same condition.
+  @media screen and (min-width: 1024px) and (min-height: 700px) and (prefers-reduced-motion: no-preference) {
+    .projects {
+      --pin: calc(50vh - 273px); // where the scene holds, about centred below the header
+      --flow-length: 45vh; // for each map
+      view-timeline-name: --flow;
+      view-timeline-inset: 0; // auto would start 96px early, at the page's scroll padding
+      scroll-margin-top: calc(var(--pin) - 112px - #{$anchor-offset}); // a link lands on the held scene
+
+      // How long it holds: both flows and a pause. The page can end before a tall window lets go,
+      // so there the pause is longer.
+      &::after {
+        content: '';
+        display: block;
+        height: calc(2 * var(--flow-length) + max(10vh, 50vh - 500px));
+      }
+    }
+
+    .scene {
+      position: sticky;
+      top: var(--pin);
+    }
+
+    // Tighter than the plain layout, so that both fit.
+    .project {
+      --held: calc(112px - var(--pin)); // the section's scroll position as the scene starts to hold
+      padding-top: 24px;
+
+      & + & {
+        --held: calc(112px - var(--pin) + var(--flow-length));
+        margin-top: 24px;
+        padding-top: 24px;
+      }
+    }
+
+    .stage {
+      gap: 20px;
+    }
+
+    // The second project is near the bottom of the window, so these have less room to finish.
+    .project + .project::before,
+    .intro,
+    .intro > h3 {
+      animation-range: entry 0px entry 200px;
+    }
+  }
+
+  @media screen and (min-width: 1024px) and (min-height: 940px) and (prefers-reduced-motion: no-preference) {
+    .projects {
+      --pin: calc(50vh - 345px);
+    }
+
+    .project {
+      padding-top: 40px;
+
+      & + & {
+        margin-top: 44px;
+        padding-top: 44px;
+      }
+    }
+
+    .stage {
+      gap: 36px;
+    }
   }
 }
 
-.hint {
-  margin-top: 28px;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 12px;
-  color: #475569;
-  line-height: 1.7;
-}
+@media screen and (max-width: 768px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  // Only as wide as its words: scaled at full width, it would make the page wider than the phone.
+  .intro > h3 {
+    flex: 0 1 auto;
+    transform: scale(1.2);
+    transform-origin: left bottom;
+    transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+  }
 
-// ─── Compact project card ─────────────────────────────────────────
-.card {
-  margin-top: 56px;
-  padding: clamp(18px, 2.2vw, 28px);
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 20px 40px;
-  border: 1px solid $border;
-  border-radius: 8px;
-}
-
-.cardText {
-  flex: 999 1 300px;
-  min-width: 0;
-}
-
-.cardTitle {
-  margin: 0 0 12px;
-  font-family: gugi, serif;
-  font-size: 24px;
-  font-weight: 500;
-  color: #f4f6f8;
-}
-
-.cardBody {
-  @extend .projectBody;
-
-  max-width: 68ch;
-  font-size: 15px;
-
-  & + .stackChips {
-    margin-top: 12px;
+  .intro:global(.in-view) > h3 {
+    transform: none;
   }
 }
 
-.cardActions {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 10px;
-}
-
-.primaryBtn,
-.secondaryBtn,
-.tab,
-.textarea {
-  &:focus-visible {
-    outline: 2px solid $accent;
-    outline-offset: 2px;
+@keyframes settle {
+  from {
+    transform: scale(1.25); // any larger and it meets the text beside it
   }
 }
 
-// The IDE clips overflow, so draw these rings inside.
-.tab:focus-visible,
-.textarea:focus-visible {
-  outline-offset: -2px;
-}
-
-// ─── Right column: mock IDE ───────────────────────────────────────
-.ide {
-  border: 1px solid $border;
-  border-radius: 12px;
-  overflow: hidden;
-  background: #0a0e15;
-  box-shadow:
-    0 30px 60px -30px rgba(34, 211, 238, 0.33),
-    inset 0 0 0 1px rgba(34, 211, 238, 0.13);
-}
-
-.titleBar {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-  padding: 10px 14px;
-  background: #0d1117;
-  border-bottom: 1px solid $border;
-}
-
-.dot {
-  width: 11px;
-  height: 11px;
-  border-radius: 50%;
-  display: inline-block;
-}
-
-.dotRed {
-  background: #ef4444;
-}
-
-.dotAmber {
-  background: #f59e0b;
-}
-
-.dotGreen {
-  background: #10b981;
-}
-
-.titleCaption {
-  flex: 1;
-  text-align: center;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 12px;
-  color: $dim;
-  letter-spacing: 0.04em;
-}
-
-.tabStrip {
-  display: flex;
-  background: #0a0e15;
-  border-bottom: 1px solid $border;
-  overflow-x: auto;
-}
-
-.tab {
-  display: inline-flex;
-  align-items: center;
-  min-height: 44px;
-  padding: 10px 16px;
-  background: transparent;
-  color: $dim;
-  border: none;
-  border-right: 1px solid $border;
-  border-bottom: 2px solid transparent;
-  margin-bottom: -1px;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 12px;
-  cursor: pointer;
-  transition: color 0.2s ease;
-  white-space: nowrap;
-
-  &:hover {
-    color: #cbd5e1;
-  }
-}
-
-.tabActive {
-  background: #0d1117;
-  color: $text;
-  border-bottom: 2px solid $accent;
-}
-
-.fileIcon {
-  color: $secondary;
-  font-weight: 600;
-  margin-right: 8px;
-  font-size: 11px;
-}
-
-.editor {
-  display: flex;
-  height: 380px;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 13px;
-  line-height: 1.55;
-}
-
-.lineNumbers {
-  padding: 12px 10px 12px 14px;
-  color: #334155;
-  text-align: right;
-  user-select: none;
-  border-right: 1px solid $border;
-  background: #0a0e15;
-  min-width: 44px;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 13px;
-  line-height: 1.55;
-  overflow: hidden;
-}
-
-.textarea {
-  flex: 1;
-  padding: 12px 14px;
-  background: #0a0e15;
-  color: $text;
-  border: none;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 13px;
-  line-height: 1.55;
-  resize: none;
-  caret-color: $accent;
-  width: 100%;
-}
-
-.statusBar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: 6px 14px;
-  background: #0d1117;
-  border-top: 1px solid $border;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 11px;
-  color: $dim;
-}
-
-.statusEditable {
-  color: $accent;
-}
-
-// ─── Mobile ───────────────────────────────────────────────────────
-@media (max-width: 900px) {
-  .projectGrid {
-    grid-template-columns: 1fr;
-    gap: 32px;
-  }
-
-  .editor {
-    height: 300px;
-  }
-}
-
-@media (max-width: 600px) {
-  .container {
-    padding: 4em 1em 3em;
-  }
-
-  .projectTitle {
-    font-size: 28px;
-  }
-
-  // All three tabs fit.
-  .tab {
-    padding: 10px 6px;
-  }
-
-  .fileIcon {
-    display: none;
-  }
-
-  // No wrapping, so line numbers match; long lines scroll inside the editor.
-  .textarea {
-    min-width: 0;
-    white-space: pre;
-    overflow-x: auto;
+@keyframes across {
+  from {
+    transform: scaleX(0);
   }
 }

@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import { Work_Sans, JetBrains_Mono } from 'next/font/google';
 import { SWRProvider } from '@/components/SWRProvider';
-import Background from '@/components/Background/Background';
 import { weatherApiOrigin } from '@/lib/padelWeather';
 import './globals.scss';
 
@@ -31,7 +30,7 @@ const contentSecurityPolicy = [
   // React's development build uses eval() for debugging; production builds never do.
   `script-src 'self' 'unsafe-inline'${process.env.NODE_ENV === 'development' ? " 'unsafe-eval'" : ''}`,
   "style-src 'self' 'unsafe-inline'",
-  "img-src 'self' data: https://cdn.simpleicons.org",
+  "img-src 'self' data:",
   "font-src 'self'",
   `connect-src 'self'${weatherOrigin ? ` ${weatherOrigin}` : ''}`,
   "object-src 'none'",
@@ -45,13 +44,12 @@ export default function RootLayout({
   children: React.ReactNode;
 }) {
   return (
-    <html lang="en" className={`${workSans.variable} ${jetBrainsMono.variable}`}>
+    <html lang="en" data-scroll-behavior="smooth" className={`${workSans.variable} ${jetBrainsMono.variable}`}>
       <head>
         <meta httpEquiv="Content-Security-Policy" content={contentSecurityPolicy} />
         <meta name="referrer" content="strict-origin-when-cross-origin" />
       </head>
       <body>
-        <Background />
         <SWRProvider>{children}</SWRProvider>
       </body>
     </html>

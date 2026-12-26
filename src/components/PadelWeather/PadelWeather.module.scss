@@ -1,31 +1,20 @@
 @use "../../styles/variables" as *;
 
-$text-bright: #f4f6f8;
-$text-soft: #cbd5e1;
-$panel: rgba(15, 23, 42, 0.5);
-$off: #475569;
+// Verdicts and day quality. A word, pattern or size says it too.
+$play: #5fd38d;
+$hot: #ff9a4d; // a playable hour with a heat notice
+$caution: #f2cf4a;
+$cancel: #ef7079;
 
-// Verdicts, day quality and surface states. Cyan ($accent) is kept for buttons, links and selections.
-$play: #4ade80;
-$hot: #fb923c; // a playable hour with a heat notice
-$caution: #facc15;
-$cancel: #f87171;
-
+$gugi: gugi, var(--font-work-sans), sans-serif;
 $mono: var(--font-jetbrains-mono), monospace;
-$sans: var(--font-work-sans), 'Work Sans', sans-serif;
-
-.padelWeather {
-  position: relative;
-  min-height: 100vh;
-}
+$ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
 .container {
-  max-width: 1280px;
+  max-width: $page-width;
   margin: 0 auto;
-  padding: 120px 40px 80px;
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
+  padding: 0 24px;
+  line-height: 1.6;
 }
 
 .srOnly {
@@ -40,647 +29,408 @@ $sans: var(--font-work-sans), 'Work Sans', sans-serif;
   border: 0;
 }
 
-// ---------------------------------------------------------------- title
-
-.commandLine {
-  font-family: $mono;
-  font-size: 13px;
-  color: $muted;
-  word-break: break-word;
-
-  .prompt {
-    color: $accent;
-  }
-}
-
-.titleRow {
-  display: flex;
-  align-items: baseline;
-  gap: 16px;
-}
-
-.titlePrefix {
-  font-family: $mono;
-  font-size: 14px;
-  color: $accent;
-  letter-spacing: 0.1em;
-}
-
-.titleHeading {
-  margin: 0;
-  font-family: gugi, serif;
-  font-size: clamp(42px, 5.5vw, 72px);
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  color: $text-bright;
-  line-height: 1;
-}
-
-.titleHairline {
-  flex: 1;
-  min-width: 20px;
-  height: 1px;
-  margin-left: 12px;
-  align-self: center;
-  background: linear-gradient(90deg, rgba(34, 211, 238, 0.33), transparent);
-}
-
-.titleKicker {
-  font-family: $mono;
-  font-size: 11px;
-  color: $muted;
-  letter-spacing: 0.18em;
-  white-space: nowrap;
-}
-
-// ---------------------------------------------------------------- controls
-
-.controls {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 20px 32px;
-  align-items: center;
-  padding: 16px 20px;
-  background: $panel;
-  border: 1px solid $border;
-  border-radius: 8px;
-}
-
-.chipLabel {
-  font-family: $mono;
-  font-size: 11px;
-  color: $muted;
-  letter-spacing: 0.12em;
-}
-
-.group {
-  display: flex;
-  align-items: center;
-  gap: 8px;
-}
-
-.toggle {
-  min-height: 44px;
-  padding: 0 16px;
-  font-family: $mono;
-  font-size: 13px;
-  color: $text;
-  background: transparent;
-  border: 1px solid $border;
-  border-radius: 6px;
-  cursor: pointer;
-  transition: border-color 200ms, background 200ms;
-
-  &:hover:not(.active) {
-    border-color: rgba(34, 211, 238, 0.5);
-  }
-
-  &.active {
-    color: $bg;
-    font-weight: 600;
-    background: $accent;
-    border-color: $accent;
-  }
-}
-
-.toggle,
-.dayTrigger,
-.dayCell,
-.retry,
-.slot,
-.attribution a {
-  &:focus-visible {
-    outline: 2px solid $accent;
-    outline-offset: 2px;
-  }
-}
-
-// ---------------------------------------------------------------- day picker
-
-.dayPicker {
-  position: relative;
-  display: flex;
-  align-items: center;
-  gap: 10px;
-}
-
-.dayTrigger {
-  min-width: 240px;
-  min-height: 52px;
-  display: flex;
-  align-items: center;
-  gap: 12px;
-  padding: 8px 14px;
-  font-family: $mono;
-  color: $text;
-  text-align: left;
-  background: $bg;
-  border: 1px solid $border;
-  border-radius: 6px;
-  cursor: pointer;
-
-  :global(.bi-calendar3) {
-    color: $accent;
-  }
-
-  &.open {
-    border-color: rgba(34, 211, 238, 0.6);
-  }
-}
-
-.dayTriggerText {
-  flex: 1;
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.dayTriggerLabel {
-  font-size: 16px;
-  color: $text-bright;
-}
-
-.dayTriggerSub {
-  font-size: 11px;
-  letter-spacing: 0.08em;
-  text-transform: uppercase;
-  color: $muted;
-}
-
-.caret {
-  color: $muted;
-}
-
-.calendar {
-  position: absolute;
-  top: calc(100% + 8px);
-  left: 44px;
-  z-index: 10;
-  width: 320px;
-  box-sizing: border-box;
-  padding: 16px;
-  background: $bg-2;
-  border: 1px solid $border;
-  border-radius: 8px;
-  box-shadow: 0 16px 40px rgba(0, 0, 0, 0.5);
-}
-
-.calendarHead {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  gap: 8px;
-  margin-bottom: 12px;
-  font-family: $mono;
-}
-
-.calendarMonth {
-  font-size: 14px;
-  color: $text-bright;
-}
-
-.legend {
-  display: flex;
-  gap: 10px;
-  font-size: 10px;
-  color: $muted;
-
-  > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-  }
-}
-
-.calendarGrid {
-  display: grid;
-  grid-template-columns: repeat(7, minmax(0, 1fr));
-  gap: 4px;
-
-  & + & {
-    margin-top: 4px;
-  }
-}
-
-.weekday {
-  font-family: $mono;
-  font-size: 11px;
-  color: $muted;
-  text-align: center;
-}
-
-.dayCell,
-.dayOff {
-  height: 44px;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 4px;
-  font-family: $mono;
-  font-size: 13px;
-  border-radius: 6px;
-}
-
-.dayOff {
-  color: $off;
-}
-
-.dayCell {
-  padding: 0;
-  color: $text;
-  background: rgba(34, 211, 238, 0.06);
-  border: 1px solid $border;
-  cursor: pointer;
-
-  &:hover:not(.selected) {
-    border-color: rgba(34, 211, 238, 0.5);
-  }
-
-  &.today {
-    border-color: rgba(34, 211, 238, 0.6);
-  }
-
-  &.selected {
-    color: $bg;
-    font-weight: 700;
-    background: $accent;
-    border-color: $accent;
-
-    .marker {
-      box-shadow: 0 0 0 1.5px $bg;
-    }
-  }
-}
-
-// Day quality: shape as well as colour (filled, half, ring), so it never relies on colour alone.
-.marker {
-  width: 7px;
-  height: 7px;
-  box-sizing: border-box;
-  border-radius: 50%;
-  display: inline-block;
-  border: 1.5px solid currentColor;
-
-  &.good {
-    color: $play;
-    background: currentColor;
-  }
-
-  &.mixed {
-    color: $caution;
-    background: linear-gradient(90deg, currentColor 50%, transparent 50%);
-  }
-
-  &.poor {
-    color: $cancel;
-  }
-
-  &.none {
-    visibility: hidden;
-  }
-}
-
-// The swipe row is for phones only.
-.dayRow {
-  display: none;
-}
-
-// ---------------------------------------------------------------- states
-
-.body {
-  display: flex;
-  flex-direction: column;
-  gap: 20px;
-}
-
-.notice {
-  padding: 28px;
-  background: $panel;
-  border: 1px solid $border;
-  border-radius: 8px;
-}
-
-.noticeTitle {
-  margin: 0;
-  font-family: $sans;
-  font-size: 18px;
-  color: $text-bright;
-}
-
-.noticeText {
-  margin: 6px 0 0;
-  font-family: $sans;
-  font-size: 15px;
-  color: $text-soft;
-}
-
-.retry {
-  margin-top: 16px;
-  min-height: 44px;
-  padding: 0 18px;
-  font-family: $mono;
-  font-size: 13px;
-  color: $text;
-  background: transparent;
-  border: 1px solid rgba(34, 211, 238, 0.5);
-  border-radius: 6px;
-  cursor: pointer;
-}
-
-.skeleton {
-  height: 220px;
-  border-radius: 8px;
-  border: 1px solid $border;
-  background: linear-gradient(90deg, $panel 0%, rgba(34, 211, 238, 0.06) 50%, $panel 100%);
-  background-size: 200% 100%;
-  animation: shimmer 1.4s linear infinite;
-}
-
-@keyframes shimmer {
-  from {
-    background-position: 200% 0;
-  }
-
-  to {
-    background-position: -200% 0;
-  }
-}
-
-// ---------------------------------------------------------------- summary
-
 .play {
   --verdict: #{$play};
-  --verdict-bg: #{rgba($play, 0.14)};
+  --tint: #{rgba($play, 0.28)};
+  --tint-hover: #{rgba($play, 0.42)};
 }
 
 .hot {
   --verdict: #{$hot};
-  --verdict-bg: #{rgba($hot, 0.14)};
+  --tint: #{rgba($hot, 0.26)};
+  --tint-hover: #{rgba($hot, 0.4)};
 }
 
 .caution {
   --verdict: #{$caution};
-  --verdict-bg: #{rgba($caution, 0.14)};
+  --tint: #{rgba($caution, 0.16)};
+  --tint-hover: #{rgba($caution, 0.3)};
 }
 
 .cancel {
   --verdict: #{$cancel};
-  --verdict-bg: rgba(248, 113, 113, 0.16);
+  --tint: #{rgba($cancel, 0.07)};
+  --tint-hover: #{rgba($cancel, 0.2)};
 }
 
-.summary {
+// Gugi has one weight.
+.title,
+.dayNumber,
+.noticeTitle,
+.headline,
+.detailTime,
+.value,
+.watchHeading {
+  font-family: $gugi;
+  font-weight: 400;
+}
+
+// ---------------------------------------------------------------- court and day
+
+.titleRow {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 16px 28px;
+  min-height: 110px; // room for the switch, which arrives with the data
+  padding-top: 56px;
+}
+
+.title {
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+// A switch: both courts in one frame, the chosen one raised.
+.courts {
+  display: flex;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid $border;
+  border-radius: 10px;
+  background: $bg-2;
+}
+
+.toggle {
+  flex: 1;
+  min-height: 44px;
+  padding: 0 18px;
+  color: $muted;
+  border-radius: 6px;
+  white-space: nowrap;
+
+  &:hover {
+    color: $text;
+  }
+
+  &.active {
+    color: #fff;
+    background: #1a2331;
+    box-shadow: inset 0 0 0 1px rgba($accent, 0.55);
+  }
+}
+
+// Scrolls sideways when the 14 days do not fit.
+.dayRow {
+  position: relative; // offsetParent of the days, for scrolling the selected one into view
+  display: grid;
+  grid-auto-flow: column;
+  grid-auto-columns: minmax(58px, 1fr);
+  gap: 4px;
+  margin-top: 28px;
+  padding: 4px 0;
+  overflow-x: auto;
+  overscroll-behavior-x: contain;
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+.day {
   display: flex;
   flex-direction: column;
-  gap: 16px;
-  padding: 28px;
-  background: $panel;
-  border: 1px solid $border;
+  align-items: center;
+  gap: 4px;
+  padding: 12px 0;
+  font-size: 14px;
+  color: $muted;
+  border-radius: 8px;
+
+  &:hover {
+    color: $text;
+  }
+
+  &[aria-pressed='true'] {
+    color: #fff;
+    background: #1a2331;
+  }
+
+  // Inside the row, which would clip a ring around the button.
+  &:focus-visible {
+    outline-offset: -2px;
+  }
+}
+
+.dayNumber {
+  font-size: 22px;
+  line-height: 1.2;
+}
+
+// Day quality: width differs as well as colour.
+.marker {
+  width: 6px;
+  height: 4px;
+  margin-top: 4px;
+  background: #465264;
+  border-radius: 2px;
+  outline: 1px solid transparent; // shows the marker in forced colours
+
+  &.good {
+    width: 24px;
+    background: $play;
+  }
+
+  &.mixed {
+    width: 14px;
+    background: $caution;
+  }
+
+  &.poor {
+    background: $cancel;
+  }
+}
+
+// ---------------------------------------------------------------- states
+
+.notice {
+  padding-top: 72px;
+}
+
+.noticeTitle {
+  font-size: clamp(28px, 5vw, 44px);
+  line-height: 1.2;
+}
+
+.noticeText {
+  margin-top: 20px;
+  font-size: 20px;
+  color: $soft;
+}
+
+.retry {
+  min-height: 44px;
+  margin-top: 16px;
+  color: $accent;
+  box-shadow: inset 0 -2px 0 $accent;
+}
+
+.skeleton {
+  height: 260px;
+  margin-top: 72px;
+  background: #161d29;
   border-radius: 8px;
 }
 
-.headRow {
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-items: baseline;
-  gap: 6px 24px;
+// Holds the headline's place while a day loads. DaySummary gives it the last headline's height, so
+// the bar does not move; this one is for the first load.
+.headSkeleton {
+  height: calc(clamp(38px, 7.6vw, 92px) * 1.05 + 52px);
+  margin-top: 0;
+}
+
+// ---------------------------------------------------------------- headline and hours
+
+.summary {
+  padding-top: 72px;
 }
 
 .headline {
-  margin: 0;
-  font-family: gugi, serif;
-  font-size: 44px;
-  font-weight: 400;
-  line-height: 1.1;
+  font-size: clamp(38px, 7.6vw, 92px);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+}
+
+.headWord {
   color: var(--verdict);
-  // Wraps before the time range on narrow phones, not inside it.
-  text-wrap: balance;
 }
 
-.also {
-  margin: -8px 0 0;
-  font-family: $sans;
-  font-size: 16px;
-  color: $text-soft;
+.nowrap {
+  white-space: nowrap;
 }
 
+.sub {
+  margin-top: 20px;
+  font-size: 20px;
+  color: $soft;
+}
+
+// One block an hour, with its time inside.
 .bar {
   display: grid;
   grid-template-columns: repeat(15, minmax(0, 1fr));
   gap: 4px;
-  margin: 4px 0 0;
-  padding: 0;
+  margin-top: 56px;
   list-style: none;
   user-select: none;
 }
 
+// Verdicts differ in pattern as well as colour: play has a solid edge, hot adds a sun, caution's
+// edge is dashed and cancelled hours are hatched.
+%block {
+  background-color: var(--tint, #161d29);
+  border-top: 3px solid var(--verdict, #2b3646);
+
+  &.caution {
+    border-top-style: dashed;
+  }
+
+  &.cancel {
+    background-image: repeating-linear-gradient(135deg, rgba($cancel, 0.2) 0 1.5px, transparent 1.5px 8px);
+  }
+}
+
 .slot {
-  position: relative; // holds the sun on hot hours
-  width: 100%;
-  height: 56px;
+  @extend %block;
+
+  position: relative; // holds the sun
   display: flex;
   align-items: center;
   justify-content: center;
-  padding: 0;
-  font-family: $mono;
-  font-size: clamp(11px, 1.1vw, 13px);
-  color: $text;
-  background-color: var(--verdict-bg);
-  border: 0;
-  border-top: 3px solid var(--verdict, #{$off});
-  border-radius: 4px;
-  cursor: pointer;
+  width: 100%;
+  height: 72px;
+  border-radius: 6px;
   touch-action: manipulation;
-  transition: opacity 150ms, background-color 150ms, border-color 150ms;
 
-  &:disabled {
-    color: $muted;
-    background-color: rgba(148, 163, 184, 0.06);
-    cursor: default;
+  &:enabled:hover {
+    background-color: var(--tint-hover);
   }
 
-  &.past {
-    opacity: 0.6;
+  &:disabled {
+    cursor: default;
   }
 
   &.dim {
     opacity: 0.3;
   }
-}
 
-.slotHour {
-  padding: 2px 1px;
-  border-radius: 3px;
-}
-
-// Keeps the label legible over the tint and hatch.
-.slot:enabled .slotHour {
-  background: $bg;
-}
-
-.barLegend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 16px;
-  font-family: $mono;
-  font-size: 11px;
-  color: $muted;
-
-  > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 6px;
+  // The chosen hour fills with its colour.
+  &[aria-pressed='true'],
+  &[aria-pressed='true']:hover {
+    background: var(--verdict);
+    border-top-color: transparent;
   }
 }
 
-// Verdicts differ in pattern as well as colour: PLAY solid, HOT solid with a sun, CAUTION dashed,
-// CANCEL hatched.
-$hatch: repeating-linear-gradient(135deg, var(--verdict) 0 2px, transparent 2px 6px);
+.slotHour {
+  font: 14px/1.6 $mono;
+  color: $text;
 
-.slot.caution {
-  border-top-style: dashed;
-}
+  .cancel & {
+    color: $soft;
+  }
 
-.slot.cancel {
-  background-image: repeating-linear-gradient(135deg, rgba($cancel, 0.5) 0 1.5px, transparent 1.5px 8px);
-}
+  .slot:disabled & {
+    color: #7d8a9c;
+  }
 
-.slot[aria-pressed='true'] {
-  font-weight: 700;
-  color: $bg;
-  background-color: var(--verdict);
-  background-image: none;
-
-  .slotHour {
-    background: transparent;
+  .slot[aria-pressed='true'] & {
+    font-weight: 700;
+    color: $bg;
   }
 }
 
 // Orange sits close to yellow and red, so hot hours carry a sun as well.
 .sun {
-  width: 12px;
-  height: 12px;
+  width: 16px;
+  height: 16px;
   color: $hot;
-  fill: currentColor;
+  fill: none;
   stroke: currentColor;
   stroke-width: 1.5;
   stroke-linecap: round;
+
+  .slot & {
+    position: absolute;
+    top: 6px;
+    left: calc(50% - 8px);
+  }
+
+  .slot[aria-pressed='true'] & {
+    color: $bg;
+  }
 }
 
-// Above the hour label, so labels stay level along the bar.
-.slot .sun {
-  position: absolute;
-  top: 3px;
-  left: calc(50% - 6px);
+// SVGs keep their colour in forced colours, and the dark one vanishes on a dark canvas.
+@media (forced-colors: active) {
+  .slot[aria-pressed='true'] .sun {
+    color: CanvasText;
+  }
 }
 
-.slot[aria-pressed='true'] .sun {
-  color: $bg;
+.barLegend {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px 24px;
+  margin-top: 20px;
+  font-size: 14px;
+  color: $muted;
+
+  > span {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+  }
+
 }
 
 .swatch {
-  width: 10px;
-  height: 10px;
-  box-sizing: border-box;
+  @extend %block;
+
+  width: 16px;
+  height: 14px;
   border-radius: 2px;
-  background: var(--verdict);
-
-  &.caution {
-    background: transparent;
-    border: 2px dashed var(--verdict);
-  }
-
-  &.cancel {
-    background: $hatch;
-    border: 1px solid var(--verdict);
-  }
+  outline: 1px solid transparent; // shows the swatch in forced colours
 }
 
-.confidence {
-  margin: 0;
-  font-family: $mono;
-  font-size: 12px;
-  color: $muted;
-}
-
-// ---------------------------------------------------------------- hour detail
+// ---------------------------------------------------------------- selected hour
 
 .detail {
   display: flex;
   flex-wrap: wrap;
-  gap: 1px;
-  overflow: hidden;
-  background: $border;
-  border: 1px solid $border;
-  border-top: 2px solid var(--verdict);
-  border-radius: 6px;
+  gap: 32px 48px;
+  margin-top: 48px;
+  padding: 36px 0;
+  border-block: 1px solid $border;
 }
 
 .detailWhen {
-  flex: 1 1 220px;
-  display: flex;
-  flex-wrap: wrap;
-  justify-content: space-between;
-  align-content: center;
-  align-items: baseline;
-  gap: 4px 16px;
-  margin: 0;
-  padding: 14px clamp(10px, 1.6vw, 20px);
-  font-family: $mono;
-  font-size: 18px;
-  color: $text-bright;
-  background: $bg-2;
+  flex: 1 1 260px;
+  min-width: 0;
 
-  > strong {
-    font-size: 13px;
+  strong {
+    display: block;
+    margin-top: 8px;
+    font-weight: 500;
     color: var(--verdict);
   }
 }
 
+.detailTime {
+  font-size: 28px;
+  line-height: 1.2;
+}
+
 .detailWhy {
-  flex-basis: 100%;
-  margin: 0;
-  font-family: $sans;
-  font-size: 14px;
-  line-height: 1.45;
-  color: $text-soft;
+  margin-top: 2px;
+  color: $soft;
 }
 
 // Two to four tiles, depending on what the API sends.
 .metrics {
-  flex: 3 1 400px;
+  flex: 999 1 560px;
   display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(0, 1fr);
-  gap: 1px;
-  margin: 0;
-
-  > div {
-    padding: 14px clamp(10px, 1.6vw, 20px);
-    background: $bg-2;
-  }
+  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
+  gap: 28px 24px;
+  min-width: 0;
 
   dt {
-    font-family: $mono;
-    font-size: 12px;
-    font-weight: 400;
+    font-size: 15px;
     color: $muted;
   }
 
   dd {
-    margin: 0;
-    font-family: $sans;
-    font-size: 14px;
-    color: $text-soft;
+    margin-top: 6px;
+    font-size: 15px;
+    color: $soft;
   }
 
   .value {
     margin-top: 4px;
-    font-size: 24px;
-    font-weight: 600;
-    color: $text-bright;
-    white-space: nowrap;
+    font-size: 28px;
+    line-height: 1.2;
+    color: $text;
 
     &.hot,
     &.caution,
@@ -690,77 +440,70 @@ $hatch: repeating-linear-gradient(135deg, var(--verdict) 0 2px, transparent 2px 
   }
 }
 
-.unit {
-  font-size: 14px;
-  font-weight: 400;
-}
-
 // ---------------------------------------------------------------- watch list
 
 .watch {
   display: flex;
-  flex-direction: column;
-  gap: 12px;
+  flex-wrap: wrap;
+  gap: 24px 48px;
+  padding-top: 96px;
 }
 
-.sectionLabel {
-  margin: 0;
-  font-family: $sans;
-  font-size: 16px;
-  font-weight: 600;
-  line-height: 1.4;
-  color: $text-bright;
+.watchHeading {
+  flex: 1 1 240px;
+  font-size: 28px;
+  line-height: 1.2;
+}
+
+.watchList,
+.calm {
+  flex: 999 1 560px;
+  min-width: 0;
+  max-width: 720px;
+}
+
+.watchList {
+  display: flex;
+  flex-direction: column;
+  gap: 36px;
+  list-style: none;
 }
 
 .calm {
-  margin: 0;
-  font-family: $sans;
-  font-size: 15px;
-  color: $text-soft;
-}
-
-.watchGrid {
-  display: grid;
-  grid-template-columns: repeat(auto-fill, minmax(320px, 1fr));
-  gap: 16px;
-  margin: 0;
-  padding: 0;
-  list-style: none;
+  color: $soft;
 }
 
 .watchCard {
   position: relative;
-  display: flex;
-  flex-direction: column;
-  gap: 6px;
-  padding: 14px 18px;
-  background: $panel;
-  border: 1px solid $border;
-  border-radius: 8px;
-  transition: background-color 150ms, border-color 150ms;
-
-  &.lit {
-    background: var(--verdict-bg);
-    border-color: var(--verdict);
-  }
 }
 
-// The title's button stretches over the whole card, so the heading stays in the accessibility tree.
+.watchHead {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0 24px;
+}
+
+.watchTitle {
+  min-width: 0; // a long title wraps, and the time stays beside it
+  font-size: 19px;
+  font-weight: 500;
+}
+
+// The title's button stretches over the whole row, so the heading stays in the accessibility tree.
 .watchButton {
-  padding: 0;
-  font: inherit;
-  color: inherit;
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  min-height: 44px;
   text-align: left;
-  background: none;
-  border: 0;
-  cursor: pointer;
   touch-action: manipulation;
 
   &::after {
     content: '';
     position: absolute;
     inset: 0;
-    border-radius: 8px;
+    border-radius: 4px;
   }
 
   &:focus-visible {
@@ -773,46 +516,26 @@ $hatch: repeating-linear-gradient(135deg, var(--verdict) 0 2px, transparent 2px 
   }
 }
 
-.watchMeta {
-  display: flex;
-  flex-wrap: wrap;
-  align-items: center;
-  gap: 10px;
+.square {
+  flex: none;
+  width: 8px;
+  height: 8px;
+  background: var(--verdict);
+  border-radius: 2px;
 }
 
 .watchTime {
-  font-family: $mono;
-  font-size: 14px;
-  color: $text-bright;
+  flex: none;
+  font: 14px $mono;
+  color: $muted;
 }
 
-.badge {
-  padding: 2px 8px;
-  font-family: $mono;
-  font-size: 11px;
-  font-weight: 700;
-  letter-spacing: 0.1em;
-  color: var(--verdict);
-  background: var(--verdict-bg);
-  border-radius: 4px;
-}
-
-.watchTitle {
-  margin: 0;
-  font-family: $sans;
-  font-size: 16px;
-  font-style: normal;
-  font-weight: 600;
-  line-height: 1.4;
-  color: $text-bright;
+.lit .watchTime {
+  color: $accent;
 }
 
 .watchText {
-  margin: 0;
-  font-family: $sans;
-  font-size: 14px;
-  line-height: 1.5;
-  color: $text-soft;
+  color: $muted;
 }
 
 .todo {
@@ -822,19 +545,20 @@ $hatch: repeating-linear-gradient(135deg, var(--verdict) 0 2px, transparent 2px 
 // ---------------------------------------------------------------- attribution
 
 .attribution {
-  margin: 0;
-  font-family: $mono;
-  font-size: 11px;
-  line-height: 1.6;
+  margin-top: 112px;
+  padding: 28px 0 56px;
+  font-size: 15px;
   color: $muted;
+  border-top: 1px solid $border;
+  overflow-wrap: break-word;
 
   a {
     color: $muted;
     text-decoration: underline;
-    text-underline-offset: 2px;
+    text-underline-offset: 4px;
 
     &:hover {
-      color: $accent;
+      color: #fff;
     }
   }
 }
@@ -842,175 +566,26 @@ $hatch: repeating-linear-gradient(135deg, var(--verdict) 0 2px, transparent 2px 
 // ---------------------------------------------------------------- small screens
 
 @media (max-width: 768px) {
-  .container {
-    padding: 100px 20px 60px;
-  }
-
-  .commandLine,
-  .titlePrefix,
-  .chipLabel {
-    display: none;
-  }
-
-  .titleRow {
-    flex-wrap: wrap;
-    gap: 10px;
-  }
-
-  .titleKicker,
-  .titleHairline {
-    display: none;
-  }
-
-  .controls {
-    flex-direction: column;
-    align-items: stretch;
-    gap: 8px;
-    padding: 0;
-    background: none;
-    border: 0;
-  }
-
-  // Calendar button, then the swipe row; the open calendar takes a full row below and pushes content down.
-  .dayPicker {
-    display: grid;
-    grid-template-columns: 48px minmax(0, 1fr);
-    gap: 8px 6px;
-  }
-
-  .dayTrigger {
-    min-width: 0;
-    justify-content: center;
-    padding: 0;
-
-    .dayTriggerText {
-      position: absolute;
-      width: 1px;
-      height: 1px;
-      overflow: hidden;
-      clip: rect(0, 0, 0, 0);
-      white-space: nowrap;
-    }
-
-    .caret {
-      display: none;
-    }
-  }
-
-  .dayRow {
-    position: relative; // offsetParent of the days, for scrolling the selected one into view
-    display: flex;
-    gap: 6px;
-    min-width: 0;
-    padding: 4px;
-    overflow-x: auto;
-    overscroll-behavior-x: contain;
-    scrollbar-width: none;
-
-    > .dayCell {
-      flex: none;
-      width: 52px;
-      height: auto;
-      min-height: 68px;
-      padding: 8px 0; // grows with larger text instead of crowding the border
-    }
-  }
-
-  .dayNumber {
-    font-size: 17px;
-    font-weight: 600;
-  }
-
-  .calendar {
-    position: static;
-    grid-column: 1 / -1;
-    width: auto;
-    padding: 12px 8px;
-    box-shadow: none;
-  }
-
-  .calendarGrid {
-    gap: 2px;
-  }
-
-  .group {
-    flex-wrap: wrap;
-  }
-
-  .toggle {
-    flex: 1;
-    transition: none;
-  }
-
   .pastItem {
     display: none;
   }
 
-  .metrics {
-    grid-auto-flow: row;
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-
-    > div:last-child:nth-child(odd) {
-      grid-column: span 2;
-    }
+  // The full width, half a thumb's reach each.
+  .courts {
+    flex: 1 1 100%;
   }
 
-  .summary {
-    padding: 20px;
+  .toggle {
+    padding: 0 8px;
   }
 
-  .headline {
-    font-size: 30px;
-  }
-
+  // Rows of five: a full day reads as morning, afternoon and evening.
   .bar {
     grid-template-columns: repeat(5, minmax(0, 1fr));
-    gap: 6px;
   }
 
-  .slot {
-    font-size: 13px;
-  }
-
-  .watchGrid {
-    grid-template-columns: 1fr;
-    gap: 6px;
-  }
-
-  // Compact rows: time, title and advice. The reason shows in the selected hour.
-  .watchCard {
-    display: grid;
-    grid-template-columns: 7.5rem minmax(0, 1fr);
-    align-content: center;
-    gap: 2px 10px;
-    min-height: 56px;
-    padding: 8px 10px;
-    border-left: 3px solid var(--verdict);
-    border-radius: 4px;
-
-    // Lines differ as well as colours, as on the hour bar.
-    &.caution {
-      border-left-style: dashed;
-    }
-
-    &.cancel {
-      border-left: 4px double var(--verdict);
-    }
-  }
-
-  .watchMeta {
-    grid-row: span 2;
-  }
-
-  .badge {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0, 0, 0, 0);
-  }
-
-  .watchWhy {
+  // Compact rows: the reason shows in the selected hour.
+  .watchCard .watchWhy {
     display: none;
   }
 
@@ -1020,32 +595,63 @@ $hatch: repeating-linear-gradient(135deg, var(--verdict) 0 2px, transparent 2px 
   }
 }
 
-@media (max-width: 480px) {
-  .container {
-    padding: 90px 14px 50px;
-  }
-}
+// ---------------------------------------------------------------- motion
 
-// Seven 44px days only fit the narrowest phones edge to edge.
-@media (max-width: 360px) {
-  .calendar {
-    margin: 0 -14px;
-    padding: 12px 0;
-    border-width: 1px 0;
-    border-radius: 0;
-  }
-
-  .calendarHead {
-    padding: 0 14px;
-  }
-
-  .calendarGrid {
-    gap: 0;
-  }
-}
-
-@media (prefers-reduced-motion: reduce) {
+@media (prefers-reduced-motion: no-preference) {
   .skeleton {
-    animation: none;
+    animation: pulse 1.4s ease-in-out infinite alternate;
+  }
+
+  .swap {
+    animation: swap 0.5s $ease-out;
+  }
+
+  .slot {
+    animation: settle 0.6s $ease-out backwards;
+    transition: background-color 0.25s, border-color 0.25s, opacity 0.25s;
+  }
+}
+
+// Desktop: watch rows rise as they scroll in. Without timeline support they are simply there.
+@supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
+  @media screen and (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+    .watchCard {
+      animation: rise ease-out both;
+      animation-timeline: view();
+      animation-range: entry 0px entry 200px;
+
+      // A keyboard-focused row near the bottom edge must not be faint (not :focus-within:
+      // a mouse press would move the row mid-click).
+      &:has(:focus-visible) {
+        animation: none;
+      }
+    }
+  }
+}
+
+@keyframes pulse {
+  to {
+    opacity: 0.5;
+  }
+}
+
+@keyframes swap {
+  from {
+    opacity: 0;
+    transform: translateY(18px);
+  }
+}
+
+@keyframes settle {
+  from {
+    opacity: 0;
+    transform: translateY(12px);
+  }
+}
+
+@keyframes rise {
+  from {
+    opacity: 0;
+    transform: translateY(40px);
   }
 }

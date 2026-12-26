@@ -1,7 +1,6 @@
 import type { Metadata } from 'next';
 import Header from '@/components/Header/Header';
 import PadelWeather from '@/components/PadelWeather/PadelWeather';
-import Footer from '@/components/Footer/Footer';
 
 export const metadata: Metadata = {
   title: 'Court Weather - Juan Espares',
@@ -13,7 +12,6 @@ export default function PadelPage() {
     <main>
       <Header />
       <PadelWeather />
-      <Footer />
     </main>
   );
 }

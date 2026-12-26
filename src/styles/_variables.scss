@@ -3,13 +3,13 @@
 $bg: #0d1117;
 $bg-2: #0a0e15;
 $accent: #22d3ee;
-$secondary: #f59e0b;
 $text: #e6edf3;
-$muted: #94a3b8;
-$dim: #64748b;
-$border: #1e293b;
+$soft: #b6c2d1; // body copy
+$muted: #a3b0c2; // nav and meta
+$border: #232d3b;
 
-// Legacy aliases so existing modules keep compiling.
-$page-background: $bg;
-$blue-theme: $accent;
-$orange: $secondary;
+// Header, home, padel and FPL containers share this, with 24px side padding.
+$page-width: 1128px;
+
+// Room for the sticky header above an anchor, on screens where it sticks.
+$anchor-offset: 96px;

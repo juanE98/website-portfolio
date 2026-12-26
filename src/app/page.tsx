@@ -5,27 +5,20 @@ import About from '@/components/About/About';
 import Timeline from '@/components/Timeline/Timeline';
 import Projects from '@/components/Projects/Projects';
 import Footer from '@/components/Footer/Footer';
+import styles from './page.module.scss';
 
 export default function Page() {
   return (
     <main>
       <Header />
-      <section id="home">
+      <div className={styles.shell}>
         <Home />
-      </section>
-      <section id="about">
-        <About />
-      </section>
-      <section id="technologies">
         <ImageCarousel />
-      </section>
-      <section id="experience">
+        <About />
         <Timeline />
-      </section>
-      <section id="projects">
         <Projects />
-      </section>
-      <Footer />
+        <Footer />
+      </div>
     </main>
   );
 }

@@ -99,11 +99,11 @@ test.describe('Padel weather page', () => {
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
 
-    await expect(page.locator('h2', { hasText: 'Court Weather' })).toBeVisible();
+    await expect(page.getByRole('heading', { level: 1, name: 'Court Weather' })).toBeVisible();
     await expect(page.getByRole('heading', { name: 'Play 17:00–22:00' })).toBeVisible();
     await expect(page.getByText('Also 13:00–14:00')).toBeVisible();
     await expect(page.getByText('07:00, already past')).toBeAttached();
-    await expect(page.getByText('1 thing to watch')).toBeVisible();
+    await expect(page.getByRole('region', { name: 'Things to watch' }).getByRole('listitem')).toHaveCount(1);
     await expect(page.getByRole('heading', { name: 'Strong wind' })).toBeVisible();
     // The cancelled storm hours get no card.
     await expect(page.getByRole('heading', { name: 'Rain', exact: true })).toHaveCount(0);
@@ -158,13 +158,29 @@ test.describe('Padel weather page', () => {
     await expect(page.getByRole('group', { name: 'Selected hour' }).getByRole('term')).toHaveText(['Rain', 'Temp']);
   });
 
-  test('keeps passed hours on desktop, without the phone day row', async ({ page, isMobile }) => {
+  test('keeps passed hours on desktop, with all 14 days in the strip', async ({ page, isMobile }) => {
     test.skip(!!isMobile, 'Desktop layout test');
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
     await expect(page.getByRole('button', { name: '07:00, already past' })).toBeVisible();
-    await expect(page.getByRole('group', { name: 'Day' })).toBeHidden();
+    const days = page.getByRole('group', { name: 'Day' }).getByRole('button');
+    await expect(days).toHaveCount(14);
+    await expect(days.last()).toBeInViewport({ ratio: 1 });
     await expect(page.locator('[class*="watchWhy"]')).toBeVisible();
+  });
+
+  test('hours show their full time and differ in pattern, not only colour', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockApi(page);
+    await page.goto('/website-portfolio/padel');
+    await expect(page.getByRole('heading', { name: 'Play 17:00–22:00' })).toBeVisible();
+    const hour = (name: string) => page.getByRole('button', { name });
+
+    await expect(hour('18:00, PLAY').locator('[class*="slotHour"]')).toHaveText('18:00');
+    await expect(hour('18:00, PLAY')).toHaveCSS('border-top-style', 'solid');
+    await expect(hour('18:00, PLAY')).toHaveCSS('background-image', 'none');
+    await expect(hour('12:00, CAUTION')).toHaveCSS('border-top-style', 'dashed');
+    await expect(hour('14:00, CANCEL')).toHaveCSS('background-image', /repeating-linear-gradient/);
   });
 
   test('switches court', async ({ page }) => {
@@ -181,33 +197,68 @@ test.describe('Padel weather page', () => {
     expect(requests).toContain(`/outlook/${TODAY}?location=landers-pocket`);
   });
 
-  test('picks another day from the calendar popup', async ({ page }) => {
+  test('picks another day from the strip', async ({ page }) => {
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
 
-    await page.getByRole('button', { name: /Tue 15 Dec/ }).click();
-    const calendar = page.getByRole('dialog', { name: 'Choose a day' });
-    await expect(calendar).toBeVisible();
-    await expect(calendar.getByRole('button')).toHaveCount(14);
-    await expect(calendar.getByRole('button', { name: 'Monday 28 December, not forecast yet' })).toBeVisible();
+    const days = page.getByRole('group', { name: 'Day' });
+    await expect(days.getByRole('button')).toHaveCount(14);
+    await expect(days.getByRole('button', { name: 'Monday 28 December, not forecast yet' })).toBeVisible();
 
-    await calendar.getByRole('button', { name: 'Wednesday 16 December, poor day' }).click();
-    await expect(calendar).toBeHidden();
+    const wednesday = days.getByRole('button', { name: 'Wednesday 16 December, poor day' });
+    await wednesday.click();
+    await expect(wednesday).toHaveAttribute('aria-pressed', 'true');
     await expect(page.getByRole('heading', { name: 'Not a playing day' })).toBeVisible();
-    await expect(page.getByRole('button', { name: /Wed 16 Dec/ })).toBeFocused();
+    await expect(page.getByText('Wed 16 Dec at The Gap')).toBeVisible();
   });
 
-  test('closes the calendar with Escape', async ({ page }) => {
+  test('reaches every day of an overflowing strip by keyboard or mouse', async ({ page }) => {
+    await page.setViewportSize({ width: 500, height: 800 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
+    const strip = page.getByRole('group', { name: 'Day' });
+    const days = strip.getByRole('button');
+    await expect(days).toHaveCount(14);
 
-    await page.getByRole('button', { name: /Tue 15 Dec/ }).click();
-    const calendar = page.getByRole('dialog', { name: 'Choose a day' });
-    await expect(calendar).toBeVisible();
-    await expect(calendar.getByRole('button', { name: /15 December/ })).toBeFocused();
-    await page.keyboard.press('Escape');
-    await expect(calendar).toBeHidden();
-    await expect(page.getByRole('button', { name: /Tue 15 Dec/ })).toBeFocused();
+    // Keyboard: each day is wholly on screen as it takes focus.
+    await days.first().focus();
+    for (let i = 1; i < 14; i++) {
+      await page.keyboard.press('Tab');
+      await expect(days.nth(i)).toBeFocused();
+      await expect(days.nth(i)).toBeInViewport({ ratio: 1 });
+    }
+
+    // Mouse: only the eighth day's left edge shows, and a press there picks it.
+    await strip.evaluate((el) => (el.scrollLeft = 0));
+    const row = (await strip.boundingBox())!;
+    await page.mouse.click(row.x + row.width - 5, row.y + row.height / 2);
+    await expect(days.nth(7)).toHaveAttribute('aria-pressed', 'true');
+
+    // Each pick brings the next day in, to the end and back.
+    const onward = [8, 9, 10, 11, 12, 13];
+    const back = [12, 11, 10, 9, 8, 7, 6, 5, 4, 3, 2, 1, 0];
+    for (const i of [...onward, ...back]) {
+      await expect(days.nth(i)).toBeInViewport({ ratio: 1 });
+      const box = (await days.nth(i).boundingBox())!;
+      await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+      await expect(days.nth(i)).toHaveAttribute('aria-pressed', 'true');
+    }
+  });
+
+  test('does not leave a still-rising watch card faint when the keyboard reaches it', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Phones have no scroll-linked rise');
+    await mockApi(page);
+    await page.goto('/website-portfolio/padel');
+    const card = page.getByRole('region', { name: 'Things to watch' }).getByRole('listitem').first();
+    await card.evaluate((el) => {
+      const rise = new DOMMatrixReadOnly(getComputedStyle(el).transform).m42;
+      window.scrollBy({ top: el.getBoundingClientRect().top - rise - window.innerHeight + 90, behavior: 'instant' });
+    });
+    await expect(card).not.toHaveCSS('opacity', '1');
+
+    await card.getByRole('button').evaluate((el: HTMLElement) => el.focus({ preventScroll: true }));
+    await expect(card).toHaveCSS('opacity', '1');
   });
 
   test('explains when the outlook is not ready', async ({ page }) => {
@@ -218,7 +269,7 @@ test.describe('Padel weather page', () => {
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 
-  test('credits every data source and says it is experimental', async ({ page }) => {
+  test('credits every data source', async ({ page }) => {
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
 
@@ -229,17 +280,35 @@ test.describe('Padel weather page', () => {
     await expect(page.getByRole('link', { name: 'RainViewer radar' })).toBeVisible();
     await expect(page.getByText('(CC BY 4.0)', { exact: false })).toBeVisible();
     await expect(page.getByText('Experimental data, accessed through BigQuery.', { exact: false })).toBeVisible();
-    await expect(page.getByText('Experimental guide, not an official forecast.')).toBeVisible();
   });
 
-  test('only links back home from the header', async ({ page, isMobile }) => {
-    test.skip(!!isMobile, 'Desktop navigation test');
+  test('keeps the court switch beside the heading, or across the width of a phone', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/website-portfolio/padel');
+    const courts = page.getByRole('group', { name: 'Court' });
+    await expect(courts).toBeVisible();
+    await page.waitForTimeout(1000); // the heading's entrance
+    const box = async (target: Locator) => (await target.boundingBox())!;
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const title = page.getByRole('heading', { name: 'Court Weather' });
+    const [heading, beside] = [await box(title), await box(courts)];
+    expect(beside.x - (heading.x + heading.width)).toBeLessThan(40);
+    expect(Math.abs(beside.y + beside.height / 2 - heading.y - heading.height / 2)).toBeLessThan(4);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect((await box(courts)).width).toBeCloseTo(342, 0);
+    const [gap, landers] = [await box(courts.getByRole('button').first()), await box(courts.getByRole('button').last())];
+    expect(gap.width).toBeCloseTo(landers.width, 0);
+  });
+
+  test('only links back home from the header', async ({ page }) => {
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
 
-    const nav = page.locator('header nav');
-    await expect(nav).toContainText('Home');
-    await expect(nav).not.toContainText('Experience');
+    const links = page.getByRole('navigation', { name: 'Main' }).getByRole('link');
+    await expect(links).toHaveText(['Home']);
+    await expect(links).toBeVisible();
   });
 });
 
@@ -256,8 +325,10 @@ test.describe('Padel weather page on a phone', () => {
   };
 
   for (const width of [320, 375]) {
-    test(`has days, hours and a calendar button big enough to tap at ${width}px`, async ({ page }) => {
+    test(`has days, hours and courts big enough to tap at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 812 });
+      // Measured mid-entrance, a 44px button can read 43.99998.
+      await page.emulateMedia({ reducedMotion: 'reduce' });
       await mockApi(page);
       await page.goto('/website-portfolio/padel');
       const hours = page.getByRole('list', { name: 'Hour by hour' }).getByRole('button');
@@ -273,69 +344,86 @@ test.describe('Padel weather page on a phone', () => {
 
       await bigEnough(page.getByRole('group', { name: 'Day' }).getByRole('button'));
       await bigEnough(page.getByRole('group', { name: 'Court' }).getByRole('button'));
-      const trigger = page.getByRole('button', { name: /Tue 15 Dec/ });
-      await bigEnough(trigger);
-      await trigger.tap();
-      await bigEnough(page.getByRole('dialog', { name: 'Choose a day' }).getByRole('button'));
 
       await page.getByRole('button', { name: '14:00, CANCEL' }).tap();
       await expect(page.getByRole('group', { name: 'Selected hour' })).toContainText('14:00–15:00');
     });
   }
 
-  test('opens the calendar in the page, pushing the headline down', async ({ page }) => {
-    await mockApi(page);
-    await page.goto('/website-portfolio/padel');
-    const headline = page.getByRole('heading', { name: 'Play 17:00–22:00' });
-    const before = (await headline.boundingBox())!;
+  /** Today with these hours in place of the usual ones. */
+  const mockToday = (page: Page, change: (hours: ReturnType<typeof day>['hours']) => unknown[]) =>
+    page.route(`${WEATHER_API_ORIGIN}/outlook/**`, (route) => {
+      const body = day('the-gap', TODAY);
+      return json(route, 200, { ...body, hours: change(body.hours) });
+    });
 
-    await page.getByRole('button', { name: /Tue 15 Dec/ }).tap();
-    const calendar = page.getByRole('dialog', { name: 'Choose a day' });
-    await expect(calendar).toBeVisible();
-    const box = (await calendar.boundingBox())!;
-    const after = (await headline.boundingBox())!;
-    expect(after.y).toBeGreaterThan(before.y);
-    expect(box.y + box.height).toBeLessThanOrEqual(after.y);
-    expect(box.x).toBeGreaterThanOrEqual(0);
-    expect(box.x + box.width).toBeLessThanOrEqual(375);
+  test('keeps an hour its own width when it is the only one left', async ({ page }) => {
+    await mockApi(page);
+    await mockToday(page, (hours) => hours.slice(-1));
+    await page.goto('/website-portfolio/padel');
+    const hours = page.getByRole('list', { name: 'Hour by hour' }).getByRole('button');
+    await expect(hours).toHaveCount(1);
+    expect((await hours.boundingBox())!.width).toBeLessThan(80);
   });
 
-  test('scrolls a day chosen in the calendar into the row, without moving the page', async ({ page }) => {
+  test('keeps a long card title’s time beside it at 320px', async ({ page }) => {
+    await page.setViewportSize({ width: 320, height: 812 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockApi(page);
+    await mockToday(page, (hours) => hours.map((h) => ({ ...h, verdict: 'CAUTION', reasons: ['GLASS_RAIN'] })));
+    await page.goto('/website-portfolio/padel');
+    const list = page.getByRole('region', { name: 'Things to watch' });
+    const title = (await list.getByRole('button', { name: 'Glass damp from rain' }).boundingBox())!;
+    const time = (await list.getByText('12:00–22:00').boundingBox())!;
+    expect(time.x).toBeGreaterThanOrEqual(title.x + title.width);
+    expect(time.x + time.width).toBeLessThanOrEqual(320 - 24);
+  });
+
+  test('holds the hour bar still while another day loads', async ({ page }) => {
+    // At 320px today's headline block is taller than the first-load placeholder.
+    await page.setViewportSize({ width: 320, height: 812 });
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockApi(page);
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route(`${WEATHER_API_ORIGIN}/outlook/${TOMORROW}*`, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/website-portfolio/padel');
+    await expect(page.getByRole('heading', { name: 'Play 17:00–22:00' })).toBeVisible();
+    const bar = page.getByRole('list', { name: 'Hour by hour' });
+    const before = (await bar.boundingBox())!.y;
+
+    await page.getByRole('button', { name: /16 December/ }).click();
+    await expect(page.getByRole('status')).toHaveText('Loading the day…');
+    // Polled: the reduced-motion rule leaves a 0.01ms transition, so a height can lag a frame.
+    await expect.poll(async () => (await bar.boundingBox())!.y).toBeCloseTo(before, 0);
+    release();
+    await expect(page.getByRole('heading', { name: 'Not a playing day' })).toBeVisible();
+  });
+
+  test('scrolls a day chosen off screen into the row, without moving the page', async ({ page }) => {
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
-    const row = page.getByRole('group', { name: 'Day' });
-    const last = row.getByRole('button', { name: /28 December/ });
+    const last = page.getByRole('group', { name: 'Day' }).getByRole('button', { name: /28 December/ });
     await expect(last).not.toBeInViewport({ ratio: 1 });
 
-    await page.getByRole('button', { name: /Tue 15 Dec/ }).tap();
-    await page.getByRole('dialog').getByRole('button', { name: /28 December/ }).tap();
-    await expect(page.getByRole('dialog')).toBeHidden();
+    // tap() would scroll to the button itself; a dispatched click leaves that to the page.
+    await last.dispatchEvent('click');
     await expect(last).toHaveAttribute('aria-pressed', 'true');
     await expect(last).toBeInViewport({ ratio: 1 });
     expect(await page.evaluate(() => window.scrollY)).toBe(0);
   });
 
-  test('has a solid header after scrolling down and back up', async ({ page }) => {
+  test('has a header that scrolls away with the page', async ({ page }) => {
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
     await expect(page.getByRole('heading', { name: 'Play 17:00–22:00' })).toBeVisible();
-    await page.evaluate(() => window.scrollTo(0, 600));
-    await page.waitForTimeout(100);
-    await page.evaluate(() => window.scrollTo(0, 300));
+    const header = page.locator('header');
 
-    const header = page.locator('header').first();
-    await expect(header).toHaveCSS('background-color', 'rgb(13, 17, 23)');
-    await expect(header).toHaveCSS('backdrop-filter', 'none');
-  });
-
-  test('only shows Home in the mobile menu', async ({ page }) => {
-    await mockApi(page);
-    await page.goto('/website-portfolio/padel');
-
-    await page.locator('header i.bi-list').click();
-    const panel = page.locator('[class*="mobileMenuPanel"]');
-    await expect(panel).toContainText('Home');
-    await expect(panel).not.toContainText('Experience');
+    await page.evaluate(() => window.scrollTo({ top: 600, behavior: 'instant' }));
+    await expect(header).not.toBeInViewport();
   });
 });
 
@@ -355,16 +443,7 @@ test('the Projects section links to the padel page, above Auto-Haaland', async (
  */
 function crossingText(page: Page, width: number) {
   return page.evaluate((width) => {
-    const skip = [
-      '[class*="mobileMenuPanel"]',
-      '[class*="marqueeMask"]',
-      '[class*="dayRow"]',
-      '[class*="terminalCaption"]',
-      '[class*="lineNumbers"]',
-      width <= 320 ? '[class*="tableContainer"]' : '',
-    ]
-      .filter(Boolean)
-      .join(',');
+    const skip = '[class*="marqueeMask"], [class*="dayRow"]';
     const problems = new Set<string>();
     const walker = document.createTreeWalker(document.body, NodeFilter.SHOW_TEXT);
     for (let node = walker.nextNode(); node; node = walker.nextNode()) {
@@ -409,14 +488,15 @@ test.describe('Text stays inside its box on phones', () => {
       await page.goto('/website-portfolio/padel');
       await expect(page.getByRole('heading', { name: 'Play 17:00–22:00' })).toBeVisible();
       expect(await crossingText(page, width), 'padel').toEqual([]);
-      await page.getByRole('button', { name: /Tue 15 Dec/ }).click();
-      expect(await crossingText(page, width), 'padel with the calendar open').toEqual([]);
+      await page.getByRole('button', { name: 'Wednesday 16 December, poor day' }).click();
+      await expect(page.getByRole('heading', { name: 'Not a playing day' })).toBeVisible();
+      expect(await crossingText(page, width), 'padel on a washed-out day').toEqual([]);
 
       await page.goto('/website-portfolio/fpl');
       await expect(page.getByText('Trent Alexander-Arnold')).toBeVisible();
       expect(await crossingText(page, width), 'fpl').toEqual([]);
       // Names wrap between words (or at a hyphen), never inside one.
-      const splitWords = await page.getByRole('cell', { name: /Alexander|Calvert|Donnarumma/ }).evaluateAll((cells) =>
+      const splitWords = await page.getByRole('rowheader', { name: /Alexander|Calvert|Donnarumma/ }).evaluateAll((cells) =>
         cells.flatMap((cell) => {
           const text = cell.firstChild!;
           return [...text.textContent!.matchAll(/[^ -]+/g)]
@@ -430,18 +510,27 @@ test.describe('Text stays inside its box on phones', () => {
         }),
       );
       expect(splitWords, 'fpl names').toEqual([]);
-      if (width > 320) {
-        const table = page.locator('[class*="tableContainer"]');
-        expect(await table.evaluate((el) => el.scrollWidth - el.clientWidth), 'fpl table scroll').toBeLessThanOrEqual(0);
-      }
+      // Table cells have no side borders, so text that spills runs into the next column unnoticed above.
+      const spilled = await page.locator('main th, main td').evaluateAll((cells) =>
+        cells.flatMap((cell) => {
+          const edge = cell.getBoundingClientRect().right + 1;
+          const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+          const found: string[] = [];
+          for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+            const text = node.textContent!.trim();
+            const range = document.createRange();
+            range.selectNodeContents(node);
+            // "Rank" is for screen readers only.
+            if (text !== 'Rank' && [...range.getClientRects()].some((r) => r.right > edge)) found.push(text);
+          }
+          return found;
+        }),
+      );
+      expect(spilled, 'fpl cells').toEqual([]);
 
       await page.goto('/website-portfolio/');
       await expect(page.locator('#projects h3').first()).toBeVisible();
       expect(await crossingText(page, width), 'home').toEqual([]);
-      const tabs = page.getByRole('tablist');
-      expect(await tabs.evaluate((el) => el.scrollWidth - el.clientWidth), 'editor tabs').toBeLessThanOrEqual(0);
-      // Unwrapped code keeps the line numbers in step.
-      await expect(page.locator('#projects textarea')).toHaveCSS('white-space', 'pre');
     });
   }
 });
@@ -464,7 +553,26 @@ test.describe('Padel weather page on a hot day', () => {
     });
   }
 
-  const ORANGE = 'rgb(251, 146, 60)';
+  const ORANGE = 'rgb(255, 154, 77)';
+
+  test('keeps pressed buttons, day markers, the legend and the sun in forced colours', async ({ page }) => {
+    await page.emulateMedia({ forcedColors: 'active' });
+    await mockHotDay(page);
+    await page.goto('/website-portfolio/padel');
+    await expect(page.getByRole('heading', { name: 'Play 12:00–22:00' })).toBeVisible();
+    const outlined = (target: Locator) => expect(target).toHaveCSS('outline-style', 'solid');
+
+    await outlined(page.getByRole('button', { name: 'The Gap' }));
+    await outlined(page.getByRole('group', { name: 'Day' }).getByRole('button', { pressed: true }));
+    await outlined(page.getByRole('list', { name: 'Hour by hour' }).getByRole('button', { pressed: true }));
+    await outlined(page.locator('[class*="marker"]').first());
+    await outlined(page.locator('[class*="swatch"]').first());
+    // A dark sun is lost on a bar that forced colours may also turn dark.
+    await expect(page.locator('[class*="slot"] svg').first()).not.toHaveCSS('stroke', 'rgb(13, 17, 23)');
+
+    await page.goto('/website-portfolio/fpl');
+    await outlined(page.getByRole('button', { name: 'All' }));
+  });
 
   test('shows hot hours as playable, with their own label, icon and card', async ({ page }) => {
     await mockHotDay(page);
@@ -472,13 +580,12 @@ test.describe('Padel weather page on a hot day', () => {
 
     await expect(page.getByRole('heading', { name: 'Play 12:00–22:00' })).toBeVisible();
     const hot = page.getByRole('button', { name: '12:00, hot but playable' });
-    await expect(hot).toHaveCSS('border-top-color', ORANGE);
-    await expect(hot).toHaveCSS('border-top-style', 'solid');
+    await expect(hot).toHaveCSS('background-color', ORANGE); // selected, so filled
     await expect(hot.locator('svg')).toBeVisible();
     await expect(page.getByRole('button', { name: '17:00, PLAY' }).locator('svg')).toHaveCount(0);
 
     const detail = page.getByRole('group', { name: 'Selected hour' });
-    await expect(detail.getByText('HOT · PLAYABLE')).toBeVisible();
+    await expect(detail.getByText('Hot, playable')).toBeVisible();
     await expect(detail.getByText('Feels like 38°C.')).toBeVisible();
     await expect(detail.getByText('34°')).toHaveCSS('color', ORANGE);
 
@@ -489,7 +596,7 @@ test.describe('Padel weather page on a hot day', () => {
     await expect(page.getByText('Feels like 38°C. Also strong wind.')).toBeVisible();
 
     const legend = page.locator('[class*="barLegend"]');
-    await expect(legend).toHaveText(/PLAY\s+HOT\s+CAUTION\s+CANCEL/);
+    await expect(legend).toHaveText(/Play\s*Hot, playable\s*Caution\s*Cancel/);
     await expect(legend.locator('svg')).toBeVisible();
   });
 

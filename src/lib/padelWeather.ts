@@ -206,13 +206,6 @@ export const clock = (minutes: number): string =>
   `${String(Math.floor(minutes / 60)).padStart(2, '0')}:${String(minutes % 60).padStart(2, '0')}`;
 
 const utc = (date: string) => new Date(`${date}T00:00:00Z`);
-const iso = (d: Date) => d.toISOString().slice(0, 10);
-
-export const addDays = (date: string, n: number): string => {
-  const d = utc(date);
-  d.setUTCDate(d.getUTCDate() + n);
-  return iso(d);
-};
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
 const WEEKDAYS_LONG = ['Sunday', 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday'];
@@ -234,45 +227,6 @@ export function longDayLabel(date: string): string {
   return `${WEEKDAYS_LONG[d.getUTCDay()]} ${d.getUTCDate()} ${MONTHS_LONG[d.getUTCMonth()]}`;
 }
 
-export function relativeDay(index: number): string {
-  if (index === 0) return 'Today';
-  if (index === 1) return 'Tomorrow';
-  return `In ${index} days`;
-}
-
-export interface CalendarCell {
-  date: string;
-  day: number;
-  inRange: boolean;
-}
-
-/** Monday-first weeks covering every date in `dates` (consecutive, ascending). */
-export function calendarWeeks(dates: string[]): CalendarCell[][] {
-  if (dates.length === 0) return [];
-  const inRange = new Set(dates);
-  const first = dates[0];
-  const last = dates[dates.length - 1];
-  const mondayOffset = (utc(first).getUTCDay() + 6) % 7;
-  const sundayOffset = (7 - utc(last).getUTCDay()) % 7;
-  const weeks: CalendarCell[][] = [];
-  for (let date = addDays(first, -mondayOffset), end = addDays(last, sundayOffset); date <= end; date = addDays(date, 1)) {
-    if (weeks.length === 0 || weeks[weeks.length - 1].length === 7) weeks.push([]);
-    weeks[weeks.length - 1].push({ date, day: utc(date).getUTCDate(), inRange: inRange.has(date) });
-  }
-  return weeks;
-}
-
-/** `December 2026`, or `Dec 2026 – Jan 2027` when the range crosses a month. */
-export function monthLabel(dates: string[]): string {
-  if (dates.length === 0) return '';
-  const a = utc(dates[0]);
-  const b = utc(dates[dates.length - 1]);
-  if (a.getUTCMonth() === b.getUTCMonth() && a.getUTCFullYear() === b.getUTCFullYear()) {
-    return `${MONTHS_LONG[a.getUTCMonth()]} ${a.getUTCFullYear()}`;
-  }
-  return `${MONTHS[a.getUTCMonth()]} ${a.getUTCFullYear()} – ${MONTHS[b.getUTCMonth()]} ${b.getUTCFullYear()}`;
-}
-
 // ---------------------------------------------------------------------------
 // Day planning
 // ---------------------------------------------------------------------------
@@ -291,7 +245,8 @@ export type Look = Verdict | 'HOT';
 export const lookOf = (hour: WeatherHour): Look =>
   hour.verdict !== 'CANCEL' && hour.reasons.includes('COMFORT_HOT') ? 'HOT' : hour.verdict;
 
-export const lookLabel = (look: Look): string => (look === 'HOT' ? 'HOT · PLAYABLE' : look);
+const LOOK_LABELS: Record<Look, string> = { PLAY: 'Play', HOT: 'Hot, playable', CAUTION: 'Caution', CANCEL: 'Cancel' };
+export const lookLabel = (look: Look): string => LOOK_LABELS[look];
 
 export interface TimelineSlot {
   start: number;

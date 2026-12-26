@@ -1,0 +1,180 @@
+@use '../../styles/variables' as *;
+
+@property --sweep {
+  syntax: '<angle>';
+  inherits: false;
+  initial-value: 360deg;
+}
+
+.stack {
+  position: relative;
+  width: 100%;
+  aspect-ratio: 1;
+
+  &:hover .ring {
+    transform: rotate(8deg) scale(1.02);
+  }
+
+  &:hover .circuit {
+    opacity: 1;
+  }
+}
+
+.draw {
+  position: absolute;
+  inset: 0;
+}
+
+// A turning square reaches past its own box, which widens the page on a phone. The clip is a
+// little larger than the ring, to leave room for the hover's scale.
+.orbit {
+  position: absolute;
+  inset: -1.5%;
+  overflow: clip;
+}
+
+.ring {
+  position: absolute;
+  top: calc(1.5% / 1.03);
+  left: calc(1.5% / 1.03);
+  width: calc(100% / 1.03);
+  height: calc(100% / 1.03);
+  color: $accent;
+  transition: transform 1.2s cubic-bezier(0.2, 0.7, 0.2, 1);
+}
+
+.disc {
+  position: absolute;
+  inset: 6%;
+  overflow: hidden;
+  border: 1px solid rgba($accent, 0.4);
+  border-radius: 50%;
+  // With the translates below, keeps the travelling light's artwork from wandering by a pixel.
+  will-change: transform;
+  background: radial-gradient(44.3% 44.3% at 50% 55.8%, #141d29 99.4%, transparent), #0b111a;
+  box-shadow:
+    0 0 0 1px rgba($bg, 0.9),
+    0 0 14px rgba($accent, 0.2),
+    0 30px 60px -20px rgba($accent, 0.35);
+
+  img {
+    position: absolute;
+    inset: 0;
+    display: block;
+    width: 100%;
+    height: 100%;
+  }
+}
+
+.circuit {
+  opacity: 0.72;
+  transition: opacity 0.6s;
+  mask-image: conic-gradient(from 200deg at 50% 55.8%, #000 var(--sweep), transparent calc(var(--sweep) + 1deg));
+}
+
+// The travelling light. The box is centred on the circuit's hub and big enough to cover the
+// disc at any angle; the image inside lands exactly on the disc. Both are placed with translate:
+// layout offsets are rounded to whole pixels inside turning layers.
+.signal {
+  position: absolute;
+  top: 0;
+  left: 0;
+  translate: calc(-25% / 1.5) calc(-19.2% / 1.5);
+  width: 150%;
+  height: 150%;
+  opacity: 0;
+
+  .disc & img {
+    translate: 25% 19.2%;
+    width: calc(100% / 1.5);
+    height: calc(100% / 1.5);
+    transform-origin: 50% 55.8%;
+  }
+}
+
+@media screen and (prefers-reduced-motion: no-preference) {
+  .circuit {
+    animation: sweep 2s cubic-bezier(0.5, 0, 0.15, 1) 0.35s backwards;
+  }
+
+  .figure {
+    animation: stand 1.1s cubic-bezier(0.16, 1, 0.3, 1) 0.15s backwards;
+  }
+
+  .signal {
+    mask-image: conic-gradient(transparent 0 290deg, #000 352deg, transparent 360deg);
+    animation:
+      lit 0.8s 2.2s forwards,
+      turn 7s linear 2.2s infinite;
+
+    img {
+      filter: brightness(2) saturate(0.55);
+      animation: turn 7s linear 2.2s infinite reverse;
+    }
+  }
+}
+
+@media screen and (max-width: 979px) and (prefers-reduced-motion: no-preference) {
+  .ring {
+    animation: arrive 1.8s cubic-bezier(0.16, 1, 0.3, 1) backwards;
+  }
+}
+
+// Without scripts nothing would ever start it.
+@media screen and (max-width: 979px) and (scripting: enabled) {
+  .draw:not(:global(.in-view)) {
+    .ring,
+    .circuit,
+    .signal,
+    .signal img {
+      animation-play-state: paused;
+    }
+  }
+}
+
+@supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
+  @media screen and (min-width: 980px) and (prefers-reduced-motion: no-preference) {
+    .ring {
+      animation: roll linear both;
+      animation-timeline: scroll();
+      animation-range: 0px 700px;
+    }
+  }
+}
+
+@keyframes sweep {
+  from {
+    --sweep: 0deg;
+  }
+}
+
+@keyframes stand {
+  from {
+    opacity: 0;
+    transform: translateY(5%);
+  }
+}
+
+@keyframes turn {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@keyframes lit {
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes arrive {
+  from {
+    rotate: -75deg;
+  }
+}
+
+@keyframes roll {
+  to {
+    rotate: 70deg;
+  }
+}

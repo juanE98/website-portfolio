@@ -100,10 +100,8 @@ const renderPage = () =>
 /** Visible notices, not the screen-reader status line that repeats them. */
 const notice = (text: string) => screen.findByText(text, { selector: 'p:not([role])' });
 
-const openCalendar = async (label = /Tue 15 Dec/) => {
-  fireEvent.click(await screen.findByRole('button', { name: label }));
-  return screen.getByRole('dialog', { name: 'Choose a day' });
-};
+const dayRow = () => screen.getByRole('group', { name: 'Day' });
+const rowDay = (name: RegExp) => within(dayRow()).getByRole('button', { name });
 
 describe('PadelWeather', () => {
   const original = process.env.NEXT_PUBLIC_WEATHER_API_URL;
@@ -122,7 +120,6 @@ describe('PadelWeather', () => {
     delete process.env.NEXT_PUBLIC_WEATHER_API_URL;
     renderPage();
     expect(await notice('Court weather isn’t connected yet.')).toBeInTheDocument();
-    expect(screen.getByText('Experimental guide, not an official forecast.')).toBeInTheDocument();
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
@@ -136,7 +133,8 @@ describe('PadelWeather', () => {
     expect(screen.getByText('07:00, already past')).toBeInTheDocument();
     expect(screen.getByText('16:00, PLAY')).toBeInTheDocument();
     expect(screen.getByText('20:00, no forecast')).toBeInTheDocument();
-    expect(screen.getByText('1 thing to watch')).toBeInTheDocument();
+    expect(cards()).toHaveLength(1);
+    expect(screen.getByText(/Today at The Gap/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Strong wind' })).toBeInTheDocument();
     expect(screen.getByText('18:00–19:00')).toBeInTheDocument();
     expect(screen.getByText('Gusts 31 km/h.', { exact: false })).toBeInTheDocument();
@@ -153,6 +151,7 @@ describe('PadelWeather', () => {
   });
 
   const hourButton = (name: string) => screen.getByRole('button', { name });
+  const cards = () => within(screen.getByRole('region', { name: 'Things to watch' })).getAllByRole('listitem');
   const detail = () => screen.getByRole('group', { name: 'Selected hour' });
   const loaded = () => screen.findByRole('heading', { name: /^Play / });
 
@@ -173,7 +172,7 @@ describe('PadelWeather', () => {
 
     fireEvent.click(hourButton('17:00, PLAY'));
     expect(hourButton('17:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
-    for (const text of ['17:00–18:00', 'PLAY', 'Rain5%none expected', 'Temp27°feels 29°']) {
+    for (const text of ['17:00–18:00', 'Play', 'Rain5%none expected', 'Temp27°feels 29°']) {
       expect(detail()).toHaveTextContent(text);
     }
   });
@@ -216,26 +215,21 @@ describe('PadelWeather', () => {
     expect(within(detail()).getByText('Gusts 31 km/h.')).toBeInTheDocument();
     fireEvent.click(hourButton('19:00, PLAY'));
     expect(detail()).not.toHaveTextContent('Gusts 31 km/h.');
+    expect(within(detail()).getByText('Nothing to watch.')).toBeInTheDocument();
   });
 
-  const dayRow = () => screen.getByRole('group', { name: 'Day' });
-  const rowDay = (name: RegExp) => within(dayRow()).getByRole('button', { name });
-
-  it('keeps the row of days and the calendar in step', async () => {
+  it('marks the chosen day in the strip', async () => {
     renderPage();
     await loaded();
     expect(within(dayRow()).getAllByRole('button')).toHaveLength(3);
-    expect(rowDay(/15 December, good day/)).toHaveAttribute('aria-pressed', 'true');
+    expect(rowDay(/15 December/)).toHaveAccessibleName('Today, Tuesday 15 December, good day');
+    expect(rowDay(/15 December/)).toHaveTextContent('Today15');
+    expect(rowDay(/15 December/)).toHaveAttribute('aria-pressed', 'true');
 
-    fireEvent.click(within(await openCalendar()).getByRole('button', { name: /16 December/ }));
-    expect(rowDay(/16 December, poor day/)).toHaveAttribute('aria-pressed', 'true');
-
-    const dialog = await openCalendar(/Wed 16 Dec/);
-    expect(within(dialog).getByRole('button', { name: /16 December/ })).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.click(rowDay(/15 December/));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Tue 15 Dec/ })).toBeInTheDocument();
-    await loaded();
+    fireEvent.click(rowDay(/16 December, poor day/));
+    expect(rowDay(/16 December/)).toHaveTextContent('Wed16');
+    expect(rowDay(/16 December/)).toHaveAttribute('aria-pressed', 'true');
+    expect(rowDay(/15 December/)).toHaveAttribute('aria-pressed', 'false');
   });
 
   it('moves between hours with the arrow keys, skipping missing ones', async () => {
@@ -270,15 +264,60 @@ describe('PadelWeather', () => {
     expect(hourButton('16:00, PLAY')).not.toHaveClass('dim');
   });
 
-  it('forgets the selected hour when the day changes', async () => {
+  it('forgets the selected hour and highlighted card when the day changes', async () => {
     renderPage();
     await loaded();
-    fireEvent.click(hourButton('17:00, PLAY'));
-    fireEvent.click(within(await openCalendar()).getByRole('button', { name: /16 December/ }));
+    fireEvent.click(screen.getByRole('button', { name: 'Strong wind' }));
+    fireEvent.click(rowDay(/16 December/));
     await screen.findByRole('heading', { name: 'Not a playing day' });
-    fireEvent.click(within(await openCalendar(/Wed 16 Dec/)).getByRole('button', { name: /15 December/ }));
+    fireEvent.click(rowDay(/15 December/));
     await loaded();
+    expect(screen.getByRole('button', { name: 'Strong wind' })).toHaveAttribute('aria-pressed', 'false');
     expect(hourButton('16:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
+
+    fireEvent.click(hourButton('17:00, PLAY'));
+    fireEvent.click(rowDay(/16 December/));
+    fireEvent.click(rowDay(/15 December/));
+    expect(hourButton('16:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('keeps the hour bar in place, flat, while another day loads', async () => {
+    renderPage();
+    await loaded();
+    const bar = screen.getByRole('list', { name: 'Hour by hour' });
+    const seven = hourButton('07:00, already past');
+
+    let release: () => void = () => undefined;
+    global.fetch = jest.fn(
+      (input: string) =>
+        new Promise((resolve) => {
+          release = () => resolve({ ok: true, status: 200, json: () => Promise.resolve(api(new URL(input)).body) });
+        }),
+    ) as jest.Mock;
+    fireEvent.click(rowDay(/16 December/));
+
+    expect(screen.getByRole('status')).toHaveTextContent('Loading the day…');
+    expect(screen.getByRole('list', { name: 'Hour by hour' })).toBe(bar);
+    expect(within(bar).getAllByRole('button')).toHaveLength(15);
+    for (const button of within(bar).getAllByRole('button')) expect(button).toBeDisabled();
+    expect(hourButton('07:00, loading')).toBe(seven);
+    expect(screen.queryByRole('group', { name: 'Selected hour' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('region', { name: 'Things to watch' })).not.toBeInTheDocument();
+    expect(screen.queryByRole('heading', { name: /^Play / })).not.toBeInTheDocument();
+
+    await act(async () => release());
+    expect(await screen.findByRole('heading', { name: 'Not a playing day' })).toBeInTheDocument();
+    expect(hourButton('07:00, CANCEL')).toBe(seven);
+  });
+
+  it('does not mark today as past while it loads', async () => {
+    const answer = global.fetch;
+    global.fetch = jest.fn((input: string) =>
+      new URL(input).pathname === '/outlook' ? answer(input) : new Promise(() => {}),
+    ) as jest.Mock;
+    renderPage();
+    expect(await screen.findByRole('button', { name: '07:00, loading' })).toBeDisabled();
+    expect(screen.queryByRole('button', { name: /already past/ })).not.toBeInTheDocument();
   });
 
   it('falls back to the default hour when a refresh removes the selected one', async () => {
@@ -307,11 +346,8 @@ describe('PadelWeather', () => {
     });
     renderPage();
     expect(await notice('No playing hours left today.')).toBeInTheDocument();
-    const dialog = await openCalendar();
-    expect(within(dialog).getByRole('button', { name: 'Tuesday 15 December, no hours left' })).toBeInTheDocument();
+    expect(within(dayRow()).getByRole('button', { name: 'Today, Tuesday 15 December, no hours left' })).toBeInTheDocument();
   });
-
-  const cards = () => within(screen.getByRole('region', { name: 'Things to watch' })).getAllByRole('listitem');
 
   it('shows a hot but playable hour with its own label, icon and wording', async () => {
     todayWith([
@@ -330,14 +366,14 @@ describe('PadelWeather', () => {
 
     fireEvent.click(hot);
     expect(detail()).toHaveClass('hot');
-    expect(within(detail()).getByText('HOT · PLAYABLE')).toBeInTheDocument();
+    expect(within(detail()).getByText('Hot, playable')).toBeInTheDocument();
     expect(within(detail()).getByText('Feels like 36°C.')).toBeInTheDocument();
     expect(within(detail()).getByText('33')).toHaveClass('value', 'hot');
 
-    expect(screen.getByText('1 thing to watch')).toBeInTheDocument();
+    expect(cards()).toHaveLength(1);
     const [card] = cards();
     expect(card).toHaveClass('hot');
-    expect(card).toHaveTextContent('13:00–14:00HOT · PLAYABLEHotFeels like 36°C. → Playable. Bring extra water.');
+    expect(card).toHaveTextContent('HotHot, playable13:00–14:00Feels like 36°C. Playable. Bring extra water.');
   });
 
   it('quotes a hot hour’s own feels-like under its time, and the run’s highest on the card', async () => {
@@ -348,7 +384,7 @@ describe('PadelWeather', () => {
     renderPage();
     await screen.findByRole('heading', { name: 'Play 12:00–14:00' });
     expect(within(detail()).getByText('Feels like 36°C.')).toBeInTheDocument();
-    expect(cards()[0]).toHaveTextContent('12:00–14:00HOT · PLAYABLEHotFeels like 38°C.');
+    expect(cards()[0]).toHaveTextContent('HotHot, playable12:00–14:00Feels like 38°C.');
 
     fireEvent.click(hourButton('13:00, hot but playable'));
     expect(within(detail()).getByText('Feels like 38°C.')).toBeInTheDocument();
@@ -357,10 +393,10 @@ describe('PadelWeather', () => {
   it('lists HOT second in the legend, with the sun icon', async () => {
     renderPage();
     await loaded();
-    const entry = screen.getByText('HOT');
+    const entry = screen.getByText('Hot, playable');
     expect(entry.querySelector('svg')).toBeInTheDocument();
     expect(entry.parentElement).toHaveAttribute('aria-hidden', 'true');
-    expect(entry.parentElement).toHaveTextContent('PLAY HOT CAUTION CANCEL');
+    expect(entry.parentElement).toHaveTextContent('Play Hot, playable Caution Cancel');
   });
 
   it('shows a hot hour with a caution as hot and playable, and names the caution', async () => {
@@ -369,11 +405,11 @@ describe('PadelWeather', () => {
     await screen.findByRole('heading', { name: 'Play 16:00–17:00' });
 
     expect(hourButton('16:00, hot but playable')).toHaveClass('hot');
-    expect(within(detail()).getByText('HOT · PLAYABLE')).toBeInTheDocument();
+    expect(within(detail()).getByText('Hot, playable')).toBeInTheDocument();
     expect(within(detail()).getByText('Feels like 35°C. Also strong wind.')).toBeInTheDocument();
     const [card] = cards();
     expect(card).toHaveClass('hot');
-    expect(card).toHaveTextContent('16:00–17:00HOT · PLAYABLEHotFeels like 35°C. Also strong wind. → Playable.');
+    expect(card).toHaveTextContent('HotHot, playable16:00–17:00Feels like 35°C. Also strong wind. Playable.');
   });
 
   it('names the caution hours, and cards only those, on a mostly cancelled day', async () => {
@@ -381,9 +417,8 @@ describe('PadelWeather', () => {
     todayWith([...wet, cell(TODAY, 21, 'CAUTION', ['COURT_DAMP'])]);
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Caution 21:00–22:00' })).toHaveClass('caution');
-    expect(screen.getByText('1 thing to watch')).toBeInTheDocument();
     expect(cards()).toHaveLength(1);
-    expect(cards()[0]).toHaveTextContent('21:00–22:00CAUTIONCourt damp');
+    expect(cards()[0]).toHaveTextContent('Court dampCaution21:00–22:00');
 
     // A red hour has no card, but still says why when picked.
     fireEvent.click(hourButton('07:00, CANCEL'));
@@ -426,61 +461,27 @@ describe('PadelWeather', () => {
     expect(await screen.findByRole('heading', { name: 'Caution 07:00–08:00' })).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook?location=landers-pocket`);
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook/${TODAY}?location=landers-pocket`);
-    expect(screen.getByText('LANDERS POCKET · BRISBANE')).toBeInTheDocument();
+    expect(screen.getByText(/Today at Landers Pocket/)).toBeInTheDocument();
   });
 
-  it('picks another day from the calendar, with each day’s quality', async () => {
+  it('picks another day from the strip, with each day’s quality', async () => {
     renderPage();
-    const dialog = await openCalendar();
-    expect(within(dialog).getByRole('button', { name: 'Tuesday 15 December, good day' })).toHaveFocus();
-    expect(within(dialog).getByRole('button', { name: 'Thursday 17 December, not forecast yet' })).toBeInTheDocument();
-    // Days outside the horizon are not choices.
-    expect(within(dialog).getAllByRole('button')).toHaveLength(3);
+    await loaded();
+    expect(rowDay(/17 December/)).toHaveAccessibleName('Thursday 17 December, not forecast yet');
 
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Wednesday 16 December, poor day' }));
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
+    fireEvent.click(rowDay(/16 December, poor day/));
     expect(await screen.findByRole('heading', { name: 'Not a playing day' })).toBeInTheDocument();
+    expect(screen.getByText(/Wed 16 Dec at The Gap/)).toBeInTheDocument();
     // In the selected hour only: cancelled hours get no card.
     expect(screen.getAllByText('80% chance of rain, up to 3.1 mm.')).toHaveLength(1);
-    expect(screen.getByRole('button', { name: /Wed 16 Dec/ })).toHaveFocus();
     // Only today has past hours.
     expect(screen.queryByText(/already past/)).not.toBeInTheDocument();
   });
 
-  it('closes the calendar on Escape from anywhere and returns focus', async () => {
-    renderPage();
-    await openCalendar();
-    fireEvent.keyDown(document.body, { key: 'Escape' });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Tue 15 Dec/ })).toHaveFocus();
-  });
-
-  it('closes the calendar on an outside tap or when focus leaves it', async () => {
-    renderPage();
-    await openCalendar();
-    fireEvent.pointerDown(document.body);
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-
-    const dialog = await openCalendar();
-    fireEvent.blur(within(dialog).getByRole('button', { name: /15 December/ }), {
-      relatedTarget: screen.getByRole('button', { name: 'The Gap' }),
-    });
-    expect(screen.queryByRole('dialog')).not.toBeInTheDocument();
-  });
-
-  it('stays open when a click blurs the focused day without a new focus target (Safari)', async () => {
-    renderPage();
-    const dialog = await openCalendar();
-    fireEvent.blur(within(dialog).getByRole('button', { name: /15 December/ }), { relatedTarget: null });
-    expect(screen.getByRole('dialog')).toBeInTheDocument();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Wednesday 16 December, poor day' }));
-    expect(await screen.findByRole('heading', { name: 'Not a playing day' })).toBeInTheDocument();
-  });
-
   it('shows a pending day as not forecast yet', async () => {
     renderPage();
-    const dialog = await openCalendar();
-    fireEvent.click(within(dialog).getByRole('button', { name: 'Thursday 17 December, not forecast yet' }));
+    await loaded();
+    fireEvent.click(rowDay(/17 December, not forecast yet/));
     expect(await notice('Not forecast yet.')).toBeInTheDocument();
   });
 
@@ -541,6 +542,6 @@ describe('PadelWeather', () => {
     fireEvent.click(screen.getByRole('button', { name: 'Try again' }));
     // The fresh outlook starts on the 16th, so the page falls back to it.
     expect(await screen.findByRole('heading', { name: 'Not a playing day' })).toBeInTheDocument();
-    expect(screen.getByRole('button', { name: /Wed 16 Dec/ })).toBeInTheDocument();
+    expect(rowDay(/16 December/)).toHaveAttribute('aria-pressed', 'true');
   });
 });

@@ -1,315 +1,210 @@
-@use "../../styles/variables" as *;
+@use '../../styles/variables' as *;
 
-.timelineContainer {
-  max-width: 1200px;
-  margin: 0 auto;
-  padding: 6em 1.5em 4em;
+.aside h2 {
+  font: inherit;
+}
+
+// Only shown where it can roll, below.
+.years {
+  display: none;
+}
+
+.track {
   position: relative;
-}
-
-// ─── Section header ────────────────────────────────────────────────
-.sectionHeader {
-  margin-bottom: 2.5em;
-}
-
-.cmdLine {
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 0.82rem;
-  color: $dim;
-  margin-bottom: 0.9em;
-  letter-spacing: 0.02em;
-}
-
-.cmdPrompt {
-  color: $accent;
-}
-
-.titleRow {
   display: flex;
-  align-items: baseline;
-  gap: 1rem;
-  flex-wrap: wrap;
+  flex-direction: column;
+  gap: 44px;
 }
 
-.indexNum {
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 0.9rem;
-  color: $accent;
-  letter-spacing: 0.1em;
-}
-
-.timelineTitle {
-  margin: 0;
-  font-family: gugi, serif;
-  font-size: clamp(2.25rem, 4.5vw, 3.5rem);
-  font-weight: 600;
-  letter-spacing: -0.025em;
-  color: $text;
-  line-height: 1.05;
-}
-
-.titleRule {
-  flex: 1;
-  min-width: 40px;
-  height: 1px;
-  background: linear-gradient(90deg, rgba(34, 211, 238, 0.33), transparent);
-  align-self: center;
-  margin: 0 0.5rem;
-}
-
-.kicker {
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 0.7rem;
-  color: $dim;
-  letter-spacing: 0.18em;
-}
-
-// ─── Timeline wrapper ─────────────────────────────────────────────
-.timeline {
-  position: relative;
-  padding-left: 28px;
-}
-
-.spine {
+.rail {
   position: absolute;
   top: 8px;
   bottom: 8px;
-  left: 7px;
+  left: -17px;
   width: 1px;
   background: $border;
 }
 
-.spineLit {
-  position: absolute;
-  top: 8px;
-  left: 7px;
+.line {
   width: 1px;
-  height: calc(100% - 16px);
-  background: linear-gradient(180deg, $accent, rgba(34, 211, 238, 0.33));
-  box-shadow: 0 0 8px rgba(34, 211, 238, 0.53);
-  // Grow via scaleY, not height: transform is composited, so the per-frame
-  // scroll updates never trigger layout.
-  transform-origin: top;
-  transform: scaleY(0);
-  transition: transform 120ms linear;
-  will-change: transform;
-  pointer-events: none;
+  height: 100%;
+  background: $accent;
 }
 
-// ─── Timeline item ────────────────────────────────────────────────
 .timelineItem {
   position: relative;
-  padding-bottom: 2.25rem;
-  opacity: 0;
-  transform: translateY(16px);
-  transition: opacity 0.6s ease-out, transform 0.6s ease-out;
-
-  &:last-child {
-    padding-bottom: 0;
-  }
-
-  &:global(.in-view) {
-    opacity: 1;
-    transform: translateY(0);
-  }
-
-  &:global(.out-of-view) {
-    opacity: 0;
-    transform: translateY(16px);
-  }
-}
-
-// `.left` / `.right` are kept for the unit test's alternation assertion;
-// visually we render everything left-aligned.
-.left,
-.right {
-  // identical layout — the design is left-only
-}
-
-// ─── Node ─────────────────────────────────────────────────────────
-.node {
-  position: absolute;
-  left: -28px;
-  top: 4px;
-  width: 16px;
-  height: 16px;
-  border-radius: 50%;
-  background: $bg;
-  border: 1.5px solid $accent;
-  box-shadow:
-    0 0 0 4px $bg,
-    0 0 12px rgba(34, 211, 238, 0.53);
-
-  .edu & {
-    border-color: $secondary;
-    box-shadow:
-      0 0 0 4px $bg,
-      0 0 12px rgba(245, 158, 11, 0.53);
-  }
-}
-
-.nodeInner {
-  position: absolute;
-  inset: 3px;
-  border-radius: 50%;
-  background: $accent;
-
-  .edu & {
-    background: $secondary;
-  }
-}
-
-// ─── Content ──────────────────────────────────────────────────────
-.content {
   display: flex;
   flex-direction: column;
-  gap: 0.25rem;
-  padding: 4px 0 0;
-}
+  gap: 6px;
 
-.metaRow {
-  display: flex;
-  align-items: center;
-  gap: 0.75rem;
-  flex-wrap: wrap;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 0.75rem;
-  margin-bottom: 0.25rem;
-}
-
-.pill {
-  display: inline-block;
-  padding: 1px 8px;
-  border-radius: 3px;
-  font-size: 0.625rem;
-  letter-spacing: 0.12em;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-weight: 500;
-}
-
-.pillWork {
-  background: rgba(34, 211, 238, 0.13);
-  color: $accent;
-}
-
-.pillEdu {
-  background: rgba(245, 158, 11, 0.13);
-  color: $secondary;
-}
-
-.period {
-  color: $dim;
-  font-size: 0.75rem;
-  letter-spacing: 0.02em;
-}
-
-.content {
   h3 {
-    margin: 0.4rem 0 0;
-    font-family: gugi, serif;
-    font-size: 1.5rem;
-    color: $text;
-    font-weight: 600;
-    letter-spacing: -0.01em;
-    line-height: 1.2;
+    font-size: 19px;
+    font-weight: 500;
   }
 
   p {
-    margin: 0.6rem 0 0;
-    font-family: 'Work Sans', sans-serif;
-    font-size: 0.95rem;
     color: $muted;
-    line-height: 1.65;
   }
 }
 
-.companyLine {
-  margin: 0.25rem 0 0;
-  font-family: 'Work Sans', sans-serif;
-  font-size: 0.95rem;
+// A stop on the rail, centred on it and on the entry's first line.
+.timelineItem::before {
+  content: '';
+  position: absolute;
+  top: 12px;
+  left: -20px;
+  width: 7px;
+  height: 7px;
+  border-radius: 50%;
+  background: $accent;
+  box-shadow: 0 0 0 4px $bg;
+}
+
+// Forced colours would paint these the same as the page.
+@media (forced-colors: active) {
+  .rail,
+  .line,
+  .timelineItem::before {
+    background: CanvasText;
+  }
+}
+
+.head {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  gap: 2px 24px;
+}
+
+.period {
   color: $muted;
-  line-height: 1.5;
+  font: 400 14px/30px var(--font-jetbrains-mono), monospace;
 }
 
-.companyAt {
-  color: $dim;
-  font-family: var(--font-jetbrains-mono), monospace;
+// The current role.
+.rail + .timelineItem .period {
+  color: $accent;
 }
 
-.companyName {
-  color: $text;
-}
+@supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
+  @media screen and (prefers-reduced-motion: no-preference) {
+    .track {
+      view-timeline-name: --track;
+    }
 
-.bullets {
-  margin: 0.55rem 0 0;
-  padding-left: 1.1rem;
-  color: $muted;
-  font-family: 'Work Sans', sans-serif;
-  font-size: 0.9rem;
-  line-height: 1.65;
+    .line {
+      transform-origin: top;
+      animation: draw linear both;
+      animation-timeline: --track;
+      animation-range: cover 22% cover 72%;
+    }
 
-  li {
-    margin-bottom: 0.25rem;
+    // Each stop lights as the line reaches it. The line covers 22% to 72%, so a stop's moment is
+    // 22% plus half its share of the way down. ponytail: shares fit these four entries; a fifth
+    // simply shows its stop from the start until it gets one.
+    .timelineItem::before {
+      animation: stop ease-out both;
+      animation-timeline: --track;
+    }
 
-    &::marker {
-      color: $dim;
+    @each $child, $at in (2: 22%, 3: 37%, 4: 49%, 5: 61%) {
+      .timelineItem:nth-child(#{$child})::before {
+        animation-range: cover $at cover ($at + 5%);
+      }
+    }
+  }
+
+  // Beside the entries, where the title sticks.
+  @media screen and (min-width: 980px) and (prefers-reduced-motion: no-preference) {
+    .experience {
+      timeline-scope: --track;
+    }
+
+    .years {
+      display: block;
+      height: 1em;
+      margin-top: 20px;
+      overflow: clip;
+      color: #5d7089;
+      font-size: 84px;
+      line-height: 1;
+    }
+
+    .reel {
+      // Its progress is how much of the list has passed the top of the year, 190px down. The
+      // timeline measures from the page's scroll padding.
+      animation: roll linear both;
+      animation-timeline: --track;
+      animation-range: exit-crossing calc(0% - #{190px - $anchor-offset}) exit-crossing calc(100% - #{190px - $anchor-offset});
+
+      > span {
+        display: block;
+      }
+    }
+  }
+
+  // Desktop: entries wipe out sideways from the rail. Nothing in them takes focus.
+  @media screen and (min-width: 769px) and (prefers-reduced-motion: no-preference) {
+    .head,
+    .timelineItem p {
+      animation: wipe ease-out both;
+      animation-timeline: view();
+      animation-range: entry 0px entry 260px;
+    }
+
+    .timelineItem p {
+      animation-range: entry 30px entry 320px;
     }
   }
 }
 
-// ─── Responsive ───────────────────────────────────────────────────
-@media (max-width: 768px) {
-  .timelineContainer {
-    padding: 4em 1.25em 3em;
+@keyframes stop {
+  from {
+    transform: scale(0);
   }
 
-  .timeline {
-    padding-left: 24px;
-  }
-
-  .spine,
-  .spineLit {
-    left: 5px;
-  }
-
-  .node {
-    left: -24px;
-    width: 14px;
-    height: 14px;
-  }
-
-  .content h3 {
-    font-size: 1.3rem;
-  }
-
-  // Match the About reveals: a gentle rise on a decelerating ease-out-expo curve
-  // reads smoother than the short ease-out under momentum scrolling. Items still
-  // stagger naturally as each crosses the threshold while scrolling. Mobile is
-  // reveal-once, so the out-of-view rule is inert; will-change keeps the fade
-  // composited and crisp on low-end devices.
-  .timelineItem {
-    transform: translateY(16px);
-    transition: opacity 0.6s cubic-bezier(0.16, 1, 0.3, 1),
-      transform 0.6s cubic-bezier(0.16, 1, 0.3, 1);
-    will-change: opacity, transform;
-
-    &:global(.out-of-view) {
-      transform: translateY(16px);
-    }
+  60% {
+    transform: scale(1.7);
   }
 }
 
-@media (max-width: 480px) {
-  .timelineContainer {
-    padding: 3em 1em 2em;
+@keyframes wipe {
+  from {
+    clip-path: inset(0 100% 0 0);
+    opacity: 0;
+    transform: translateX(-32px);
   }
 
-  .titleRule {
-    display: none;
+  to {
+    clip-path: inset(0 0 0 0);
+  }
+}
+
+@keyframes draw {
+  from {
+    transform: scaleY(0);
+  }
+}
+
+// One turn as each entry draws level. ponytail: four entries, like the stops above.
+@keyframes roll {
+  0%,
+  25% {
+    transform: none;
   }
 
-  .kicker {
-    flex-basis: 100%;
-    margin-top: 0.3rem;
+  30%,
+  49% {
+    transform: translateY(-25%);
+  }
+
+  54%,
+  73% {
+    transform: translateY(-50%);
+  }
+
+  78%,
+  100% {
+    transform: translateY(-75%);
   }
 }

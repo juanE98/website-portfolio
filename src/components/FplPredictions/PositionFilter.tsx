@@ -8,32 +8,30 @@ interface PositionFilterProps {
   onChange: (pos: Position) => void;
 }
 
-const POSITIONS: Position[] = ['ALL', 'GKP', 'DEF', 'MID', 'FWD'];
-
-const positionLabel = (p: Position): string => (p === 'ALL' ? 'All' : p);
+const POSITIONS: [Position, string][] = [
+  ['ALL', 'All'],
+  ['GKP', 'Goalkeepers'],
+  ['DEF', 'Defenders'],
+  ['MID', 'Midfielders'],
+  ['FWD', 'Forwards'],
+];
 
 export default function PositionFilter({
   position,
   onChange,
 }: PositionFilterProps) {
   return (
-    <div className={styles.positionFilter}>
-      <span className={styles.chipLabel}>POSITION</span>
-      <div className={styles.positionButtons}>
-        {POSITIONS.map((pos) => (
-          <button
-            key={pos}
-            type="button"
-            className={`${styles.positionButton} ${
-              position === pos ? styles.active : ''
-            }`}
-            onClick={() => onChange(pos)}
-            aria-pressed={position === pos}
-          >
-            {positionLabel(pos)}
-          </button>
-        ))}
-      </div>
+    <div className={`${styles.filter} enter d3`} role="group" aria-label="Position">
+      {POSITIONS.map(([value, label]) => (
+        <button
+          key={value}
+          type="button"
+          aria-pressed={position === value}
+          onClick={() => onChange(value)}
+        >
+          {label}
+        </button>
+      ))}
     </div>
   );
 }

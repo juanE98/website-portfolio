@@ -1,360 +1,296 @@
-@use "../../styles/variables" as *;
+@use '../../styles/variables' as *;
 
-$accent: #22d3ee;
-$secondary: #f59e0b;
-$panel-bg: #0a0e15;
-$text-primary: #f4f6f8;
-$text-soft: #e6edf3;
-$text-muted: #94a3b8;
-$text-dim: #64748b;
-$text-faint: #475569;
-$border-soft: #1e293b;
+$mono: var(--font-jetbrains-mono), monospace;
+$gugi: gugi, var(--font-work-sans), sans-serif;
+$dim: #8b99ac;
 
-.container {
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100vh;
-  width: 100%;
-  background-color: transparent;
-  overflow: hidden;
-}
-
-.heroGrid {
-  position: relative;
-  z-index: 2;
-  width: 100%;
-  max-width: 1440px;
-  margin: 0 auto;
-  padding: 120px 24px 80px;
+.hero {
   display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 56px;
+  grid-template-columns: minmax(0, 1fr) minmax(0, 41.5%);
+  grid-template-areas:
+    'words portrait'
+    'facts facts'
+    'down down';
+  grid-template-rows: 1fr auto auto;
+  gap: 28px 48px;
   align-items: center;
+  min-height: calc(100vh - 72px); // 72px is the header
+  padding: 24px 0 20px;
 }
 
-.textColumn {
+.words {
+  grid-area: words;
+}
+
+.away {
   display: flex;
   flex-direction: column;
+  align-items: flex-start;
 }
 
-/* Boot sequence */
-.bootSequence {
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 12px;
-  color: $text-dim;
-  line-height: 1.8;
+.boot {
+  color: $dim;
+  font: 400 13px/1.8 $mono;
 }
 
-.bootLine {
-  opacity: 0;
-  // Keyframe declared locally — referencing the global @keyframes from a
-  // CSS Module fails because css-loader scopes the animation name.
-  animation: boot-fade 600ms ease-out forwards;
+.ok {
+  color: #f59e0b;
 }
 
-@keyframes boot-fade {
-  from { opacity: 0; transform: translateX(-6px); }
-  to   { opacity: 1; transform: translateX(0); }
+.info {
+  color: $accent;
 }
 
-.bootBracket {
-  color: $text-faint;
-}
-
-.bootTag {
-  font-weight: 600;
-}
-
-/* Brand / name label */
-.brandLabel {
-  display: inline-block;
-  margin-top: 40px;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 12px;
-  letter-spacing: 0.18em;
-  text-transform: uppercase;
-  color: $text-dim;
-}
-
-/* Greeting */
-.greeting {
-  margin: 14px 0 8px;
-  font-family: gugi, serif;
-  font-size: clamp(56px, 7.5vw, 104px);
-  line-height: 0.95;
-  letter-spacing: -0.03em;
-  font-weight: 500;
-  color: $text-primary;
+.title {
+  margin-top: 26px;
+  font-family: $gugi;
+  font-weight: 400;
+  font-size: clamp(44px, 6.4vw, 84px);
+  line-height: 1.02;
+  letter-spacing: -0.02em;
 }
 
 .accentDot {
   color: $accent;
 }
 
-/* Typing line */
-.typingContainer {
-  margin-top: 16px;
-  min-height: 1.6em;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: clamp(16px, 1.6vw, 20px);
-  color: $text-muted;
-  font-weight: 400;
-}
-
-.prompt {
-  color: $accent;
-}
-
-.typedText {
-  color: $secondary;
-}
-
-.cursor {
-  color: $accent;
-  margin-left: 1px;
-  animation: blink 1s infinite;
-}
-
-@keyframes blink {
-  0%, 50% { opacity: 1; }
-  51%, 100% { opacity: 0; }
-}
-
-/* Blurb */
 .blurb {
-  max-width: 540px;
-  margin-top: 32px;
-  font-family: 'Work Sans', sans-serif;
-  font-size: 17px;
-  line-height: 1.7;
-  color: $text-muted;
+  max-width: 500px;
+  margin-top: 18px;
+  color: $soft;
+  font-size: 18px;
+  line-height: 1.6;
 }
 
-/* Buttons */
-.buttonRow {
+.actions {
   display: flex;
-  gap: 12px;
-  margin-top: 36px;
   flex-wrap: wrap;
+  align-items: center;
+  gap: 12px;
+  margin-top: 28px;
 }
 
-.btnPrimary,
-.btnGhost {
+.cmd,
+.text {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
-  padding: 14px 22px;
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 14px;
-  border-radius: 8px;
-  text-decoration: none;
-  cursor: pointer;
-  transition: transform 200ms ease, box-shadow 250ms ease,
-    background 200ms ease, border-color 200ms ease, color 200ms ease;
+  min-height: 48px;
 }
 
-.btnPrimary {
+.cmd {
+  padding: 0 22px;
+  border-radius: 6px;
+  font: 500 15px $mono;
+  transition: scale 0.15s cubic-bezier(0.2, 0, 0, 1), background-color 0.2s, border-color 0.2s;
+
+  &:hover {
+    text-decoration: none;
+  }
+
+  &:active {
+    scale: 0.96;
+  }
+}
+
+.go {
   background: $accent;
-  color: #0b1220;
-  font-weight: 600;
-  border: none;
-  box-shadow: 0 0 0 0 rgba(34, 211, 238, 0.33),
-    0 10px 30px -10px rgba(34, 211, 238, 0.53);
+  color: $bg;
 
   &:hover {
-    transform: translateY(-1px);
-    box-shadow: 0 0 0 4px rgba(34, 211, 238, 0.18),
-      0 14px 32px -10px rgba(34, 211, 238, 0.6);
+    background: #67e3f5;
+    color: $bg;
+  }
+
+  svg {
+    margin-left: 10px;
+    transition: translate 0.3s cubic-bezier(0.2, 0, 0, 1);
+  }
+
+  &:hover svg {
+    translate: 4px 0;
   }
 }
 
-.btnGhost {
-  background: transparent;
-  color: #cbd5e1;
-  font-weight: 500;
-  border: 1px solid rgba(34, 211, 238, 0.33);
+.cat {
+  border: 1px solid #2c4a57;
 
   &:hover {
-    background: rgba(34, 211, 238, 0.08);
-    border-color: rgba(34, 211, 238, 0.55);
-    color: $text-soft;
+    border-color: $accent;
+    background: rgba($accent, 0.08);
   }
 }
 
-/* Stats */
-.statRow {
-  margin-top: 56px;
-  display: flex;
-  gap: 36px;
-  flex-wrap: wrap;
+.text {
+  margin-left: 10px;
 }
 
-.stat {
-  display: flex;
-  flex-direction: column;
+.portrait {
+  grid-area: portrait;
 }
 
-.statNumber {
-  font-family: gugi, serif;
-  font-size: 28px;
-  color: $text-soft;
-  font-weight: 600;
-  letter-spacing: -0.02em;
-}
+.facts {
+  grid-area: facts;
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  list-style: none;
 
-.statLabel {
-  font-family: var(--font-jetbrains-mono), monospace;
-  font-size: 11px;
-  color: $text-dim;
-  letter-spacing: 0.12em;
-  text-transform: uppercase;
-  margin-top: 2px;
-}
+  li {
+    padding-top: 10px;
+  }
 
-/* Portrait */
-.portraitColumn {
-  display: flex;
-  justify-content: flex-end;
-  align-self: center;
-}
+  strong {
+    display: block;
+    font: 400 clamp(26px, 3vw, 36px) / 1.15 $gugi;
+  }
 
-.portraitStack {
-  position: relative;
-  aspect-ratio: 1 / 1;
-  width: 100%;
-  max-width: 720px;
-  margin-left: auto;
-
-  &:hover .portraitRing {
-    transform: rotate(8deg) scale(1.02);
+  span {
+    display: block;
+    margin-top: 6px;
+    color: $muted;
+    font: 400 13px/1.5 $mono;
   }
 }
 
-.portraitRing {
-  position: absolute;
-  inset: 0;
-  width: 100%;
-  height: 100%;
-  transform: rotate(0);
-  transition: transform 1200ms cubic-bezier(0.2, 0.7, 0.2, 1);
-  pointer-events: none;
-}
-
-.portraitPhotoWrapper {
-  position: absolute;
-  inset: 6%;
+.down {
+  grid-area: down;
+  justify-self: center;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 48px;
+  height: 48px;
   border-radius: 50%;
-  overflow: hidden;
-  border: 0.5px solid rgba(34, 211, 238, 0.4);
-  box-shadow:
-    0 0 0 1px rgba(13, 17, 23, 0.9),
-    0 0 14px rgba(34, 211, 238, 0.2),
-    0 30px 60px -20px rgba(34, 211, 238, 0.4);
-  background: radial-gradient(circle at 50% 30%, #1e293b, #0b1220);
-}
-
-.profilePhoto {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
-  object-position: center top;
-}
-
-/* Scroll arrow — kept for tests; restyled small at bottom center */
-.arrowButton {
-  position: absolute;
-  bottom: 28px;
-  left: 50%;
-  transform: translateX(-50%);
-  background: none;
-  border: none;
-  font-size: 1.6rem;
-  color: $text-dim;
-  cursor: pointer;
-  opacity: 1;
-  transition: opacity 0.3s ease-in-out, color 0.2s ease-in-out;
-  z-index: 3;
+  color: $dim;
+  transition: opacity 0.3s, visibility 0.3s, color 0.2s;
 
   &:hover {
     color: $accent;
   }
-
-  i {
-    display: inline-block;
-  }
 }
 
-.arrowButton.hidden {
+// Not while the keyboard is on it.
+.gone:not(:focus-visible) {
   opacity: 0;
-  pointer-events: none;
+  visibility: hidden;
 }
 
-/* ─── Mobile ─────────────────────────────────────────────── */
-@media (max-width: 900px) {
-  .heroGrid {
-    grid-template-columns: 1fr;
-    gap: 48px;
-    padding: 96px 28px 96px;
+@media (prefers-reduced-motion: no-preference) {
+  .boot div {
+    animation: boot 0.6s ease-out backwards;
+
+    &:nth-child(2) {
+      animation-delay: 0.14s;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 0.28s;
+    }
   }
 
-  .portraitColumn {
-    order: -1;
-    justify-content: center;
-  }
-
-  .portraitStack {
-    margin: 0 auto;
-    max-width: 440px;
-  }
-
-  .blurb {
-    max-width: none;
+  .down svg {
+    animation: nod 1.8s ease-in-out 2.4s 3;
   }
 }
 
-@media (max-width: 768px) {
-  .heroGrid {
-    padding: 80px 20px 96px;
+@supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
+  @media screen and (min-width: 980px) and (prefers-reduced-motion: no-preference) {
+    .away {
+      animation: away ease-in both;
+      animation-timeline: scroll();
+      animation-range: 80px 520px;
+    }
+
+    .sink {
+      animation: sink linear both;
+      animation-timeline: scroll();
+      animation-range: 40px 600px;
+    }
+
+    // Nor be faded while it has focus.
+    .hero:has(:focus-visible) .away {
+      animation: none;
+    }
+  }
+}
+
+@media (max-width: 979px) {
+  .hero {
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-areas:
+      'words'
+      'facts'
+      'portrait';
+    grid-template-rows: none;
     gap: 36px;
+    min-height: 0;
+    padding-top: 28px;
   }
 
-  .arrowButton {
-    transition: none;
+  .down {
+    display: none;
   }
 
-  .statRow {
-    gap: 24px;
-    margin-top: 40px;
-  }
-
-  .blurb {
-    font-size: 16px;
+  .portrait {
+    width: 100%;
+    max-width: 440px;
+    margin: 0 auto 40px;
   }
 }
 
-@media (max-width: 480px) {
-  .heroGrid {
-    padding: 72px 18px 96px;
+@media (min-width: 980px) and (max-height: 760px) {
+  .hero {
+    gap: 10px 48px;
+    padding: 8px 0 6px;
+  }
+}
+
+@media (max-width: 1100px) {
+  .cmd {
+    padding: 0 16px;
   }
 
-  .portraitStack {
-    max-width: 360px;
+  .text {
+    margin-left: 2px;
+  }
+}
+
+@media (max-width: 560px) {
+  .cmd {
+    padding: 0 15px;
   }
 
-  .buttonRow {
-    gap: 10px;
-  }
+  .facts {
+    gap: 12px;
 
-  .btnPrimary,
-  .btnGhost {
-    padding: 12px 18px;
-    font-size: 13px;
+    span {
+      font-size: 12px;
+    }
   }
+}
 
-  .arrowButton {
-    bottom: 18px;
-    font-size: 1.8rem;
+@keyframes boot {
+  from {
+    opacity: 0;
+    transform: translateX(-8px);
+  }
+}
+
+@keyframes nod {
+  50% {
+    transform: translateY(6px);
+  }
+}
+
+@keyframes away {
+  to {
+    opacity: 0;
+    transform: translateY(-56px) scale(0.96);
+  }
+}
+
+@keyframes sink {
+  to {
+    opacity: 0.25;
+    transform: translateY(72px) scale(0.97);
   }
 }

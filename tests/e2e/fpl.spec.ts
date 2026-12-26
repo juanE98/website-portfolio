@@ -13,7 +13,7 @@ test.describe('FPL Page', () => {
   });
 
   test('should display FPL Predictions heading', async ({ page }) => {
-    const heading = page.locator('h2', { hasText: 'FPL Predictions' });
+    const heading = page.getByRole('heading', { level: 1, name: 'FPL Predictions' });
     await expect(heading).toBeVisible();
   });
 
@@ -45,7 +45,7 @@ test.describe('FPL Page', () => {
   });
 
   test('should display the logo', async ({ page }) => {
-    const logo = page.locator('header img[alt="Logo"]');
+    const logo = page.locator('header').getByRole('link', { name: 'juan.espares' });
     await expect(logo).toBeVisible();
   });
 });
@@ -56,20 +56,12 @@ test.describe('FPL Page Navigation', () => {
     await page.waitForLoadState('networkidle');
   });
 
-  test('should only show Home link in header navigation', async ({ page, isMobile }) => {
-    test.skip(!!isMobile, 'Desktop navigation test');
-
-    const header = page.locator('header');
-    await expect(header).toContainText('Home');
-    await expect(header.locator('nav')).not.toContainText('Technologies');
-    await expect(header.locator('nav')).not.toContainText('About Me');
-    await expect(header.locator('nav')).not.toContainText('Experience');
+  test('should only show Home link in header navigation', async ({ page }) => {
+    await expect(page.locator('nav[aria-label="Main"] a')).toHaveText(['Home']);
   });
 
-  test('should navigate to home page when clicking Home link', async ({ page, isMobile }) => {
-    test.skip(!!isMobile, 'Desktop navigation test');
-
-    const homeLink = page.locator('header nav a', { hasText: 'Home' });
+  test('should navigate to home page when clicking Home link', async ({ page }) => {
+    const homeLink = page.locator('nav[aria-label="Main"] a', { hasText: 'Home' });
     await expect(homeLink).toBeVisible();
     await homeLink.click();
 
@@ -81,52 +73,9 @@ test.describe('FPL Page Navigation', () => {
   });
 
   test('should navigate to home page when clicking logo', async ({ page }) => {
-    const logo = page.locator('header a img[alt="Logo"]');
+    const logo = page.locator('header').getByRole('link', { name: 'juan.espares' });
     await expect(logo).toBeVisible();
     await logo.click();
-
-    await page.waitForLoadState('networkidle');
-
-    // Should be on home page
-    const homeSection = page.locator('#home');
-    await expect(homeSection).toBeVisible();
-  });
-});
-
-test.describe('FPL Page Mobile Navigation', () => {
-  test.use({ viewport: { width: 375, height: 667 } });
-
-  test.beforeEach(async ({ page }) => {
-    await page.goto('/website-portfolio/fpl');
-    await page.waitForLoadState('networkidle');
-  });
-
-  test('should have mobile menu icon visible', async ({ page }) => {
-    const menuIcon = page.locator('header i.bi-list');
-    await expect(menuIcon).toBeVisible();
-  });
-
-  test('should only show Home link in mobile menu', async ({ page }) => {
-    const menuIcon = page.locator('header i.bi-list');
-    await menuIcon.click();
-    await page.waitForTimeout(300);
-
-    const mobileMenu = page.locator('header').locator('ul').last();
-    await expect(mobileMenu).toContainText('Home');
-    await expect(mobileMenu).not.toContainText('Technologies');
-    await expect(mobileMenu).not.toContainText('About Me');
-    await expect(mobileMenu).not.toContainText('Experience');
-  });
-
-  test('should navigate to home when clicking Home in mobile menu', async ({ page }) => {
-    const menuIcon = page.locator('header i.bi-list');
-    await menuIcon.click();
-    await page.waitForTimeout(300);
-
-    // Target the mobile menu panel specifically
-    const mobilePanel = page.locator('[class*="mobileMenuPanel"]');
-    const homeLink = mobilePanel.locator('a', { hasText: 'Home' });
-    await homeLink.click();
 
     await page.waitForLoadState('networkidle');
 
@@ -166,36 +115,33 @@ test.describe('FPL Page Controls', () => {
   });
 
   test('should display upcoming gameweek label', async ({ page }) => {
-    await expect(page.getByText('Gameweek', { exact: true })).toBeVisible({ timeout: 10000 });
-    await expect(page.getByText(MOCK_GAMEWEEK.toString(), { exact: true })).toBeVisible();
+    const label = page.getByText(/^Gameweek 25, \d{4}\/\d{2}$/);
+    await expect(label).toBeVisible({ timeout: 10000 });
+    // Straight after the description.
+    await expect(page.locator('p', { hasText: 'Top predicted players' }).locator('+ p')).toHaveText(/^Gameweek 25/);
   });
 
   test('should display position filter buttons', async ({ page }) => {
-    await expect(page.locator('button', { hasText: 'All' })).toBeVisible();
-    await expect(page.locator('button', { hasText: 'GKP' })).toBeVisible();
-    await expect(page.locator('button', { hasText: 'DEF' })).toBeVisible();
-    await expect(page.locator('button', { hasText: 'MID' })).toBeVisible();
-    await expect(page.locator('button', { hasText: 'FWD' })).toBeVisible();
+    await expect(page.getByRole('group', { name: 'Position' }).getByRole('button')).toHaveText([
+      'All',
+      'Goalkeepers',
+      'Defenders',
+      'Midfielders',
+      'Forwards',
+    ]);
   });
 
   test('should filter by position when clicking position button', async ({ page }) => {
-    const midButton = page.locator('button', { hasText: 'MID' });
+    const midButton = page.getByRole('button', { name: 'Midfielders' });
 
     // Wait for gameweek label to appear
-    await expect(page.getByText('Gameweek', { exact: true })).toBeVisible({ timeout: 10000 });
+    await expect(page.getByText(/^Gameweek 25,/)).toBeVisible({ timeout: 10000 });
 
     await midButton.click();
-
-    // Wait for data to load
-    await page.waitForTimeout(500);
+    await expect(midButton).toHaveAttribute('aria-pressed', 'true');
 
     // Check that only MID players are shown (mocked response returns MID player)
-    const table = page.locator('table');
-    await expect(table).toBeVisible();
-    const positionCells = page.locator('table tbody td:nth-child(3)');
-    const count = await positionCells.count();
-    expect(count).toBeGreaterThan(0);
-    await expect(positionCells.first()).toHaveText('MID');
+    await expect(page.locator('table tbody td:nth-child(3)')).toHaveText(['MID']);
   });
 });
 
@@ -238,12 +184,8 @@ test.describe('FPL Page Data Display', () => {
 
     // Check headers
     const headers = page.locator('table thead th');
-    await expect(headers.nth(0)).toHaveText('#');
-    await expect(headers.nth(1)).toHaveText('Player');
-    await expect(headers.nth(2)).toHaveText('Pos');
-    await expect(headers.nth(3)).toHaveText('Pts');
-    await expect(headers.nth(4)).toHaveText('Haul %');
-    await expect(headers.nth(5)).toHaveText('Avail');
+    await expect(headers).toHaveText(['Rank', 'Player', 'Pos', 'Points', 'Haul chance↓']);
+    await expect(headers.nth(4)).toHaveAttribute('aria-sort', 'descending');
   });
 
   test('should display player data when API returns predictions', async ({ page }) => {
@@ -252,12 +194,24 @@ test.describe('FPL Page Data Display', () => {
     await expect(table).toBeVisible();
 
     const rows = page.locator('table tbody tr');
-    const count = await rows.count();
-    expect(count).toBe(2);
+    await expect(rows).toHaveCount(2);
 
     const firstRow = rows.first();
     await expect(firstRow.locator('td').nth(0)).toHaveText('1');
-    await expect(firstRow.locator('td').nth(1)).toHaveText('Erling Haaland');
+    await expect(firstRow.getByRole('rowheader')).toHaveText('Erling Haaland');
+  });
+
+  test('sorts from the header buttons', async ({ page }) => {
+    const player = page.getByRole('columnheader', { name: 'Player' });
+    const first = page.getByRole('rowheader').first();
+
+    await player.getByRole('button').click();
+    await expect(player).toHaveAttribute('aria-sort', 'ascending');
+    await expect(first).toHaveText('Erling Haaland');
+
+    await player.getByRole('button').press('Enter');
+    await expect(player).toHaveAttribute('aria-sort', 'descending');
+    await expect(first).toHaveText('Mohamed Salah');
   });
 
   test('should show loading skeleton initially', async ({ page }) => {
@@ -308,6 +262,99 @@ test.describe('FPL Page State Handling', () => {
   });
 });
 
+test.describe('FPL Page Players', () => {
+  const predictions = [
+    { player_name: 'Trent Alexander-Arnold', position: 'DEF', predicted_points: 12.4, haul_probability: 100, chance_of_playing: 75 },
+    { player_name: 'Gianluigi Donnarumma', position: 'GKP', predicted_points: 4.1, haul_probability: 45, chance_of_playing: 0 },
+    { player_name: 'Dominic Calvert-Lewin', position: 'FWD', predicted_points: 9.2, haul_probability: 5, chance_of_playing: 100 },
+  ];
+  const ok = (body: unknown) => ({ contentType: 'application/json', body: JSON.stringify(body) });
+
+  test.beforeEach(async ({ page }) => {
+    await page.route('**/data/fpl/latest.json', (route) => route.fulfill(ok({ gameweek: 25 })));
+  });
+
+  test('labels doubtful and unavailable players', async ({ page }) => {
+    await page.route('**/data/fpl/top-*.json', (route) => route.fulfill(ok({ gameweek: 25, predictions })));
+    await page.goto('/website-portfolio/fpl');
+
+    await expect(page.getByRole('rowheader')).toHaveText([
+      'Trent Alexander-Arnold 75% fit',
+      'Gianluigi Donnarumma Out',
+      'Dominic Calvert-Lewin',
+    ]);
+  });
+
+  test('shows the error with Retry and recovers', async ({ page }) => {
+    let failing = true;
+    await page.route('**/data/fpl/top-*.json', (route) =>
+      route.fulfill(failing ? { status: 500 } : ok({ gameweek: 25, predictions })),
+    );
+    await page.goto('/website-portfolio/fpl');
+
+    await expect(page.getByText('API error: 500')).toBeVisible();
+    await expect(page.locator('table')).toHaveCount(0);
+
+    failing = false;
+    await page.getByRole('button', { name: 'Retry' }).click();
+    await expect(page.getByRole('rowheader')).toHaveCount(3);
+  });
+
+  for (const width of [320, 375, 430]) {
+    test(`fits the table and its sort buttons at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 812 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await page.route('**/data/fpl/top-*.json', (route) => route.fulfill(ok({ gameweek: 25, predictions })));
+      await page.goto('/website-portfolio/fpl');
+      await expect(page.getByRole('rowheader')).toHaveCount(3);
+
+      // Cells have no side borders or gutters, so text that spills runs into the next column.
+      const spilled = () =>
+        page.locator('main th, main td').evaluateAll((cells) =>
+          cells.flatMap((cell) => {
+            const edge = cell.getBoundingClientRect().right + 1;
+            const walker = document.createTreeWalker(cell, NodeFilter.SHOW_TEXT);
+            const found: string[] = [];
+            for (let node = walker.nextNode(); node; node = walker.nextNode()) {
+              const text = node.textContent!.trim();
+              const range = document.createRange();
+              range.selectNodeContents(node);
+              if (text !== 'Rank' && [...range.getClientRects()].some((r) => r.right > edge)) found.push(text);
+            }
+            return found;
+          }),
+        );
+
+      // "All" is narrower than a tap target, so it takes taps 22px either side of its middle.
+      const tappable = await page.getByRole('button', { name: 'All' }).evaluate((el) => {
+        const { x, y, width, height } = el.getBoundingClientRect();
+        return [-21, 21].every((dx) => el.contains(document.elementFromPoint(x + width / 2 + dx, y + height / 2)));
+      });
+      expect(tappable).toBe(true);
+
+      // Each column in turn carries the sort arrow.
+      for (const name of ['Player', 'Pos', 'Points', 'Haul']) {
+        const button = page.locator('thead button', { hasText: name });
+        await button.click();
+        const box = (await button.boundingBox())!;
+        expect(box.width, `${name} width`).toBeGreaterThanOrEqual(44);
+        expect(box.height, `${name} height`).toBeGreaterThanOrEqual(44);
+        expect(await spilled(), `sorted by ${name}`).toEqual([]);
+        // The sort arrow must not run into the next header's label.
+        const gaps = await page.locator('thead button').evaluateAll((buttons) => {
+          const text = (el: Element) => {
+            const range = document.createRange();
+            range.selectNodeContents(el);
+            return range.getBoundingClientRect();
+          };
+          return buttons.slice(1).map((next, i) => text(next).left - text(buttons[i]).right);
+        });
+        expect(Math.min(...gaps), `header gaps sorted by ${name}`).toBeGreaterThan(2);
+      }
+    });
+  }
+});
+
 test.describe('FPL Page from Homepage', () => {
   test('should navigate to FPL page via Projects section link', async ({ page }) => {
     await page.goto('/website-portfolio/');
@@ -320,7 +367,7 @@ test.describe('FPL Page from Homepage', () => {
 
     await page.waitForLoadState('networkidle');
 
-    const heading = page.locator('h2', { hasText: 'FPL Predictions' });
+    const heading = page.getByRole('heading', { level: 1, name: 'FPL Predictions' });
     await expect(heading).toBeVisible();
   });
 });

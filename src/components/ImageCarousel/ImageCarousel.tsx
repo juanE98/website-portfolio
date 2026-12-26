@@ -1,122 +1,162 @@
 'use client';
 
-import { useState, type CSSProperties } from 'react';
+import { useRef, useState, type CSSProperties } from 'react';
+import { TECHNOLOGY_ROWS, type Technology } from './technologies';
 import styles from './ImageCarousel.module.scss';
 
-type Tech = {
-  name: string;
-  tag: string;
-  slug: string; // simpleicons.org slug, or '' if using a local asset
-  color: string; // hex without leading '#'
-  blurb: string;
-  localIcon?: string; // path to a local asset, used as fallback / preference over CDN
+const ALL = TECHNOLOGY_ROWS.flatMap((row) => row.technologies);
+
+const GLIDE = { duration: 700, easing: 'cubic-bezier(0.22, 1, 0.36, 1)' };
+
+const middle = (element: Element) => {
+  const { left, width } = element.getBoundingClientRect();
+  return left + width / 2;
 };
 
-const TECH: Tech[] = [
-  { name: 'Java',         tag: 'Backend',  slug: '',           color: 'ed8b00', blurb: 'My daily driver. Spring Boot APIs, the works.', localIcon: '/website-portfolio/assets/icons/java-cup.svg' },
-  { name: 'Spring Boot',  tag: 'Backend',  slug: 'springboot', color: '6db33f', blurb: 'REST + Security + Data JPA. Production-grade backends.' },
-  { name: 'PostgreSQL',   tag: 'Data',     slug: 'postgresql', color: '4169e1', blurb: 'Schema design, query tuning, indexes that actually help.' },
-  { name: 'AWS',          tag: 'Cloud',    slug: '',           color: 'ff9900', blurb: 'Solutions Architect Associate. Lambda, API Gateway, RDS.', localIcon: '/website-portfolio/assets/icons/21.png' },
-  { name: 'Docker',       tag: 'DevOps',   slug: 'docker',     color: '2496ed', blurb: 'Local dev parity, CI image builds, multi-stage Dockerfiles.' },
-  { name: 'Kubernetes',   tag: 'DevOps',   slug: 'kubernetes', color: '326ce5', blurb: 'Deployed .NET microservices on GKE in production.' },
-  { name: '.NET / C#',    tag: 'Backend',  slug: 'dotnet',     color: '512bd4', blurb: 'Two roles in .NET \u2014 micro and monolith flavours.' },
-  { name: 'TypeScript',   tag: 'Frontend', slug: 'typescript', color: '3178c6', blurb: 'When backend folks need a frontend that doesn\u2019t fall over.' },
-  { name: 'React',        tag: 'Frontend', slug: 'react',      color: '61dafb', blurb: 'End-to-end work on a care management system frontend.' },
-  { name: 'Angular',      tag: 'Frontend', slug: 'angular',    color: 'dd0031', blurb: 'Customer portal work at Dye & Durham.' },
-  { name: 'Python',       tag: 'Data',     slug: 'python',     color: '3776ab', blurb: 'FPL data crunching and health-analytics scripts.' },
-  { name: 'Git',          tag: 'DevOps',   slug: 'git',        color: 'f05032', blurb: 'Rebase, bisect, the lot. Trunk-based by default.' },
-  { name: 'Linux',        tag: 'DevOps',   slug: 'linux',      color: 'e6edf3', blurb: 'Comfortable in a shell. Bash scripts where it counts.' },
-  { name: 'Node.js',      tag: 'Backend',  slug: 'nodedotjs',  color: '5fa04e', blurb: 'Express reverse proxy fronting a Synology NAS. Adds the RBAC layer DSM doesn’t ship with.' },
-  { name: 'GitHub Actions', tag: 'DevOps', slug: 'githubactions', color: '2088ff', blurb: 'CI/CD for build, test, and deploy of this portfolio.' },
-  { name: 'Claude Code',  tag: 'AI',       slug: 'claude',     color: 'd97757', blurb: 'My daily AI pair-programming workflow.' },
-];
+/** A name's button in the middle copy, the one that rests in the middle of the strip. */
+const middleCopy = (track: Element, index: number) =>
+  track.children[1].children[index].firstElementChild as HTMLElement;
 
-const iconUrl = (tech: Tech) =>
-  tech.localIcon ?? `https://cdn.simpleicons.org/${tech.slug}/${tech.color}`;
+/** Glides a row until this name is in the middle of the strip. */
+function centre(name: HTMLElement, row: number, index: number) {
+  const strip = name.closest(`.${styles.marqueeMask}`)!;
+  const distance = middle(name) - middle(strip);
+  const still = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+
+  // Both layers, so they stay in step.
+  strip.querySelectorAll<HTMLElement>(`[data-row="${row}"]`).forEach((track) => {
+    // Wind the drift to where the middle copy of the name is centred. The copies look alike, so
+    // starting `distance` away from there is exactly where the row was.
+    const { left, width } = track.getBoundingClientRect();
+    const wound = ((middle(middleCopy(track, index)) - left) / width) * 3 - 1;
+    track.getAnimations().forEach((drift) => {
+      const { delay, duration } = drift.effect!.getComputedTiming();
+      // A turn later than need be: a time below zero counts as not started, and the delay is negative.
+      drift.currentTime = delay! + (1 + (row === 0 ? wound : 1 - wound)) * Number(duration);
+    });
+    const from = `translateX(${distance}px)`;
+    if (!still) track.parentElement!.animate([{ transform: from }, { transform: 'none' }], GLIDE);
+  });
+}
+
+/** Lets a centred row go: it eases back to wherever scrolling would have pushed it. */
+function release(strip: Element, row: number) {
+  strip.querySelectorAll<HTMLElement>(`[data-row="${row}"]`).forEach(({ parentElement: nudge }) => {
+    nudge!.animate([{ transform: getComputedStyle(nudge!).transform, offset: 0 }], GLIDE);
+  });
+}
+
+interface RowsProps {
+  selected: Technology;
+  /** The row standing still with the chosen name in the middle; null until one is chosen. */
+  held: number | null;
+  /** Left out for the lit copy, which is only seen. */
+  onSelect?: (technology: Technology, row: number) => void;
+}
+
+/** The rows as one layer. Two are stacked: a quiet one, and a lit one that shows only in the centre. */
+function Rows({ selected, held, onSelect }: RowsProps) {
+  return (
+    <div className={onSelect ? styles.quiet : styles.lit} aria-hidden={!onSelect || undefined}>
+      {TECHNOLOGY_ROWS.map(({ label, technologies }, row) => (
+        <div
+          key={label}
+          className={`${styles.nudge} ${row === held ? styles.held : ''}`}
+          // Tabbing through a held row moves it, so put the chosen name back on the way out.
+          onBlur={({ currentTarget, relatedTarget }) => {
+            if (row !== held || currentTarget.contains(relatedTarget)) return;
+            const index = technologies.indexOf(selected);
+            centre(middleCopy(currentTarget.firstElementChild!, index), row, index);
+          }}
+        >
+          <div className={styles.marqueeTrack} data-row={row}>
+            {/* Three copies: one in the middle, and one to show on each side of it. */}
+            {[true, false, true].map((duplicate, copy) => (
+              <ul
+                key={copy}
+                className={styles.marqueeGroup}
+                aria-label={label}
+                aria-hidden={!onSelect || duplicate || undefined}
+              >
+                {technologies.map((technology, index) => {
+                  const isSelected = technology === selected;
+                  const className = `${styles.name} ${isSelected ? styles.selected : ''}`;
+                  return (
+                    <li key={technology.name}>
+                      {onSelect ? (
+                        <button
+                          type="button"
+                          className={className}
+                          aria-pressed={isSelected}
+                          tabIndex={duplicate ? -1 : undefined}
+                          onClick={({ currentTarget, detail }) => {
+                            // The second half of a double click lands on whatever has moved there.
+                            if (detail > 1) return;
+                            centre(currentTarget, row, index);
+                            onSelect(technology, row);
+                            // Another copy ends up out of sight, so it must not keep the focus.
+                            if (duplicate && document.activeElement === currentTarget) {
+                              const track = currentTarget.closest('[data-row]')!;
+                              middleCopy(track, index).focus({ preventScroll: true });
+                            }
+                          }}
+                          // The keyboard can reach a name that has drifted out of sight.
+                          onFocus={({ currentTarget }) => {
+                            if (currentTarget.matches(':focus-visible')) centre(currentTarget, row, index);
+                          }}
+                        >
+                          {technology.name}
+                        </button>
+                      ) : (
+                        <span className={className}>{technology.name}</span>
+                      )}
+                    </li>
+                  );
+                })}
+              </ul>
+            ))}
+          </div>
+        </div>
+      ))}
+    </div>
+  );
+}
 
 export default function ImageCarousel() {
-  const [focused, setFocused] = useState<Tech>(TECH[0]);
-  const focusedIndex = TECH.findIndex((t) => t.name === focused.name);
+  const [selected, setSelected] = useState(ALL[0]);
+  const [held, setHeld] = useState<number | null>(null);
+  const strip = useRef<HTMLDivElement>(null);
+  const { name, tag, icon, color, blurb } = selected;
 
-  const renderChip = (t: Tech, key: string) => {
-    const isFocused = focused.name === t.name;
-    return (
-      <button
-        key={key}
-        type="button"
-        className={`${styles.chip} ${isFocused ? styles.chipActive : ''}`}
-        onClick={() => setFocused(t)}
-        aria-label={`Focus ${t.name}`}
-      >
-        {/* eslint-disable-next-line @next/next/no-img-element */}
-        <img
-          alt="Technology icon"
-          src={iconUrl(t)}
-          width={20}
-          height={20}
-          decoding="async"
-          className={styles.chipIcon}
-        />
-        <span className={styles.chipName}>{t.name}</span>
-        <span className={styles.chipTag}>{t.tag.toUpperCase()}</span>
-      </button>
-    );
+  const choose = (technology: Technology, row: number) => {
+    if (held !== null && held !== row) release(strip.current!, held);
+    setSelected(technology);
+    setHeld(row);
   };
 
   return (
-    <div className={styles.techSection}>
-      {/* Section header */}
-      <div className={styles.sectionHeader}>
-        <div className={styles.cmdLine}>
-          <span className={styles.cmdPrompt}>$</span> ls -la ./stack/
-        </div>
-        <div className={styles.titleRow}>
-          <span className={styles.indexNum}>02.</span>
-          <h2>Technologies</h2>
-          <span className={styles.titleRule} aria-hidden="true" />
-          <span className={styles.kicker}>THE STACK</span>
-        </div>
+    <section id="technologies" aria-label="Technologies" className={styles.technologies}>
+      <div ref={strip} className={`${styles.marqueeMask} ${held === null ? '' : styles.focused}`}>
+        <Rows selected={selected} held={held} onSelect={choose} />
+        <Rows selected={selected} held={held} />
       </div>
-
-      {/* Focus card */}
-      <div
-        className={styles.focusCard}
-        style={{ '--focus-color': `#${focused.color}` } as CSSProperties}
-      >
-        <div className={styles.focusIconTile}>
-          {/* eslint-disable-next-line @next/next/no-img-element */}
-          <img
-            alt="Technology icon"
-            src={iconUrl(focused)}
-            width={40}
-            height={40}
-            decoding="async"
-            className={styles.focusIcon}
-          />
-        </div>
-        <div className={styles.focusBody}>
-          <div className={styles.focusTag}>{focused.tag}</div>
-          <h3 className={styles.focusName}>{focused.name}</h3>
-          <p className={styles.focusBlurb}>{focused.blurb}</p>
-        </div>
-        <div className={styles.focusCounter}>
-          {String(focusedIndex + 1).padStart(2, '0')} / {String(TECH.length).padStart(2, '0')}
-        </div>
-      </div>
-
-      {/* Marquee strip */}
-      <div className={styles.marqueeMask}>
-        <div className={styles.marqueeTrack}>
-          <div className={styles.marqueeGroup}>
-            {TECH.map((t) => renderChip(t, `a-${t.name}`))}
+      <div aria-live="polite">
+        <div key={name} className={styles.card} style={{ '--brand': color } as CSSProperties}>
+          <div className={styles.icon}>
+            {/* eslint-disable-next-line @next/next/no-img-element */}
+            <img src={icon} alt="" width={36} height={36} />
           </div>
-          <div className={styles.marqueeGroup} aria-hidden="true">
-            {TECH.map((t) => renderChip(t, `b-${t.name}`))}
+          <div>
+            <p className={styles.tag}>{tag}</p>
+            <p className={styles.title}>{name}</p>
           </div>
+          <p className={styles.blurb}>{blurb}</p>
+          <span className={styles.count} aria-hidden="true">
+            {String(ALL.indexOf(selected) + 1).padStart(2, '0')} / {ALL.length}
+          </span>
         </div>
       </div>
-
-      <div className={styles.hint}>HOVER TO PAUSE &middot; CLICK A CHIP TO FOCUS</div>
-    </div>
+      <p className={styles.hint}>Select a technology to see how I use it.</p>
+    </section>
   );
 }

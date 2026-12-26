@@ -107,13 +107,12 @@ describe('the page against real backend responses', () => {
     expect(screen.getByText(/\(CC BY 4\.0\)/)).toBeInTheDocument();
     expect(screen.getByText(/Updated 16:15/)).toBeInTheDocument();
 
-    fireEvent.click(screen.getByRole('button', { name: /Mon 14 Dec/ }));
-    const calendar = screen.getByRole('dialog', { name: 'Choose a day' });
-    expect(within(calendar).getAllByRole('button')).toHaveLength(14);
-    fireEvent.click(within(calendar).getByRole('button', { name: 'Tuesday 15 December, good day' }));
+    const strip = screen.getByRole('group', { name: 'Day' });
+    expect(within(strip).getAllByRole('button')).toHaveLength(14);
+    fireEvent.click(within(strip).getByRole('button', { name: 'Tuesday 15 December, good day' }));
     expect(await screen.findByRole('heading', { name: 'Play 07:00–14:00' })).toBeInTheDocument();
     // Only the foggy glass gets a card; the rained-out hours say why when picked.
-    expect(screen.getByText('1 thing to watch')).toBeInTheDocument();
+    expect(within(screen.getByRole('region', { name: 'Things to watch' })).getAllByRole('listitem')).toHaveLength(1);
     fireEvent.click(screen.getByRole('button', { name: '14:00, CANCEL' }));
     expect(screen.getByText('82% chance of rain, up to 4.2 mm.', { exact: false })).toBeInTheDocument();
 

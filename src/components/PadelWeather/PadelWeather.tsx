@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { usePadelOutlook } from '@/hooks/usePadelOutlook';
 import { usePadelDay } from '@/hooks/usePadelDay';
 import {
+  dayLabel,
   defaultHour,
   Headline,
   headline,
@@ -37,32 +38,46 @@ function Notice({ title, children, onRetry }: { title: string; children?: React.
 const Skeleton = () => <div className={styles.skeleton} aria-hidden="true" />;
 
 interface DayPlanProps {
-  head: Headline;
-  /** Playable hours; never empty. */
+  /** Court and day; a new one resets the selection. */
+  dayKey: string;
+  when: string;
+  /** Null while the day loads. */
+  head: Headline | null;
+  /** Playable hours; empty only while the day loads. */
   hours: WeatherHour[];
   play: Outlook['playHours'] | undefined;
   isToday: boolean;
   confidence: number | null;
 }
 
-/** The hour bar and watch cards, which share a selection. Keyed by court and day to reset it. */
-function DayPlan({ head, hours, play, isToday, confidence }: DayPlanProps) {
+/**
+ * The headline, hour bar and watch cards, which share a selection. It stays mounted from one day to
+ * the next, so the bars glide between them.
+ */
+function DayPlan({ dayKey, when, head, hours, play, isToday, confidence }: DayPlanProps) {
   const [picked, setPicked] = useState<number | null>(null);
   const [lit, setLit] = useState<string | null>(null);
+  const [shownKey, setShownKey] = useState(dayKey);
+  if (shownKey !== dayKey) {
+    setShownKey(dayKey);
+    setPicked(null);
+    setLit(null);
+  }
   const flagged = watchList(hours, play);
   // Cancelled hours get no card: the bar shows them, and the selected hour says why.
   const items = flagged.filter((i) => i.look !== 'CANCEL');
   const at = (start: number | null) => hours.find((h) => minutesOf(h.start) === start);
   // A background refresh can drop the picked hour or highlighted card; both then fall away.
-  const selected = at(picked) ?? at(defaultHour(windows(hours, play))) ?? hours[0];
+  const selected: WeatherHour | undefined = at(picked) ?? at(defaultHour(windows(hours, play))) ?? hours[0];
   const highlight = items.find((i) => watchKey(i) === lit);
   // The selected hour is quoted on its own: a run's worst figures could disagree with its tiles.
-  const watch = watchList([selected], play)[0];
+  const watch = selected && watchList([selected], play)[0];
 
   return (
     <>
       <DaySummary
         headline={head}
+        when={when}
         slots={timeline(hours, isToday, play)}
         hours={hours}
         confidence={confidence}
@@ -75,7 +90,7 @@ function DayPlan({ head, hours, play, isToday, confidence }: DayPlanProps) {
         }}
       />
       {/* With only cancelled hours flagged, the list would wrongly say the day is clear. */}
-      {(items.length > 0 || flagged.length === 0) && (
+      {selected && (items.length > 0 || flagged.length === 0) && (
         <WatchList
           items={items}
           highlight={highlight}
@@ -130,114 +145,93 @@ export default function PadelWeather() {
       status = 'Loading the outlook…';
       body = <Skeleton />;
     }
-  } else if (!dayData) {
-    if (day.error) {
-      status = 'Couldn’t load this day.';
-      // A stale outlook can point at a day the API no longer serves, so refresh both.
-      body = (
-        <Notice
-          title={status}
-          onRetry={() => {
-            outlook.retry();
-            day.retry();
-          }}
-        />
-      );
-    } else {
-      status = 'Loading the day…';
-      body = <Skeleton />;
-    }
-  } else if (dayData.pending) {
+  } else if (!dayData && day.error) {
+    status = 'Couldn’t load this day.';
+    // A stale outlook can point at a day the API no longer serves, so refresh both.
+    body = (
+      <Notice
+        title={status}
+        onRetry={() => {
+          outlook.retry();
+          day.retry();
+        }}
+      />
+    );
+  } else if (dayData?.pending) {
     status = 'Not forecast yet.';
     body = <Notice title={status}>Check back soon.</Notice>;
-  } else if (hours.length === 0) {
+  } else if (dayData && hours.length === 0) {
     status = dayIndex === 0 ? 'No playing hours left today.' : 'No hours forecast for this day.';
     body = <Notice title={status} />;
   } else {
-    const head = headline(windows(hours, play));
-    status = head.text;
+    const head = dayData ? headline(windows(hours, play)) : null;
+    status = head?.text ?? 'Loading the day…';
     body = (
       <DayPlan
-        key={`${location}-${date}`}
+        dayKey={`${location}-${date}`}
+        when={`${dayIndex === 0 ? 'Today' : dayLabel(date!)} at ${current.location.name}`}
         head={head}
         hours={hours}
         play={play}
-        isToday={dayIndex === 0}
-        confidence={dayData.confidence}
+        // Without hours, every slot of today would read as already past.
+        isToday={dayData !== null && dayIndex === 0}
+        confidence={dayData?.confidence ?? null}
       />
     );
   }
 
   const locations = shown?.locations ?? [];
   const sources = shown?.sources ?? [];
-  const courtName = current?.location.name;
+  const updated = current && updatedLabel(current.updatedAt);
 
   return (
-    <section className={styles.padelWeather}>
-      <div className={styles.container}>
-        <div className={styles.commandLine}>
-          <span className={styles.prompt}>$</span> padel-weather{location && ` --court ${location}`}
-        </div>
-
-        <div className={styles.titleRow}>
-          <span className={styles.titlePrefix}>02.</span>
-          <h2 className={styles.titleHeading}>Court Weather</h2>
-          <span className={styles.titleHairline} aria-hidden="true" />
-          <span className={styles.titleKicker}>{courtName ? `${courtName.toUpperCase()} · ` : ''}BRISBANE</span>
-        </div>
-
-        {shown && (
-          <div className={styles.controls}>
-            {locations.length > 1 && (
-              <div className={styles.group} role="group" aria-label="Court">
-                <span className={styles.chipLabel}>COURT</span>
-                {locations.map((l) => (
-                  <button
-                    key={l.id}
-                    type="button"
-                    className={`${styles.toggle} ${l.id === location ? styles.active : ''}`}
-                    aria-pressed={l.id === location}
-                    onClick={() => setPicked(l.id)}
-                  >
-                    {l.name}
-                  </button>
-                ))}
-              </div>
-            )}
-            {date && (
-              <DayPicker
-                days={days.map((d) => ({ date: d.date, pending: d.pending, quality: d.quality }))}
-                selected={date}
-                onSelect={setSelected}
-              />
-            )}
+    <div className={styles.container}>
+      <div className={`${styles.titleRow} enter`}>
+        <h1 className={styles.title}>Court Weather</h1>
+        {locations.length > 1 && (
+          <div className={styles.courts} role="group" aria-label="Court">
+            {locations.map((l) => (
+              <button
+                key={l.id}
+                type="button"
+                className={`${styles.toggle} ${l.id === location ? styles.active : ''}`}
+                aria-pressed={l.id === location}
+                onClick={() => setPicked(l.id)}
+              >
+                {l.name}
+              </button>
+            ))}
           </div>
         )}
-
-        <p className={styles.srOnly} role="status">
-          {status}
-        </p>
-        <div className={styles.body}>{body}</div>
-
-        <p className={styles.attribution}>
-          {current && updatedLabel(current.updatedAt) && `${updatedLabel(current.updatedAt)} · `}
-          {sources.map((s) => (
-            <span key={s.name}>
-              {s.url ? (
-                <a href={s.url} target="_blank" rel="noopener noreferrer">
-                  {s.attribution ?? s.name}
-                </a>
-              ) : (
-                s.attribution ?? s.name
-              )}
-              {s.licence && ` (${s.licence})`}
-              {s.notice && ` ${s.notice}`}
-              {' · '}
-            </span>
-          ))}
-          Experimental guide, not an official forecast.
-        </p>
       </div>
-    </section>
+      {date && <DayPicker days={days} selected={date} onSelect={setSelected} />}
+
+      <p className={styles.srOnly} role="status">
+        {status}
+      </p>
+      {body}
+
+      {(updated || sources.length > 0) && (
+        <footer className={styles.attribution}>
+          <p>
+            {updated && `${updated}. `}
+            {sources.map((s, i) => (
+              <span key={s.name}>
+                {s.url ? (
+                  <a href={s.url} target="_blank" rel="noopener noreferrer">
+                    {s.attribution ?? s.name}
+                  </a>
+                ) : (
+                  s.attribution ?? s.name
+                )}
+                {s.licence && ` (${s.licence})`}
+                {i < sources.length - 1 ? ', ' : '.'}
+              </span>
+            ))}
+            {sources.map((s) => s.notice && <span key={s.name}> {s.notice}</span>)}
+          </p>
+        </footer>
+      )}
+    </div>
   );
 }
