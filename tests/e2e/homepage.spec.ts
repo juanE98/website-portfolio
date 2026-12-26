@@ -836,6 +836,29 @@ test.describe('Mobile scroll reveals', () => {
   });
 });
 
+test.describe('Side margins', () => {
+  // The window's width, and the space each side of the content there.
+  for (const [width, gutter] of [[390, 24], [820, 28], [1024, 35], [1440, 48], [1920, 288]]) {
+    test(`are ${gutter}px on every page at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 900 });
+      for (const path of ['', 'fpl', 'padel']) {
+        await page.goto(`/website-portfolio/${path}`);
+        // The header's row and the page's container.
+        const boxes = page.locator('header > div, main > div[class*="shell"], main[class*="container"], main div[class*="container"]');
+        const sides = await boxes.evaluateAll((els) =>
+          els.map((el) => {
+            const { left, right } = el.getBoundingClientRect();
+            const { paddingLeft, paddingRight } = getComputedStyle(el);
+            const window = document.documentElement.clientWidth;
+            return [left + parseFloat(paddingLeft), window - right + parseFloat(paddingRight)].map(Math.round);
+          })
+        );
+        expect(sides, `/${path}`).toEqual([[gutter, gutter], [gutter, gutter]]);
+      }
+    });
+  }
+});
+
 test.describe('System maps', () => {
   test('list each step in order for screen readers', async ({ page }) => {
     await page.goto('/website-portfolio/');

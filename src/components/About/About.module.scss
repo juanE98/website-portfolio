@@ -127,7 +127,7 @@ $mono: var(--font-jetbrains-mono), monospace;
 @media (min-width: 1024px) {
   .about .stage {
     display: grid;
-    grid-template-columns: auto minmax(0, 610px);
+    grid-template-columns: auto minmax(0, 680px);
     justify-content: space-between;
     gap: clamp(72px, 7vw, 104px);
   }
@@ -192,7 +192,7 @@ $mono: var(--font-jetbrains-mono), monospace;
       .stage {
         margin-top: 112px;
         // The object's lines cannot wrap, so its column widens with them and the prose gives way.
-        grid-template-columns: max-content minmax(0, 610px);
+        grid-template-columns: max-content minmax(0, 680px);
       }
 
       .wires {

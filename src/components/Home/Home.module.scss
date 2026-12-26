@@ -126,6 +126,9 @@ $dim: #8b99ac;
 
 .portrait {
   grid-area: portrait;
+  justify-self: end;
+  // No taller than leaves the facts and arrow (300px with the header and gaps) above the fold.
+  width: min(100%, max(448px, 100vh - 300px));
 }
 
 .facts {
