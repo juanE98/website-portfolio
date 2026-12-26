@@ -120,7 +120,6 @@ describe('PadelWeather', () => {
     delete process.env.NEXT_PUBLIC_WEATHER_API_URL;
     renderPage();
     expect(await notice('Court weather isn’t connected yet.')).toBeInTheDocument();
-    expect(screen.getByText('Experimental guide, not an official forecast.')).toBeInTheDocument();
     expect(global.fetch).not.toHaveBeenCalled();
   });
 

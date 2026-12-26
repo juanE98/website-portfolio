@@ -269,7 +269,7 @@ test.describe('Padel weather page', () => {
     await expect(page.getByRole('button', { name: 'Try again' })).toBeVisible();
   });
 
-  test('credits every data source and says it is experimental', async ({ page }) => {
+  test('credits every data source', async ({ page }) => {
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
 
@@ -280,7 +280,6 @@ test.describe('Padel weather page', () => {
     await expect(page.getByRole('link', { name: 'RainViewer radar' })).toBeVisible();
     await expect(page.getByText('(CC BY 4.0)', { exact: false })).toBeVisible();
     await expect(page.getByText('Experimental data, accessed through BigQuery.', { exact: false })).toBeVisible();
-    await expect(page.getByText('Experimental guide, not an official forecast.')).toBeVisible();
   });
 
   test('only links back home from the header', async ({ page }) => {

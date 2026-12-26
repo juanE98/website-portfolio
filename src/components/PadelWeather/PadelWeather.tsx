@@ -211,9 +211,8 @@ export default function PadelWeather() {
       </p>
       {body}
 
-      <footer className={styles.attribution}>
-        <p>Experimental guide, not an official forecast.</p>
-        {(updated || sources.length > 0) && (
+      {(updated || sources.length > 0) && (
+        <footer className={styles.attribution}>
           <p>
             {updated && `${updated}. `}
             {sources.map((s, i) => (
@@ -231,8 +230,8 @@ export default function PadelWeather() {
             ))}
             {sources.map((s) => s.notice && <span key={s.name}> {s.notice}</span>)}
           </p>
-        )}
-      </footer>
+        </footer>
+      )}
     </div>
   );
 }

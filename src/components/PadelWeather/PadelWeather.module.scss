@@ -544,14 +544,6 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   border-top: 1px solid $border;
   overflow-wrap: break-word;
 
-  > p:first-child {
-    color: $text;
-  }
-
-  > p + p {
-    margin-top: 6px;
-  }
-
   a {
     color: $muted;
     text-decoration: underline;
