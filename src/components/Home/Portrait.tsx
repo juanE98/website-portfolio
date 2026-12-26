@@ -1,4 +1,7 @@
+'use client';
+
 import Image from 'next/image';
+import { useScrollVisibility } from '@/hooks/useScrollVisibility';
 import styles from './Portrait.module.scss';
 
 /** The ring around the portrait: a soft glow, three dashed circles, and dots and ticks on the rim. */
@@ -35,20 +38,39 @@ function Ring() {
   );
 }
 
+const ASSETS = '/website-portfolio/assets';
+
 export default function Portrait() {
+  // Below 980px the portrait starts off screen, so the drawing and the light wait for it.
+  const ref = useScrollVisibility({ selector: `.${styles.draw}`, visibilityThreshold: 0.45 });
+  const circuit = {
+    src: `${ASSETS}/portrait-circuit.webp`,
+    width: 1000,
+    height: 1000,
+    loading: 'eager' as const,
+  };
+
   return (
-    <div className={`${styles.badge} enter d2`}>
-      <Ring />
-      <div className={styles.disc} />
-      <div className={styles.figure}>
-        <Image
-          src="/website-portfolio/assets/juan-cutout.webp"
-          alt="Juan Espares, smiling, in a navy quarter-zip jumper"
-          className={styles.portrait}
-          width={557}
-          height={1012}
-          preload
-        />
+    <div ref={ref} className={styles.stack}>
+      <div className={styles.draw}>
+        <div className={styles.orbit}>
+          <Ring />
+        </div>
+        <div className={styles.disc}>
+          <Image {...circuit} alt="" className={styles.circuit} />
+          {/* The mask turns one way and the artwork the other, so only the light moves. */}
+          <div className={styles.signal}>
+            <Image {...circuit} alt="" />
+          </div>
+          <Image
+            src={`${ASSETS}/portrait-figure.webp`}
+            alt="Juan Espares, smiling, in a navy quarter-zip jumper"
+            className={styles.figure}
+            width={1000}
+            height={1000}
+            preload
+          />
+        </div>
       </div>
     </div>
   );
