@@ -22,7 +22,7 @@
 .column {
   flex: 999 1 560px;
   min-width: 0;
-  max-width: 720px;
+  max-width: $column-width;
 }
 
 @media (min-width: 980px) and (prefers-reduced-motion: no-preference) {

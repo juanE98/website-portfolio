@@ -12,6 +12,7 @@ $border: #232d3b;
 // to 48px on laptops; the width includes it, so wide windows get up to 1344px of content.
 $gutter: clamp(24px, 3.4vw, 48px);
 $page-width: 1440px;
+$column-width: 800px; // text beside a section title
 
 // Room for the sticky header above an anchor, on screens where it sticks.
 $anchor-offset: 96px;

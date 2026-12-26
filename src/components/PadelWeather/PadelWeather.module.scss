@@ -459,7 +459,7 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 .calm {
   flex: 999 1 560px;
   min-width: 0;
-  max-width: 720px;
+  max-width: $column-width;
 }
 
 .watchList {
