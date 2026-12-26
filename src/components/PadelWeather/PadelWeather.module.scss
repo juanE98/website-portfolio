@@ -71,8 +71,8 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   display: flex;
   flex-wrap: wrap;
   align-items: center;
-  justify-content: space-between;
-  gap: 8px 32px;
+  gap: 16px 28px;
+  min-height: 110px; // room for the switch, which arrives with the data
   padding-top: 56px;
 }
 
@@ -81,24 +81,32 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   line-height: 1.2;
 }
 
+// A switch: both courts in one frame, the chosen one raised.
 .courts {
   display: flex;
-  flex-wrap: wrap;
-  gap: 0 28px;
+  gap: 4px;
+  padding: 4px;
+  border: 1px solid $border;
+  border-radius: 10px;
+  background: $bg-2;
 }
 
 .toggle {
-  min-width: 44px;
+  flex: 1;
   min-height: 44px;
+  padding: 0 18px;
   color: $muted;
+  border-radius: 6px;
+  white-space: nowrap;
 
   &:hover {
     color: $text;
   }
 
   &.active {
-    color: $text;
-    box-shadow: inset 0 -2px 0 $accent;
+    color: #fff;
+    background: #1a2331;
+    box-shadow: inset 0 0 0 1px rgba($accent, 0.55);
   }
 }
 
@@ -560,6 +568,15 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 @media (max-width: 768px) {
   .pastItem {
     display: none;
+  }
+
+  // The full width, half a thumb's reach each.
+  .courts {
+    flex: 1 1 100%;
+  }
+
+  .toggle {
+    padding: 0 8px;
   }
 
   // Rows of five: a full day reads as morning, afternoon and evening.

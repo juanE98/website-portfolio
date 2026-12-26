@@ -282,6 +282,26 @@ test.describe('Padel weather page', () => {
     await expect(page.getByText('Experimental data, accessed through BigQuery.', { exact: false })).toBeVisible();
   });
 
+  test('keeps the court switch beside the heading, or across the width of a phone', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/website-portfolio/padel');
+    const courts = page.getByRole('group', { name: 'Court' });
+    await expect(courts).toBeVisible();
+    await page.waitForTimeout(1000); // the heading's entrance
+    const box = async (target: Locator) => (await target.boundingBox())!;
+
+    await page.setViewportSize({ width: 1280, height: 800 });
+    const title = page.getByRole('heading', { name: 'Court Weather' });
+    const [heading, beside] = [await box(title), await box(courts)];
+    expect(beside.x - (heading.x + heading.width)).toBeLessThan(40);
+    expect(Math.abs(beside.y + beside.height / 2 - heading.y - heading.height / 2)).toBeLessThan(4);
+
+    await page.setViewportSize({ width: 390, height: 844 });
+    expect((await box(courts)).width).toBeCloseTo(342, 0);
+    const [gap, landers] = [await box(courts.getByRole('button').first()), await box(courts.getByRole('button').last())];
+    expect(gap.width).toBeCloseTo(landers.width, 0);
+  });
+
   test('only links back home from the header', async ({ page }) => {
     await mockApi(page);
     await page.goto('/website-portfolio/padel');
