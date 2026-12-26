@@ -13,7 +13,8 @@ export function useTallScene() {
     const check = () => {
       // Where it does not hold, `top` is auto: not a number, so never too tall.
       const bottom = parseFloat(getComputedStyle(scene).top) + scene.offsetHeight;
-      scene.parentElement!.toggleAttribute('data-tall', bottom > window.innerHeight);
+      // 1px spare: zoomed out, offsetHeight rounds up while innerHeight rounds down.
+      scene.parentElement!.toggleAttribute('data-tall', bottom > window.innerHeight + 1);
     };
     const observer = new ResizeObserver(check);
     observer.observe(scene);
