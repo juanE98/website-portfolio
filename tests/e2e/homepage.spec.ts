@@ -4,8 +4,19 @@ import { WEATHER_API_URL } from './weatherApi';
 // Opacity of every block that fades or rises in; all '1' means nothing is left hidden.
 const revealOpacities = (page: Page) =>
   page.locator('.reveal').evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
-// About, four timeline entries, two projects and their system maps, the footer links.
-const ALL_SHOWN = Array(10).fill('1');
+// Four timeline entries, two projects and their system maps, the footer links.
+const ALL_SHOWN = Array(9).fill('1');
+// Lines of the About section's object still under the cover that types them out.
+const coveredLines = (page: Page) =>
+  page.locator('#about [class*="caret"]').evaluateAll((covers) =>
+    covers
+      .filter((cover) => {
+        const { display, opacity } = getComputedStyle(cover);
+        const line = cover.parentElement!.getBoundingClientRect();
+        return display !== 'none' && opacity !== '0' && cover.getBoundingClientRect().left < line.right - 1;
+      })
+      .map((cover) => cover.parentElement!.textContent)
+  );
 // Every moving part of the section transitions that is not yet at rest, by its text.
 const unsettled = (page: Page, root = 'main') =>
   page.locator(root).evaluate((main) => {
@@ -787,6 +798,7 @@ test.describe('Mobile scroll reveals', () => {
     // Nothing stays hidden, clipped or oversized after one pass.
     await expect.poll(() => revealOpacities(page)).toEqual(ALL_SHOWN);
     await expect.poll(() => unsettled(page)).toEqual([]);
+    await expect.poll(() => coveredLines(page), { timeout: 10000 }).toEqual([]);
 
     // Jump straight back up, as a fast flick would
     await page.evaluate(() =>
@@ -796,14 +808,8 @@ test.describe('Mobile scroll reveals', () => {
     // Content must already be visible on arrival — no re-running the
     // entry animation (read state immediately; retrying assertions would
     // mask a late fade-in)
-    const state = await page
-      .locator('#about [class*="proseColumn"]')
-      .evaluate((el) => ({
-        outOfView: el.classList.contains('out-of-view'),
-        opacity: getComputedStyle(el).opacity,
-      }));
-    expect(state.outOfView).toBe(false);
-    expect(state.opacity).toBe('1');
+    expect(await coveredLines(page)).toEqual([]);
+    await expect(page.locator('#about h2')).not.toHaveClass(/out-of-view/);
   });
 
   for (const width of [320, 390]) {
@@ -824,6 +830,7 @@ test.describe('Mobile scroll reveals', () => {
 
     await expect.poll(() => revealOpacities(page)).toEqual(ALL_SHOWN);
     expect(await unsettled(page)).toEqual([]);
+    expect(await coveredLines(page)).toEqual([]);
   });
 });
 
@@ -940,13 +947,31 @@ test.describe('Desktop section transitions', () => {
     const positions = () => scenes.evaluateAll((all) => all.map((el) => getComputedStyle(el).position));
     expect(await positions()).toEqual(['sticky', 'sticky']);
 
-    const style = await page.addStyleTag({ content: '#about p { font-size: 40px !important } #projects p { font-size: 40px !important }' });
+    const style = await page.addStyleTag({
+      content: '#about p { font-size: 40px !important } #about [class*="json"] { font-size: 32px !important } #projects p { font-size: 40px !important }',
+    });
     await expect.poll(positions).toEqual(['static', 'static']);
+    // The object keeps its width, rather than running over the prose.
+    const overlap = () =>
+      page.locator('#about').evaluate((about) => {
+        const lines = [...about.querySelectorAll('[class*="caret"]')].map((c) => c.parentElement!.getBoundingClientRect().right);
+        return Math.max(0, Math.max(...lines) - about.querySelector('p')!.getBoundingClientRect().left);
+      });
+    // Text at about twice its usual size at each width.
+    const bigger = [];
+    for (const [width, object, prose] of [[1024, 27, 36], [1440, 32, 40]]) {
+      await page.setViewportSize({ width, height: 900 });
+      bigger.push(await page.addStyleTag({ content: `#about [class*="json"] { font-size: ${object}px !important } #about p { font-size: ${prose}px !important }` }));
+      expect(await overlap(), `${width}px`).toBe(0);
+      expect(await page.locator('#about').evaluate((el) => el.scrollWidth - el.clientWidth), `${width}px`).toBe(0);
+    }
     // Shown as if already played, with nothing faint or half drawn.
     expect(await unsettled(page, '#projects')).toEqual([]);
-    await expect(page.locator('#about p span').last()).toHaveCSS('color', 'rgb(182, 194, 209)');
+    expect(await coveredLines(page)).toEqual([]);
+    await expect(page.locator('#about p span').first()).toHaveCSS('color', 'rgb(182, 194, 209)');
+    await expect(page.locator('#about p span').last()).toHaveCSS('color', 'rgb(230, 237, 243)');
 
-    await style.evaluate((el) => (el as HTMLElement).remove());
+    for (const tag of [style, ...bigger]) await tag.evaluate((el) => (el as HTMLElement).remove());
     await expect.poll(positions).toEqual(['sticky', 'sticky']);
   });
 
@@ -1071,19 +1096,86 @@ test.describe('About Section', () => {
       })
     );
 
-  test('should light every word once it has been scrolled through', async ({ page }) => {
-    for (const p of await page.locator('#about p').all()) {
-      await p.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+  /** How many words are still waiting to be answered, by paragraph. */
+  const unlit = (page: Page) =>
+    page.locator('#about p').evaluateAll((all) =>
+      all.map((p) => [...p.querySelectorAll('span')].filter((w) => getComputedStyle(w).color === 'rgb(114, 127, 146)').length)
+    );
+
+  test('should light every word and type every line once it has been scrolled through', async ({ page }) => {
+    for (const part of await page.locator('#about [class*="json"], #about p').all()) {
+      await part.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
       await page.waitForTimeout(100);
     }
     await page.locator('#experience').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
-    await expect.poll(() => lit(page)).toEqual([1, 1, 1]);
+    // Where nothing holds, the parts play in their own time.
+    await expect.poll(() => lit(page), { timeout: 10000 }).toEqual([1, 1, 1]);
+    await expect.poll(() => coveredLines(page), { timeout: 10000 }).toEqual([]);
   });
 
   test('should show every word lit under reduced motion', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/website-portfolio/');
     expect(await lit(page)).toEqual([1, 1, 1]);
+    expect(await coveredLines(page)).toEqual([]);
+  });
+
+  test('should land from a link with the first paragraph lit', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Phones play it on arrival, lower down');
+    await page.setViewportSize({ width: 1440, height: 900 });
+    for (const from of ['address', 'header']) {
+      await page.goto('about:blank');
+      await page.goto(`/website-portfolio/${from === 'address' ? '#about' : ''}`);
+      await page.waitForLoadState('networkidle');
+      if (from === 'header') await page.locator('header nav a', { hasText: 'About' }).click();
+      await expect.poll(async () => (await unlit(page))[0], from).toBe(0);
+      expect((await unlit(page))[2], from).toBeGreaterThan(0);
+    }
+  });
+
+  test('should show all of it on a phone without JavaScript', async ({ browser, baseURL }) => {
+    const context = await browser.newContext({ baseURL, javaScriptEnabled: false, viewport: { width: 390, height: 844 } });
+    const page = await context.newPage();
+    await page.goto('/website-portfolio/');
+    expect(await lit(page)).toEqual([1, 1, 1]);
+    expect(await coveredLines(page)).toEqual([]);
+    await context.close();
+  });
+
+  test('should hand over to scrolling when a phone-sized window is widened', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Needs a window to resize');
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/website-portfolio/');
+    await expect(page.locator('#about [class*="wires"] path')).toHaveCount(0);
+    await page.setViewportSize({ width: 1440, height: 900 });
+    await expect(page.locator('#about [class*="wires"] path').first()).toBeAttached();
+    await expect(page.locator('#about [class*="wires"]')).toHaveCSS('display', 'block');
+    await page.locator('#experience').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    await expect.poll(() => lit(page)).toEqual([1, 1, 1]);
+    await expect.poll(() => coveredLines(page)).toEqual([]);
+  });
+
+  test('should wait, covered and unlit, until a phone scrolls to it', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/website-portfolio/');
+    await page.waitForLoadState('networkidle');
+    expect(await coveredLines(page)).toHaveLength(13);
+    expect((await lit(page))[0]).toBe(0);
+  });
+
+  test('should play at its own pace when a held window is turned part way through', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Needs a window to resize');
+    await page.setViewportSize({ width: 1180, height: 820 });
+    await page.goto('/website-portfolio/');
+    await page.waitForLoadState('networkidle');
+    await page.locator('#about').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
+    // The scroll has to reach the timeline before the turn, or there is nothing to carry over.
+    await page.waitForTimeout(500);
+    expect(await coveredLines(page)).not.toEqual([]);
+    await page.setViewportSize({ width: 820, height: 1180 });
+    await page.locator('#about p').last().evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect.poll(() => coveredLines(page), { timeout: 8000 }).toEqual([]);
+    await expect.poll(() => lit(page), { timeout: 8000 }).toEqual([1, 1, 1]);
   });
 
   for (const [width, height] of [[1024, 640], [1024, 768], [1440, 900], [1920, 1080], [2560, 1440]]) {
@@ -1092,10 +1184,12 @@ test.describe('About Section', () => {
       await page.setViewportSize({ width, height });
       await page.goto('/website-portfolio/');
       await page.waitForLoadState('networkidle');
-      // As a link to the section lands: the first paragraph can be read.
+      // As a link to the section lands: the first paragraph has lit, the last has not.
       await page.locator('#about').evaluate((el) => el.scrollIntoView({ behavior: 'instant' }));
-      await expect.poll(async () => (await lit(page))[0]).toBe(1);
+      await expect.poll(async () => (await unlit(page))[0]).toBe(0);
+      expect((await unlit(page))[2]).toBeGreaterThan(0);
       expect((await lit(page))[2]).toBe(0);
+      expect(await coveredLines(page)).not.toEqual([]);
 
       const text = page.locator('#about p');
       const scroll = (by: number) =>
@@ -1116,6 +1210,7 @@ test.describe('About Section', () => {
         y = (await text.first().boundingBox())!.y;
       }
       expect(await lit(page)).toEqual([1, 1, 1]);
+      expect(await coveredLines(page)).toEqual([]);
       expect(Math.abs(y - top)).toBeLessThan(1); // still held when the last word lit
     });
   }
