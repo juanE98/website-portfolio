@@ -182,6 +182,22 @@ test.describe('Header and Navigation', () => {
     await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
     await page.evaluate(() => window.scrollTo({ top: 200, behavior: 'instant' }));
     await expect(header).toHaveCSS('background-color', 'rgba(13, 17, 23, 0.78)');
+
+    // Nothing moves, so reduced motion gets the clear header too.
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await expect(header).toHaveCSS('background-color', 'rgba(0, 0, 0, 0)');
+    await expect(header).toHaveCSS('backdrop-filter', 'blur(0px)');
+  });
+
+  test('should only clear the header on the home page', async ({ page, isMobile }) => {
+    test.skip(!!isMobile, 'Phones have no scroll-linked header');
+
+    for (const path of ['fpl', 'padel']) {
+      await page.goto(`/website-portfolio/${path}`);
+      await expect(page.locator('header'), path).toHaveCSS('background-color', 'rgba(13, 17, 23, 0.78)');
+      await expect(page.locator('header'), path).toHaveCSS('backdrop-filter', 'blur(16px)');
+    }
   });
 
   test('should show a hero link that takes keyboard focus after scrolling', async ({ page, isMobile }) => {

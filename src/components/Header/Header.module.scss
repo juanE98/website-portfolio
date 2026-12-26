@@ -79,10 +79,25 @@
       animation-range: 0px 120px;
     }
   }
+
+  // On the home page it is also clear at the very top, so the hero's grid shows through.
+  // Nothing moves, so reduced motion gets it too.
+  @media screen and (min-width: 769px) {
+    .header:has(+ div > :global(#home)) {
+      animation: clear-top linear both;
+      animation-timeline: scroll();
+      animation-range: 0px 120px;
+    }
+  }
 }
 
-// Clear at the very top, so the hero's grid shows through.
 @keyframes hairline {
+  from {
+    box-shadow: 0 1px 0 transparent;
+  }
+}
+
+@keyframes clear-top {
   from {
     background: rgba($bg, 0);
     backdrop-filter: blur(0);
