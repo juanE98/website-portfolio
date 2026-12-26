@@ -34,6 +34,10 @@
   flex-wrap: wrap;
   gap: 0 28px;
   font-size: 15px;
+
+  @media (max-width: 560px) {
+    gap: 0 16px;
+  }
 }
 
 .link {
@@ -59,6 +63,12 @@
     background: $bg;
     backdrop-filter: none;
   }
+
+  // Nothing scrolls under it there, so on the home page it lets the hero's grid show, with no line.
+  .header:has(+ div > :global(#home)) {
+    background: transparent;
+    box-shadow: none;
+  }
 }
 
 @supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
@@ -71,8 +81,11 @@
   }
 }
 
+// Clear at the very top, so the hero's grid shows through.
 @keyframes hairline {
   from {
+    background: rgba($bg, 0);
+    backdrop-filter: blur(0);
     box-shadow: 0 1px 0 transparent;
   }
 }
