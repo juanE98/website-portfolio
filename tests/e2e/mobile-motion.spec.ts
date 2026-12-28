@@ -212,7 +212,7 @@ test.describe('Phone motion', () => {
           if (now !== block.was && top < innerHeight && bottom > 0) block.moved = true;
           block.was = now;
           const trigger = block.el.closest('.reveal, .unmask');
-          if (trigger && !trigger.classList.contains('in-view') && top < innerHeight - 130) block.late = true;
+          if (trigger && !trigger.classList.contains('in-view') && top < innerHeight - 110) block.late = true;
         }
       };
       await scroll(document.documentElement.scrollHeight, 1, sample);

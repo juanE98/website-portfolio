@@ -436,6 +436,17 @@ test.describe('FPL Page Motion', () => {
     ]);
   });
 
+  test('moves no rows on a wide screen', async ({ page }) => {
+    await page.setViewportSize({ width: 1280, height: 800 });
+    await page.goto('/website-portfolio/fpl');
+    await expect(page.getByRole('rowheader')).toHaveCount(4);
+    await page.locator('thead button', { hasText: 'Player' }).click();
+    const moving = await page.evaluate(
+      () => document.getAnimations().filter((a) => (a.effect as KeyframeEffect).target?.matches('tr')).length,
+    );
+    expect(moving).toBe(0);
+  });
+
   test('keeps the loading rows shimmering', async ({ page }) => {
     await page.route('**/data/fpl/top-*.json', () => {}); // never answers
     await page.goto('/website-portfolio/fpl');

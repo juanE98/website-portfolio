@@ -178,6 +178,17 @@ describe('useScrollVisibility', () => {
     expect(atOnce('b')).toBe(false);
   });
 
+  it('shows every block left when turning the phone brings the end on screen', () => {
+    render(<Harness />);
+    expect(shown('a')).toBe(false);
+
+    pageHeight = 768;
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
+    });
+    expect(IDS.every(shown)).toBe(true);
+  });
+
   it('shows everything on a page too short to scroll', () => {
     pageHeight = 768;
     render(<Harness />);

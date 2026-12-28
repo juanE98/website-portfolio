@@ -303,6 +303,21 @@ describe('PadelWeather', () => {
     expect(rowDay(/16 December/)).toHaveAttribute('aria-pressed', 'true');
   });
 
+  it('brings the day in from the side it was picked from', async () => {
+    renderPage();
+    await loaded();
+    const from = async (when: string) =>
+      (await screen.findByText(when)).parentElement!.style.getPropertyValue('--from');
+
+    fireEvent.click(rowDay(/16 December/));
+    expect(await from('Wed 16 Dec at Landers Pocket')).toBe('translateX(34px)');
+    fireEvent.click(rowDay(/15 December/));
+    expect(await from('Today at Landers Pocket')).toBe('translateX(-34px)');
+    // The Gap is the button on the left.
+    fireEvent.click(screen.getByRole('button', { name: 'The Gap' }));
+    expect(await from('Today at The Gap')).toBe('translateX(-34px)');
+  });
+
   it('removes it when that court fails', async () => {
     renderPage();
     await loaded();
