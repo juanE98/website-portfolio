@@ -131,7 +131,7 @@ describe('PadelWeather', () => {
     expect(summaryText()).toEqual(['Today at Landers Pocket', 'Also 19:00–20:00. Forecast confidence 84%.']);
     expect(lines()).toEqual([
       '16:00–18:00|Good to play',
-      '18:00–19:00|Take care|Gusts 31 km/h. Take care, and keep lobs low.',
+      '18:00–19:00|Take care|Gusts 31 km/h. Keep lobs low.',
       '19:00–20:00|Good to play',
     ]);
     expect(screen.getByRole('status')).toHaveTextContent('Play 16:00–18:00');
@@ -299,7 +299,7 @@ describe('PadelWeather', () => {
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook?location=the-gap`);
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook/${TODAY}?location=the-gap`);
     expect(screen.getByText('Today at The Gap')).toBeInTheDocument();
-    expect(lines()).toEqual(['07:00–08:00|Take care|Gusts 33 km/h. Take care, and keep lobs low.']);
+    expect(lines()).toEqual(['07:00–08:00|Take care|Gusts 33 km/h. Keep lobs low.']);
   });
 
   it('picks another day from the strip, with each day’s quality', async () => {

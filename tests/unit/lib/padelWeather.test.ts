@@ -319,7 +319,7 @@ describe('stretch reasons', () => {
       ['CANCEL', 'RAIN_RISK', 14, 16, '80% chance of rain, up to 4.2 mm.', ''],
       ['CANCEL', 'COURT_WET', 16, 17, 'Recent rain soaked the court.', ''],
       ['CAUTION', 'COURT_DAMP', 17, 18, 'Still drying after rain.', 'Check the court first.'],
-      ['CAUTION', 'WIND_CAUTION', 19, 20, 'Wind 14 km/h, gusts 32 km/h.', 'Take care, and keep lobs low.'],
+      ['CAUTION', 'WIND_CAUTION', 19, 20, 'Wind 14 km/h, gusts 32 km/h.', 'Keep lobs low.'],
       ['HOT', 'COMFORT_HOT', 20, 21, 'Feels like 35°C.', 'Bring extra water.'],
     ]);
   });

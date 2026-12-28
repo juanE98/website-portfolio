@@ -372,7 +372,7 @@ const REASONS: Record<string, ReasonCopy> = {
   WIND_CAUTION: {
     name: 'strong wind',
     why: (s) => windText(s, 'Gusts push the ball around.'),
-    todo: 'Take care, and keep lobs low.',
+    todo: 'Keep lobs low.',
   },
   COURT_DAMP: { name: 'court damp', why: fixed('Still drying after rain.'), todo: 'Check the court first.' },
   GLASS_RAIN: { name: 'glass damp from rain', why: fixed('Rain on the glass.'), todo: 'Wipe the glass first.' },
