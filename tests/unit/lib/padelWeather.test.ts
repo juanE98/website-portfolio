@@ -1,5 +1,6 @@
 import {
   dayLabel,
+  dayStretches,
   defaultHour,
   headline,
   lookOf,
@@ -308,6 +309,35 @@ describe('defaultHour', () => {
   });
 });
 
+describe('dayStretches', () => {
+  it('lists every hour once, in order, with the highest temperature and rain chance', () => {
+    const stretches = dayStretches([
+      hour(9, 'CAUTION', ['COURT_DAMP'], { tempC: 24, rainPct: 10 }),
+      hour(7, 'PLAY', ['WIND_OK'], { tempC: 21, rainPct: 5 }),
+      hour(8, 'PLAY', ['RADAR_CLEAR'], { tempC: 23, rainPct: 0 }),
+      hour(10, 'PLAY', ['COMFORT_HOT'], { tempC: 33, feelsLikeC: 36, rainPct: 5 }),
+      hour(11, 'CANCEL', ['RAIN_RISK'], { rainPct: 80 }),
+      hour(13, 'PLAY'),
+    ]);
+    expect(stretches.map((s) => [s.look, s.from / 60, s.to / 60, s.tempC, s.rainPct])).toEqual([
+      ['PLAY', 7, 9, 23, 5],
+      ['CAUTION', 9, 10, 24, 10],
+      ['HOT', 10, 11, 33, 5],
+      ['CANCEL', 11, 12, null, 80],
+      // A missing hour splits the day.
+      ['PLAY', 13, 14, null, null],
+    ]);
+  });
+
+  it('gives good hours no reason', () => {
+    expect(dayStretches([hour(7, 'PLAY', ['MODEL_DISAGREEMENT'])])).toMatchObject([{ title: '', why: '', todo: '' }]);
+  });
+
+  it('is empty without hours', () => {
+    expect(dayStretches([])).toEqual([]);
+  });
+});
+
 describe('watchList', () => {
   it('groups runs by verdict and main reason, with the worst numbers', () => {
     const items = watchList([
@@ -399,7 +429,7 @@ describe('hot but playable', () => {
   it('makes one card for back-to-back hot hours, with the highest feels-like', () => {
     const items = watchList([hot(12, 34), hot(13, 36), hot(14, 35), hour(15, 'PLAY'), hot(16, 34)]);
     const card = { look: 'HOT', reason: 'COMFORT_HOT', title: 'Hot', todo: 'Playable. Bring extra water.' };
-    expect(items).toEqual([
+    expect(items).toMatchObject([
       { ...card, from: 720, to: 900, why: 'Feels like 36°C.' },
       { ...card, from: 960, to: 1020, why: 'Feels like 34°C.' },
     ]);

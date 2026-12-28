@@ -338,25 +338,26 @@ export function defaultHour(ws: TimeWindow[]): number | null {
 // ---------------------------------------------------------------------------
 
 /** Worst values across a stretch of hours; null when the API gave none. */
-interface Stretch {
+interface Extremes {
   rainPct: number | null;
   rainMm: number | null;
   windKmh: number | null;
   gustKmh: number | null;
+  tempC: number | null;
   hottest: number | null;
   coldest: number | null;
 }
 
 interface ReasonCopy {
   title: string;
-  why: (s: Stretch) => string;
+  why: (s: Extremes) => string;
   todo: { CAUTION: string; CANCEL?: string; HOT?: string };
 }
 
 const fixed = (s: string) => () => s;
 
 /** The engine limits average wind and gusts separately, so show both when known. */
-const windText = (s: Stretch, fallback: string) => {
+const windText = (s: Extremes, fallback: string) => {
   const parts = [s.windKmh != null && `Wind ${s.windKmh} km/h`, s.gustKmh != null && `gusts ${s.gustKmh} km/h`].filter(Boolean);
   if (!parts.length) return fallback;
   const sentence = (parts as string[]).join(', ');
@@ -433,15 +434,22 @@ export function mainReason(hour: WeatherHour): string {
   return REASON_ORDER.find((code) => hour.reasons.includes(code)) ?? 'UNCERTAIN';
 }
 
-export interface WatchItem {
-  look: Exclude<Look, 'PLAY'>;
+/** Back-to-back hours with the same look and main reason. Good hours have no reason, so no copy. */
+export interface DayStretch {
+  look: Look;
   reason: string;
+  /** Minutes after midnight. */
   from: number;
   to: number;
   title: string;
   why: string;
   todo: string;
+  /** The highest across the stretch; null when the API gave none. */
+  tempC: number | null;
+  rainPct: number | null;
 }
+
+export type WatchItem = DayStretch & { look: Exclude<Look, 'PLAY'> };
 
 const brisbaneClock = new Intl.DateTimeFormat('en-GB', {
   timeZone: 'Australia/Brisbane',
@@ -462,22 +470,21 @@ const maxOf = (a: number | null, b: number | null) => (a == null ? b : b == null
 const minOf = (a: number | null, b: number | null) => (a == null ? b : b == null ? a : Math.min(a, b));
 const feels = (h: WeatherHour) => h.feelsLikeC ?? h.tempC;
 
-/** Every hour not shown as PLAY, grouped into back-to-back runs with the same look and reason. */
-export function watchList(hours: WeatherHour[], play?: PlayHours): WatchItem[] {
+/** The day in order: every hour, grouped into back-to-back runs with the same look and reason. */
+export function dayStretches(hours: WeatherHour[], play?: PlayHours): DayStretch[] {
   const runs: {
-    look: WatchItem['look'];
+    look: Look;
     reason: string;
     from: number;
     to: number;
-    stretch: Stretch;
+    stretch: Extremes;
     seen: Set<string>;
     /** Cautions in hot hours, which the hot card has to name. */
     beside: Set<string>;
   }[] = [];
   for (const h of playableHours(hours, play)) {
     const look = lookOf(h);
-    if (look === 'PLAY') continue;
-    const reason = look === 'HOT' ? 'COMFORT_HOT' : mainReason(h);
+    const reason = look === 'PLAY' ? '' : look === 'HOT' ? 'COMFORT_HOT' : mainReason(h);
     const start = minutesOf(h.start);
     let run = runs[runs.length - 1];
     if (!run || run.look !== look || run.reason !== reason || run.to !== start) {
@@ -486,7 +493,7 @@ export function watchList(hours: WeatherHour[], play?: PlayHours): WatchItem[] {
         reason,
         from: start,
         to: start,
-        stretch: { rainPct: null, rainMm: null, windKmh: null, gustKmh: null, hottest: null, coldest: null },
+        stretch: { rainPct: null, rainMm: null, windKmh: null, gustKmh: null, tempC: null, hottest: null, coldest: null },
         seen: new Set(),
         beside: new Set(),
       };
@@ -498,6 +505,7 @@ export function watchList(hours: WeatherHour[], play?: PlayHours): WatchItem[] {
       rainMm: maxOf(run.stretch.rainMm, h.rainMm),
       windKmh: maxOf(run.stretch.windKmh, h.windKmh),
       gustKmh: maxOf(run.stretch.gustKmh, h.gustKmh),
+      tempC: maxOf(run.stretch.tempC, h.tempC),
       hottest: maxOf(run.stretch.hottest, feels(h)),
       coldest: minOf(run.stretch.coldest, feels(h)),
     };
@@ -507,6 +515,8 @@ export function watchList(hours: WeatherHour[], play?: PlayHours): WatchItem[] {
   }
 
   return runs.map(({ look, reason, from, to, stretch, seen, beside }) => {
+    const { tempC, rainPct } = stretch;
+    if (look === 'PLAY') return { look, reason, from, to, title: '', why: '', todo: '', tempC, rainPct };
     const copy = REASONS[reason] ?? UNCERTAIN;
     // The engine raises the rain chance for these, so a card can show a low raw chance; say why.
     let extra = '';
@@ -525,6 +535,12 @@ export function watchList(hours: WeatherHour[], play?: PlayHours): WatchItem[] {
       title: copy.title,
       why: copy.why(stretch) + extra,
       todo: copy.todo[look] ?? copy.todo.CAUTION,
+      tempC,
+      rainPct,
     };
   });
 }
+
+/** The stretches not shown as PLAY. */
+export const watchList = (hours: WeatherHour[], play?: PlayHours): WatchItem[] =>
+  dayStretches(hours, play).filter((s): s is WatchItem => s.look !== 'PLAY');
