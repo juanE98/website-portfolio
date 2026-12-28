@@ -1,11 +1,10 @@
-@use "../../styles/motion" as motion;
 @use "../../styles/variables" as *;
+@use "../../styles/motion" as *;
 
 $mono: var(--font-jetbrains-mono), monospace;
 $rule: #334155; // under the header row and above the empty states
 $track: #1c2634;
 $doubt: #f2cf4a;
-$ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
 .container {
   max-width: $page-width;
@@ -300,7 +299,7 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 
-@include motion.phones-moving {
+@include phones-moving {
   .title {
     --from: translateX(-44px);
   }
