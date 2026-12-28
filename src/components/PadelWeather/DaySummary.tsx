@@ -114,8 +114,6 @@ export default function DaySummary({ headline, when, slots, hours, confidence, s
   const measureHead = useCallback((el: HTMLDivElement) => () => setHeadHeight(el.offsetHeight), []);
   const selectedStart = selected && minutesOf(selected.start);
   const withData = new Set(hours.map((h) => minutesOf(h.start)));
-  // "Play 07:00–14:00": the verdict word is coloured and the time range stays on one line.
-  const [verdictWord, range] = headline && headline.verdict !== 'CANCEL' ? headline.text.split(' ') : [];
 
   return (
     <section className={styles.summary} aria-label="Day summary">
@@ -123,12 +121,12 @@ export default function DaySummary({ headline, when, slots, hours, confidence, s
         // Keyed, so it swaps in again for each day and court.
         <div key={when} ref={measureHead} className={styles.swap}>
           <h2 className={`${styles.headline} ${LOOK_CLASS[headline.verdict]}`}>
-            {range ? (
+            <span className={styles.headWord}>{headline.word}</span>
+            {headline.range && (
               <>
-                <span className={styles.headWord}>{verdictWord}</span> <span className={styles.nowrap}>{range}</span>
+                {' '}
+                <span className={styles.nowrap}>{headline.range}</span>
               </>
-            ) : (
-              headline.text
             )}
           </h2>
           <p className={styles.sub}>
@@ -186,16 +184,16 @@ export default function DaySummary({ headline, when, slots, hours, confidence, s
 
       <div className={styles.barLegend} aria-hidden="true">
         <span>
-          <span className={`${styles.swatch} ${styles.play}`} /> Play
+          <span className={`${styles.swatch} ${styles.play}`} /> Good to play
         </span>
         <span>
-          <span className={`${styles.swatch} ${styles.hot}`} /> <Sun /> Hot, playable
+          <span className={`${styles.swatch} ${styles.hot}`} /> <Sun /> Hot but playable
         </span>
         <span>
-          <span className={`${styles.swatch} ${styles.caution}`} /> Caution
+          <span className={`${styles.swatch} ${styles.caution}`} /> Take care
         </span>
         <span>
-          <span className={`${styles.swatch} ${styles.cancel}`} /> Cancel
+          <span className={`${styles.swatch} ${styles.cancel}`} /> Avoid
         </span>
       </div>
 

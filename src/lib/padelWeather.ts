@@ -245,7 +245,7 @@ export type Look = Verdict | 'HOT';
 export const lookOf = (hour: WeatherHour): Look =>
   hour.verdict !== 'CANCEL' && hour.reasons.includes('COMFORT_HOT') ? 'HOT' : hour.verdict;
 
-const LOOK_LABELS: Record<Look, string> = { PLAY: 'Play', HOT: 'Hot, playable', CAUTION: 'Caution', CANCEL: 'Cancel' };
+const LOOK_LABELS: Record<Look, string> = { PLAY: 'Good to play', HOT: 'Hot but playable', CAUTION: 'Take care', CANCEL: 'Avoid' };
 export const lookLabel = (look: Look): string => LOOK_LABELS[look];
 
 export interface TimelineSlot {
@@ -300,13 +300,15 @@ export const span = (w: { from: number; to: number }): string => `${clock(w.from
 
 export interface Headline {
   verdict: Verdict;
-  text: string;
+  word: string;
+  /** The window the word applies to; null when there is none to play in. */
+  range: string | null;
   also: string | null;
 }
 
 /** Names the longest window to play in, or failing that the longest to take care in. */
 export function headline(ws: TimeWindow[]): Headline {
-  for (const [verdict, word] of [['PLAY', 'Play'], ['CAUTION', 'Caution']] as const) {
+  for (const [verdict, word] of [['PLAY', 'Play'], ['CAUTION', 'Take care']] as const) {
     const [longest, ...others] = ws
       .filter((w) => w.verdict === verdict)
       .sort((a, b) => b.to - b.from - (a.to - a.from) || a.from - b.from);
@@ -314,11 +316,12 @@ export function headline(ws: TimeWindow[]): Headline {
     others.sort((a, b) => a.from - b.from);
     return {
       verdict,
-      text: `${word} ${span(longest)}`,
+      word,
+      range: span(longest),
       also: others.length ? `Also ${others.map(span).join(', ')}` : null,
     };
   }
-  return { verdict: 'CANCEL', text: 'Not a playing day', also: null };
+  return { verdict: 'CANCEL', word: 'Not a playing day', range: null, also: null };
 }
 
 /**
@@ -351,7 +354,8 @@ interface Extremes {
 interface ReasonCopy {
   title: string;
   why: (s: Extremes) => string;
-  todo: { CAUTION: string; CANCEL?: string; HOT?: string };
+  /** A CANCEL stretch shows none: its label already says to avoid it. */
+  todo: string;
 }
 
 const fixed = (s: string) => () => s;
@@ -367,7 +371,7 @@ const windText = (s: Extremes, fallback: string) => {
 const UNCERTAIN: ReasonCopy = {
   title: 'Uncertain forecast',
   why: fixed('Forecasts disagree.'),
-  todo: { CAUTION: 'Check again closer to the day.' },
+  todo: 'Check again closer to the day.',
 };
 
 /**
@@ -380,48 +384,48 @@ const REASONS: Record<string, ReasonCopy> = {
   WIND_CANCEL: {
     title: 'Too windy',
     why: (s) => windText(s, 'Strong wind.'),
-    todo: { CAUTION: 'Keep lobs low.', CANCEL: 'Don’t play.' },
+    todo: 'Keep lobs low.',
   },
   COURT_WET: {
     title: 'Court wet',
     why: fixed('Recent rain soaked the court.'),
-    todo: { CAUTION: 'Check the court first.', CANCEL: 'Don’t play.' },
+    todo: 'Check the court first.',
   },
   GLASS_WET: {
     title: 'Glass wet',
     why: fixed('Condensation on the glass.'),
-    todo: { CAUTION: 'Wipe the glass first.', CANCEL: 'Don’t play.' },
+    todo: 'Wipe the glass first.',
   },
   RADAR_RAIN_INCOMING: {
     title: 'Rain on radar',
     why: fixed('Rain is heading this way.'),
-    todo: { CAUTION: 'Watch the radar.', CANCEL: 'Don’t start a game.' },
+    todo: 'Watch the radar.',
   },
   RAIN_RISK: {
     title: 'Rain',
     why: (s) =>
       s.rainPct != null ? `${s.rainPct}% chance of rain${s.rainMm ? `, up to ${s.rainMm} mm` : ''}.` : 'Rain is likely.',
-    todo: { CAUTION: 'Have a backup time.', CANCEL: 'Don’t play.' },
+    todo: 'Have a backup time.',
   },
   WIND_CAUTION: {
     title: 'Strong wind',
     why: (s) => windText(s, 'Gusts push the ball around.'),
-    todo: { CAUTION: 'Take care, and keep lobs low.' },
+    todo: 'Take care, and keep lobs low.',
   },
-  COURT_DAMP: { title: 'Court damp', why: fixed('Still drying after rain.'), todo: { CAUTION: 'Check the court first.' } },
-  GLASS_RAIN: { title: 'Glass damp from rain', why: fixed('Rain on the glass.'), todo: { CAUTION: 'Wipe the glass first.' } },
-  GLASS_FOG: { title: 'Glass may fog', why: fixed('Humid air.'), todo: { CAUTION: 'Wipe the glass first.' } },
+  COURT_DAMP: { title: 'Court damp', why: fixed('Still drying after rain.'), todo: 'Check the court first.' },
+  GLASS_RAIN: { title: 'Glass damp from rain', why: fixed('Rain on the glass.'), todo: 'Wipe the glass first.' },
+  GLASS_FOG: { title: 'Glass may fog', why: fixed('Humid air.'), todo: 'Wipe the glass first.' },
   COMFORT_HOT: {
     title: 'Hot',
     why: (s) => (s.hottest != null ? `Feels like ${s.hottest}°C.` : 'High heat on court.'),
-    todo: { CAUTION: 'Bring extra water.', HOT: 'Playable. Bring extra water.' },
+    todo: 'Bring extra water.',
   },
   COMFORT_COLD: {
     title: 'Cold',
     why: (s) => (s.coldest != null ? `Feels like ${s.coldest}°C.` : 'Chilly on court.'),
-    todo: { CAUTION: 'Warm up well.' },
+    todo: 'Warm up well.',
   },
-  WETTER_TREND: { title: 'Turning wetter', why: fixed('Forecasts are trending wetter.'), todo: { CAUTION: 'Check again later.' } },
+  WETTER_TREND: { title: 'Turning wetter', why: fixed('Forecasts are trending wetter.'), todo: 'Check again later.' },
   MODEL_DISAGREEMENT: { ...UNCERTAIN, why: fixed('Forecast models disagree.') },
   ENSEMBLE_WIDE: { ...UNCERTAIN, why: fixed('Forecasts vary widely.') },
   WEATHERNEXT_WIDE: { ...UNCERTAIN, why: fixed('Forecasts vary widely.') },
@@ -534,7 +538,7 @@ export function dayStretches(hours: WeatherHour[], play?: PlayHours): DayStretch
       to,
       title: copy.title,
       why: copy.why(stretch) + extra,
-      todo: copy.todo[look] ?? copy.todo.CAUTION,
+      todo: look === 'CANCEL' ? '' : copy.todo,
       tempC,
       rainPct,
     };

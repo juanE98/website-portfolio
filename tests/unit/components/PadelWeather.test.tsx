@@ -171,7 +171,7 @@ describe('PadelWeather', () => {
 
     fireEvent.click(hourButton('17:00, PLAY'));
     expect(hourButton('17:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
-    for (const text of ['17:00–18:00', 'Play', 'Rain5%none expected', 'Temp27°feels 29°']) {
+    for (const text of ['17:00–18:00', 'Good to play', 'Rain5%none expected', 'Temp27°feels 29°']) {
       expect(detail()).toHaveTextContent(text);
     }
   });
@@ -365,14 +365,14 @@ describe('PadelWeather', () => {
 
     fireEvent.click(hot);
     expect(detail()).toHaveClass('hot');
-    expect(within(detail()).getByText('Hot, playable')).toBeInTheDocument();
+    expect(within(detail()).getByText('Hot but playable')).toBeInTheDocument();
     expect(within(detail()).getByText('Feels like 36°C.')).toBeInTheDocument();
     expect(within(detail()).getByText('33')).toHaveClass('value', 'hot');
 
     expect(cards()).toHaveLength(1);
     const [card] = cards();
     expect(card).toHaveClass('hot');
-    expect(card).toHaveTextContent('HotHot, playable13:00–14:00Feels like 36°C. Playable. Bring extra water.');
+    expect(card).toHaveTextContent('HotHot but playable13:00–14:00Feels like 36°C. Bring extra water.');
   });
 
   it('quotes a hot hour’s own feels-like under its time, and the run’s highest on the card', async () => {
@@ -383,7 +383,7 @@ describe('PadelWeather', () => {
     renderPage();
     await screen.findByRole('heading', { name: 'Play 12:00–14:00' });
     expect(within(detail()).getByText('Feels like 36°C.')).toBeInTheDocument();
-    expect(cards()[0]).toHaveTextContent('HotHot, playable12:00–14:00Feels like 38°C.');
+    expect(cards()[0]).toHaveTextContent('HotHot but playable12:00–14:00Feels like 38°C.');
 
     fireEvent.click(hourButton('13:00, hot but playable'));
     expect(within(detail()).getByText('Feels like 38°C.')).toBeInTheDocument();
@@ -392,10 +392,10 @@ describe('PadelWeather', () => {
   it('lists HOT second in the legend, with the sun icon', async () => {
     renderPage();
     await loaded();
-    const entry = screen.getByText('Hot, playable');
+    const entry = screen.getByText('Hot but playable');
     expect(entry.querySelector('svg')).toBeInTheDocument();
     expect(entry.parentElement).toHaveAttribute('aria-hidden', 'true');
-    expect(entry.parentElement).toHaveTextContent('Play Hot, playable Caution Cancel');
+    expect(entry.parentElement).toHaveTextContent('Good to play Hot but playable Take care Avoid');
   });
 
   it('shows a hot hour with a caution as hot and playable, and names the caution', async () => {
@@ -404,20 +404,20 @@ describe('PadelWeather', () => {
     await screen.findByRole('heading', { name: 'Play 16:00–17:00' });
 
     expect(hourButton('16:00, hot but playable')).toHaveClass('hot');
-    expect(within(detail()).getByText('Hot, playable')).toBeInTheDocument();
+    expect(within(detail()).getByText('Hot but playable')).toBeInTheDocument();
     expect(within(detail()).getByText('Feels like 35°C. Also strong wind.')).toBeInTheDocument();
     const [card] = cards();
     expect(card).toHaveClass('hot');
-    expect(card).toHaveTextContent('HotHot, playable16:00–17:00Feels like 35°C. Also strong wind. Playable.');
+    expect(card).toHaveTextContent('HotHot but playable16:00–17:00Feels like 35°C. Also strong wind. Bring extra water.');
   });
 
   it('names the caution hours, and cards only those, on a mostly cancelled day', async () => {
     const wet = Array.from({ length: 14 }, (_, i) => cell(TODAY, 7 + i, 'CANCEL', ['COURT_WET']));
     todayWith([...wet, cell(TODAY, 21, 'CAUTION', ['COURT_DAMP'])]);
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'Caution 21:00–22:00' })).toHaveClass('caution');
+    expect(await screen.findByRole('heading', { name: 'Take care 21:00–22:00' })).toHaveClass('caution');
     expect(cards()).toHaveLength(1);
-    expect(cards()[0]).toHaveTextContent('Court dampCaution21:00–22:00');
+    expect(cards()[0]).toHaveTextContent('Court dampTake care21:00–22:00');
 
     // A red hour has no card, but still says why when picked.
     fireEvent.click(hourButton('07:00, CANCEL'));
@@ -455,7 +455,7 @@ describe('PadelWeather', () => {
   it('falls back to the court the API picks when it no longer has the default one', async () => {
     mockApi((url) => (url.searchParams.get('location') === 'landers-pocket' ? { status: 400, body: { error: 'unknown location' } } : api(url)));
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'Caution 07:00–08:00' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Take care 07:00–08:00' })).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook`);
     expect(screen.getByRole('button', { name: 'The Gap' })).toHaveAttribute('aria-pressed', 'true');
   });
@@ -465,7 +465,7 @@ describe('PadelWeather', () => {
     await screen.findByRole('heading', { name: 'Play 16:00–18:00' });
     fireEvent.click(screen.getByRole('button', { name: 'The Gap' }));
     expect(screen.getByRole('button', { name: 'The Gap' })).toHaveAttribute('aria-pressed', 'true');
-    expect(await screen.findByRole('heading', { name: 'Caution 07:00–08:00' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Take care 07:00–08:00' })).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook?location=the-gap`);
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook/${TODAY}?location=the-gap`);
     expect(screen.getByText(/Today at The Gap/)).toBeInTheDocument();

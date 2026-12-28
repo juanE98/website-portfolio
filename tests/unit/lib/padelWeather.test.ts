@@ -277,17 +277,17 @@ describe('windows and headline', () => {
   });
 
   it('leads with the longest play window', () => {
-    expect(headline(windows(day))).toEqual({ verdict: 'PLAY', text: 'Play 07:00–10:00', also: 'Also 11:00–12:00' });
+    expect(headline(windows(day))).toEqual({ verdict: 'PLAY', word: 'Play', range: '07:00–10:00', also: 'Also 11:00–12:00' });
   });
 
   it('names the longest caution window when nothing is clear to play', () => {
     const ws = windows([hour(7, 'CAUTION'), hour(9, 'CANCEL'), hour(12, 'CAUTION'), hour(13, 'CAUTION'), hour(20, 'CAUTION')]);
-    expect(headline(ws)).toEqual({ verdict: 'CAUTION', text: 'Caution 12:00–14:00', also: 'Also 07:00–08:00, 20:00–21:00' });
+    expect(headline(ws)).toEqual({ verdict: 'CAUTION', word: 'Take care', range: '12:00–14:00', also: 'Also 07:00–08:00, 20:00–21:00' });
   });
 
   it('falls back when nothing is playable', () => {
-    expect(headline(windows([hour(7, 'CANCEL')])).text).toBe('Not a playing day');
-    expect(headline([]).text).toBe('Not a playing day');
+    expect(headline(windows([hour(7, 'CANCEL')])).word).toBe('Not a playing day');
+    expect(headline([]).word).toBe('Not a playing day');
   });
 });
 
@@ -353,11 +353,11 @@ describe('watchList', () => {
     ]);
     expect(items.map((i) => [i.look, i.title, i.from / 60, i.to / 60, i.why, i.todo])).toEqual([
       ['CAUTION', 'Rain', 13, 14, '35% chance of rain, up to 0.4 mm.', 'Have a backup time.'],
-      ['CANCEL', 'Rain', 14, 16, '80% chance of rain, up to 4.2 mm.', 'Don’t play.'],
-      ['CANCEL', 'Court wet', 16, 17, 'Recent rain soaked the court.', 'Don’t play.'],
+      ['CANCEL', 'Rain', 14, 16, '80% chance of rain, up to 4.2 mm.', ''],
+      ['CANCEL', 'Court wet', 16, 17, 'Recent rain soaked the court.', ''],
       ['CAUTION', 'Court damp', 17, 18, 'Still drying after rain.', 'Check the court first.'],
       ['CAUTION', 'Strong wind', 19, 20, 'Wind 14 km/h, gusts 32 km/h.', 'Take care, and keep lobs low.'],
-      ['HOT', 'Hot', 20, 21, 'Feels like 35°C.', 'Playable. Bring extra water.'],
+      ['HOT', 'Hot', 20, 21, 'Feels like 35°C.', 'Bring extra water.'],
     ]);
   });
 
@@ -384,7 +384,7 @@ describe('watchList', () => {
 
   it('shows wet glass under its own title, ahead of caution-level reasons', () => {
     const [card] = watchList([hour(7, 'CANCEL', ['RAIN_RISK', 'COURT_DAMP', 'WIND_OK', 'GLASS_WET'], { rainPct: 35 })]);
-    expect(card).toMatchObject({ title: 'Glass wet', why: 'Condensation on the glass.', todo: 'Don’t play.' });
+    expect(card).toMatchObject({ title: 'Glass wet', why: 'Condensation on the glass.', todo: '' });
   });
 
   it('uses plain text when the numbers are missing', () => {
@@ -428,7 +428,7 @@ describe('hot but playable', () => {
 
   it('makes one card for back-to-back hot hours, with the highest feels-like', () => {
     const items = watchList([hot(12, 34), hot(13, 36), hot(14, 35), hour(15, 'PLAY'), hot(16, 34)]);
-    const card = { look: 'HOT', reason: 'COMFORT_HOT', title: 'Hot', todo: 'Playable. Bring extra water.' };
+    const card = { look: 'HOT', reason: 'COMFORT_HOT', title: 'Hot', todo: 'Bring extra water.' };
     expect(items).toMatchObject([
       { ...card, from: 720, to: 900, why: 'Feels like 36°C.' },
       { ...card, from: 960, to: 1020, why: 'Feels like 34°C.' },
@@ -443,7 +443,7 @@ describe('hot but playable', () => {
 
   it('names a caution beside the heat', () => {
     const [card] = watchList([hour(12, 'CAUTION', ['WIND_CAUTION', 'COMFORT_HOT'], { feelsLikeC: 36 })]);
-    expect(card).toMatchObject({ look: 'HOT', title: 'Hot', why: 'Feels like 36°C. Also strong wind.', todo: 'Playable. Bring extra water.' });
+    expect(card).toMatchObject({ look: 'HOT', title: 'Hot', why: 'Feels like 36°C. Also strong wind.', todo: 'Bring extra water.' });
   });
 
   it('calls a rain caution beside the heat a risk, not rain', () => {
@@ -472,7 +472,7 @@ describe('hot but playable', () => {
 
   it('counts hot hours as play, in the headline and the first hour shown', () => {
     const ws = windows([hour(12, 'PLAY'), hot(13), hour(14, 'PLAY')]);
-    expect(headline(ws)).toEqual({ verdict: 'PLAY', text: 'Play 12:00–15:00', also: null });
+    expect(headline(ws)).toEqual({ verdict: 'PLAY', word: 'Play', range: '12:00–15:00', also: null });
     expect(defaultHour(ws)).toBe(720);
   });
 });
@@ -488,7 +488,7 @@ describe('a hot day is not a cancel day', () => {
   it('has no cancelled hour and says when to play, cautions or not', () => {
     const hours = PLAY_STARTS.map(hotHour);
     expect(timeline(hours, false).map((s) => s.look)).toEqual(Array(15).fill('HOT'));
-    expect(headline(windows(hours))).toEqual({ verdict: 'PLAY', text: 'Play 07:00–22:00', also: null });
+    expect(headline(windows(hours))).toEqual({ verdict: 'PLAY', word: 'Play', range: '07:00–22:00', also: null });
   });
 
   it('turns red only for the hour rain cancels, and says rain', () => {
@@ -497,7 +497,7 @@ describe('a hot day is not a cancel day', () => {
     );
     expect(timeline(hours, false).filter((s) => s.look === 'CANCEL').map((s) => s.start)).toEqual([14 * 60]);
     expect(watchList(hours).filter((i) => i.look === 'CANCEL')).toMatchObject([{ title: 'Rain', from: 840, to: 900 }]);
-    expect(headline(windows(hours))).toEqual({ verdict: 'PLAY', text: 'Play 07:00–14:00', also: 'Also 15:00–22:00' });
+    expect(headline(windows(hours))).toEqual({ verdict: 'PLAY', word: 'Play', range: '07:00–14:00', also: 'Also 15:00–22:00' });
   });
 });
 

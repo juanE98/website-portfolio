@@ -169,7 +169,7 @@ export default function PadelWeather() {
     body = <Notice title={status} />;
   } else {
     const head = dayData ? headline(windows(hours, play)) : null;
-    status = head?.text ?? 'Loading the day…';
+    status = head ? [head.word, head.range].filter(Boolean).join(' ') : 'Loading the day…';
     body = (
       <DayPlan
         dayKey={`${location}-${date}`}
