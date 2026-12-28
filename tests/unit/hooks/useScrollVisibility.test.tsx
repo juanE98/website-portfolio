@@ -190,6 +190,8 @@ describe('useScrollVisibility', () => {
         <Harness />
       </StrictMode>
     );
+    expect(seen().observe).toHaveBeenCalledWith(item('a'));
+    expect(seen().disconnect).not.toHaveBeenCalled();
     fire(seen(), [entryFor(item('a'))]);
     expect(shown('a')).toBe(true);
   });

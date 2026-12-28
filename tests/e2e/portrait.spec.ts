@@ -79,8 +79,8 @@ test.describe('Portrait', () => {
     await page.waitForLoadState('networkidle');
     await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
     await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
-    await inMiddle(page);
 
+    // Only its top edge is on screen here, too little to start it: the end of the page did.
     await expect(circuit(page)).toHaveCSS('opacity', '0.72');
     await expect(figure(page)).toHaveCSS('opacity', '1');
   });
