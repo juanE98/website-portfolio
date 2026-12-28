@@ -266,6 +266,55 @@ describe('PadelWeather', () => {
     expect(await screen.findByRole('heading', { name: 'Not a playing day' })).toBeInTheDocument();
   });
 
+  /** Holds every request from now on; call the result to answer them. */
+  function holdApi(handler: Handler = api) {
+    const waiting: (() => void)[] = [];
+    global.fetch = jest.fn(
+      (input: string) =>
+        new Promise((resolve) => {
+          waiting.push(() => {
+            const { status, body } = handler(new URL(input));
+            resolve({ ok: status < 400, status, json: () => Promise.resolve(body) });
+          });
+        }),
+    ) as jest.Mock;
+    return () => waiting.splice(0).forEach((answer) => answer());
+  }
+
+  it('keeps the calendar, marked busy, while another court loads', async () => {
+    renderPage();
+    await loaded();
+    const calendar = dayRow().parentElement!;
+    const release = holdApi();
+    fireEvent.click(screen.getByRole('button', { name: 'The Gap' }));
+
+    expect(dayRow()).toBeInTheDocument();
+    expect(calendar).toHaveAttribute('aria-busy', 'true');
+    expect(screen.getByRole('status')).toHaveTextContent('Loading the outlook…');
+    expect(summarySection()).toHaveTextContent('');
+    // The day is asked for alongside the outlook.
+    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook/${TODAY}?location=the-gap`);
+    // A day tapped now is still the one shown when the court arrives.
+    fireEvent.click(rowDay(/16 December/));
+
+    await act(async () => release());
+    expect(await screen.findByText('Wed 16 Dec at The Gap')).toBeInTheDocument();
+    expect(calendar).toHaveAttribute('aria-busy', 'false');
+    expect(rowDay(/16 December/)).toHaveAttribute('aria-pressed', 'true');
+  });
+
+  it('removes it when that court fails', async () => {
+    renderPage();
+    await loaded();
+    const release = holdApi(() => ({ status: 503, body: { error: 'outlook not ready' } }));
+    fireEvent.click(screen.getByRole('button', { name: 'The Gap' }));
+    expect(dayRow()).toBeInTheDocument();
+
+    await act(async () => release());
+    expect(await notice('The outlook is being prepared.')).toBeInTheDocument();
+    expect(screen.queryByRole('group', { name: 'Day' })).not.toBeInTheDocument();
+  });
+
   it('says when today has no playing hours left', async () => {
     mockApi((url) => {
       const location = url.searchParams.get('location') ?? 'the-gap';

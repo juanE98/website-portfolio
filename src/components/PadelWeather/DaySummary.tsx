@@ -1,4 +1,4 @@
-import { useCallback, useState } from 'react';
+import { type CSSProperties, useCallback, useState } from 'react';
 import { DayStretch, Headline, lookLabel, span } from '@/lib/padelWeather';
 import styles from './PadelWeather.module.scss';
 
@@ -9,18 +9,20 @@ interface DaySummaryProps {
   when: string;
   stretches: DayStretch[];
   confidence: number | null;
+  /** The side the day or court was picked from: -1 left, 1 right, 0 neither. */
+  way: number;
 }
 
 const LOOK_CLASS = { PLAY: styles.play, HOT: styles.hot, CAUTION: styles.caution, CANCEL: styles.cancel };
 
-function Stretch({ look, reason, from, to, why, todo, tempC, rainPct }: DayStretch) {
+function Stretch({ look, reason, from, to, why, todo, tempC, rainPct, i }: DayStretch & { i: number }) {
   const note = [why, todo].filter(Boolean).join(' ');
   // A rain line's reason already gives the chance.
   const rain = rainPct !== null && reason !== 'RAIN_RISK' && `${rainPct}% rain`;
   const facts = [tempC !== null && `Up to ${tempC}°`, rain].filter(Boolean).join(', ');
 
   return (
-    <li className={`${styles.stretch} ${LOOK_CLASS[look]}`}>
+    <li className={`${styles.stretch} ${LOOK_CLASS[look]}`} style={{ '--i': i } as CSSProperties}>
       <span className={styles.time}>{span({ from, to })}</span>
       <span className={styles.label}>{lookLabel(look)}</span>
       {note && <span className={styles.note}>{note}</span>}
@@ -29,7 +31,7 @@ function Stretch({ look, reason, from, to, why, todo, tempC, rainPct }: DayStret
   );
 }
 
-export default function DaySummary({ headline, when, stretches, confidence }: DaySummaryProps) {
+export default function DaySummary({ headline, when, stretches, confidence, way }: DaySummaryProps) {
   // Measured as a day leaves, so the placeholder for the next one is the same height.
   const [height, setHeight] = useState<number>();
   const measure = useCallback((el: HTMLDivElement) => () => setHeight(el.offsetHeight), []);
@@ -42,7 +44,12 @@ export default function DaySummary({ headline, when, stretches, confidence }: Da
     <section className={styles.summary} aria-label="Day summary">
       {headline ? (
         // Keyed, so it swaps in again for each day and court.
-        <div key={when} ref={measure} className={styles.swap}>
+        <div
+          key={when}
+          ref={measure}
+          className={styles.swap}
+          style={way ? ({ '--from': `translateX(${34 * way}px)` } as CSSProperties) : undefined}
+        >
           <p className={styles.sub}>{when}</p>
           <h2 className={`${styles.headline} ${LOOK_CLASS[headline.verdict]}`}>
             <span className={styles.headWord}>{headline.word}</span>
@@ -55,8 +62,9 @@ export default function DaySummary({ headline, when, stretches, confidence }: Da
           </h2>
           {extra && <p className={styles.sub}>{extra}</p>}
           <ol className={styles.stretches} aria-label="The day in order">
-            {stretches.map((s) => (
-              <Stretch key={s.from} {...s} />
+            {stretches.map((s, i) => (
+              // The three lines above come first.
+              <Stretch key={s.from} {...s} i={i + 3} />
             ))}
           </ol>
         </div>

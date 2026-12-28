@@ -3,6 +3,9 @@
 import { useState } from 'react';
 import { usePadelOutlook } from '@/hooks/usePadelOutlook';
 import { usePadelDay } from '@/hooks/usePadelDay';
+import { useGlidingMark } from '@/hooks/useGlidingMark';
+import { useScrollVisibility } from '@/hooks/useScrollVisibility';
+import type { WeatherSource } from '@/types/padelWeather';
 import {
   dayLabel,
   dayStretches,
@@ -31,6 +34,32 @@ function Notice({ title, children, onRetry }: { title: string; children?: React.
 
 const Skeleton = () => <div className={styles.skeleton} aria-hidden="true" />;
 
+// Its own component, as it mounts with the data and the hook only finds what exists when it mounts.
+function Attribution({ updated, sources }: { updated: string | null; sources: WeatherSource[] }) {
+  const ref = useScrollVisibility();
+  return (
+    <footer ref={ref} className={styles.attribution}>
+      <p className="reveal">
+        {updated && `${updated}. `}
+        {sources.map((s, i) => (
+          <span key={s.name}>
+            {s.url ? (
+              <a href={s.url} target="_blank" rel="noopener noreferrer">
+                {s.attribution ?? s.name}
+              </a>
+            ) : (
+              s.attribution ?? s.name
+            )}
+            {s.licence && ` (${s.licence})`}
+            {i < sources.length - 1 ? ', ' : '.'}
+          </span>
+        ))}
+        {sources.map((s) => s.notice && <span key={s.name}> {s.notice}</span>)}
+      </p>
+    </footer>
+  );
+}
+
 /** The court shown first. The API still owns the court list. */
 const DEFAULT_COURT = 'landers-pocket';
 
@@ -45,10 +74,20 @@ export default function PadelWeather() {
   const shown = outlook.outlook;
   const current = shown && (picked === null || shown.location.id === picked) ? shown : null;
   const location = current?.location.id ?? picked;
-  const days = current?.days ?? [];
+  // The calendar stays while another court loads, marked busy as its ratings are the last court's.
+  const days = (current ?? (outlook.error ? null : shown))?.days ?? [];
+  const busy = !current && days.length > 0;
+  const locations = shown?.locations ?? [];
   // Fall back to today when nothing is chosen yet, or the choice left the horizon overnight.
   const date = days.find((d) => d.date === selected)?.date ?? days[0]?.date ?? null;
   const dayIndex = days.findIndex((d) => d.date === date);
+  // The side the day's lines come from: nothing unless a tap led to this day and court.
+  const [tap, setTap] = useState({ at: '', way: 0 });
+  const tapped = (toDate: string | null, toCourt: string | null, by: number) => {
+    if (by) setTap({ at: `${toDate} ${toCourt}`, way: Math.sign(by) });
+  };
+  const way = tap.at === `${date} ${location}` ? tap.way : 0;
+  const courts = useGlidingMark(500);
   const day = usePadelDay(location, date);
   const dayData = day.day && day.day.date === date ? day.day : null;
 
@@ -73,7 +112,8 @@ export default function PadelWeather() {
       );
     } else {
       status = 'Loading the outlook…';
-      body = <Skeleton />;
+      // With the calendar up, the summary's placeholder holds the last day's height.
+      body = busy ? <DaySummary headline={null} when="" stretches={[]} confidence={null} way={0} /> : <Skeleton />;
     }
   } else if (!dayData && day.error) {
     status = 'Couldn’t load this day.';
@@ -102,11 +142,11 @@ export default function PadelWeather() {
         headline={head}
         stretches={dayStretches(hours, play)}
         confidence={dayData?.confidence ?? null}
+        way={way}
       />
     );
   }
 
-  const locations = shown?.locations ?? [];
   const sources = shown?.sources ?? [];
   const updated = current && updatedLabel(current.updatedAt);
 
@@ -115,14 +155,17 @@ export default function PadelWeather() {
       <div className={`${styles.titleRow} enter`}>
         <h1 className={styles.title}>Court Weather</h1>
         {locations.length > 1 && (
-          <div className={styles.courts} role="group" aria-label="Court">
-            {locations.map((l) => (
+          <div ref={courts} className={styles.courts} role="group" aria-label="Court">
+            {locations.map((l, i) => (
               <button
                 key={l.id}
                 type="button"
                 className={`${styles.toggle} ${l.id === location ? styles.active : ''}`}
                 aria-pressed={l.id === location}
-                onClick={() => setPicked(l.id)}
+                onClick={() => {
+                  setPicked(l.id);
+                  tapped(date, l.id, i - locations.findIndex((c) => c.id === location));
+                }}
               >
                 {l.name}
               </button>
@@ -130,34 +173,24 @@ export default function PadelWeather() {
           </div>
         )}
       </div>
-      {date && <DayPicker days={days} selected={date} onSelect={setSelected} />}
+      {date && (
+        <DayPicker
+          days={days}
+          selected={date}
+          busy={busy}
+          onSelect={(next) => {
+            setSelected(next);
+            tapped(next, location, days.findIndex((d) => d.date === next) - dayIndex);
+          }}
+        />
+      )}
 
       <p className={styles.srOnly} role="status">
         {status}
       </p>
       {body}
 
-      {(updated || sources.length > 0) && (
-        <footer className={styles.attribution}>
-          <p>
-            {updated && `${updated}. `}
-            {sources.map((s, i) => (
-              <span key={s.name}>
-                {s.url ? (
-                  <a href={s.url} target="_blank" rel="noopener noreferrer">
-                    {s.attribution ?? s.name}
-                  </a>
-                ) : (
-                  s.attribution ?? s.name
-                )}
-                {s.licence && ` (${s.licence})`}
-                {i < sources.length - 1 ? ', ' : '.'}
-              </span>
-            ))}
-            {sources.map((s) => s.notice && <span key={s.name}> {s.notice}</span>)}
-          </p>
-        </footer>
-      )}
+      {(updated || sources.length > 0) && <Attribution updated={updated || null} sources={sources} />}
     </div>
   );
 }
