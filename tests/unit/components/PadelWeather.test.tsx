@@ -48,10 +48,10 @@ const cell = (date: string, h: number, verdict: string, reasons: string[] = [], 
   ...extra,
 });
 
-/** Today at The Gap starts at 16:00 because earlier hours have passed. */
+/** Today at Landers Pocket starts at 16:00 because earlier hours have passed. */
 function dayFor(location: string, date: string) {
   let hours;
-  if (location === 'landers-pocket') hours = [cell(date, 7, 'CAUTION', ['WIND_CAUTION'], { gustKmh: 33 })];
+  if (location === 'the-gap') hours = [cell(date, 7, 'CAUTION', ['WIND_CAUTION'], { gustKmh: 33 })];
   else if (date === TODAY)
     hours = [cell(date, 16, 'PLAY'), cell(date, 17, 'PLAY'), cell(date, 18, 'CAUTION', ['WIND_CAUTION'], { gustKmh: 31 }), cell(date, 19, 'PLAY')];
   else hours = [cell(date, 7, 'CANCEL', ['RAIN_RISK'], { rainPct: 80, rainMm: 3.1 })];
@@ -126,15 +126,14 @@ describe('PadelWeather', () => {
   it('shows today: the best window, past hours, things to watch and sources', async () => {
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Play 16:00–18:00' })).toBeInTheDocument();
-    // The first request lets the API pick the court; the day request uses the one it named.
-    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook`);
-    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook/${TODAY}?location=the-gap`);
+    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook?location=landers-pocket`);
+    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook/${TODAY}?location=landers-pocket`);
     expect(screen.getByText('Also 19:00–20:00')).toBeInTheDocument();
     expect(screen.getByText('07:00, already past')).toBeInTheDocument();
     expect(screen.getByText('16:00, PLAY')).toBeInTheDocument();
     expect(screen.getByText('20:00, no forecast')).toBeInTheDocument();
     expect(cards()).toHaveLength(1);
-    expect(screen.getByText(/Today at The Gap/)).toBeInTheDocument();
+    expect(screen.getByText(/Today at Landers Pocket/)).toBeInTheDocument();
     expect(screen.getByRole('heading', { name: 'Strong wind' })).toBeInTheDocument();
     expect(screen.getByText('18:00–19:00')).toBeInTheDocument();
     expect(screen.getByText('Gusts 31 km/h.', { exact: false })).toBeInTheDocument();
@@ -155,10 +154,10 @@ describe('PadelWeather', () => {
   const detail = () => screen.getByRole('group', { name: 'Selected hour' });
   const loaded = () => screen.findByRole('heading', { name: /^Play / });
 
-  /** Today at The Gap with the given hours. */
+  /** Today at Landers Pocket with the given hours. */
   const todayWith = (hours: ReturnType<typeof cell>[]) =>
     mockApi((url) =>
-      url.pathname.endsWith(TODAY) ? { status: 200, body: { ...dayFor('the-gap', TODAY), hours } } : api(url),
+      url.pathname.endsWith(TODAY) ? { status: 200, body: { ...dayFor('landers-pocket', TODAY), hours } } : api(url),
     );
 
   it('shows the headline window’s first hour, then the numbers of a clicked one', async () => {
@@ -327,7 +326,7 @@ describe('PadelWeather', () => {
 
     todayWith([cell(TODAY, 16, 'PLAY'), cell(TODAY, 17, 'PLAY')]);
     await act(async () => {
-      await revalidate(`${BASE}/outlook/${TODAY}?location=the-gap`);
+      await revalidate(`${BASE}/outlook/${TODAY}?location=landers-pocket`);
     });
     expect(detail()).toHaveTextContent('16:00–17:00');
     expect(hourButton('16:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
@@ -453,15 +452,23 @@ describe('PadelWeather', () => {
     expect(screen.getByText('Clear all day.')).toBeInTheDocument();
   });
 
+  it('falls back to the court the API picks when it no longer has the default one', async () => {
+    mockApi((url) => (url.searchParams.get('location') === 'landers-pocket' ? { status: 400, body: { error: 'unknown location' } } : api(url)));
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Caution 07:00–08:00' })).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook`);
+    expect(screen.getByRole('button', { name: 'The Gap' })).toHaveAttribute('aria-pressed', 'true');
+  });
+
   it('switches court', async () => {
     renderPage();
     await screen.findByRole('heading', { name: 'Play 16:00–18:00' });
-    fireEvent.click(screen.getByRole('button', { name: 'Landers Pocket' }));
-    expect(screen.getByRole('button', { name: 'Landers Pocket' })).toHaveAttribute('aria-pressed', 'true');
+    fireEvent.click(screen.getByRole('button', { name: 'The Gap' }));
+    expect(screen.getByRole('button', { name: 'The Gap' })).toHaveAttribute('aria-pressed', 'true');
     expect(await screen.findByRole('heading', { name: 'Caution 07:00–08:00' })).toBeInTheDocument();
-    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook?location=landers-pocket`);
-    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook/${TODAY}?location=landers-pocket`);
-    expect(screen.getByText(/Today at Landers Pocket/)).toBeInTheDocument();
+    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook?location=the-gap`);
+    expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook/${TODAY}?location=the-gap`);
+    expect(screen.getByText(/Today at The Gap/)).toBeInTheDocument();
   });
 
   it('picks another day from the strip, with each day’s quality', async () => {
@@ -471,7 +478,7 @@ describe('PadelWeather', () => {
 
     fireEvent.click(rowDay(/16 December, poor day/));
     expect(await screen.findByRole('heading', { name: 'Not a playing day' })).toBeInTheDocument();
-    expect(screen.getByText(/Wed 16 Dec at The Gap/)).toBeInTheDocument();
+    expect(screen.getByText(/Wed 16 Dec at Landers Pocket/)).toBeInTheDocument();
     // In the selected hour only: cancelled hours get no card.
     expect(screen.getAllByText('80% chance of rain, up to 3.1 mm.')).toHaveLength(1);
     // Only today has past hours.
@@ -518,8 +525,8 @@ describe('PadelWeather', () => {
     mockApi(() => ({ status: 500, body: { error: 'internal error' } }));
 
     await act(async () => {
-      await revalidate(`${BASE}/outlook`);
-      await revalidate(`${BASE}/outlook/${TODAY}?location=the-gap`);
+      await revalidate(`${BASE}/outlook?location=landers-pocket`);
+      await revalidate(`${BASE}/outlook/${TODAY}?location=landers-pocket`);
     });
     expect(global.fetch).toHaveBeenCalledTimes(2);
     expect(screen.getByRole('heading', { name: 'Play 16:00–18:00' })).toBeInTheDocument();

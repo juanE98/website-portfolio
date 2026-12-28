@@ -100,6 +100,7 @@ describe('the page against real backend responses', () => {
 
   it('shows today, then tomorrow, then the other court', async () => {
     renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'The Gap' }));
     expect(await screen.findByRole('heading', { name: 'Play 17:00–19:00' })).toBeInTheDocument();
     expect(screen.getByText('Also 20:00–22:00')).toBeInTheDocument();
     expect(screen.getByText('16:00, already past')).toBeInTheDocument();
@@ -124,6 +125,7 @@ describe('the page against real backend responses', () => {
   it('names wet glass as the reason for a cancelled hour', async () => {
     mockApi((url) => (url.pathname === '/outlook' ? route(url) : fixture('day-glass')));
     renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'The Gap' }));
     fireEvent.click(await screen.findByRole('button', { name: '17:00, CANCEL' }));
     expect(screen.getByText('Condensation on the glass.', { exact: false })).toBeInTheDocument();
     expect(screen.queryByText('Uncertain forecast')).not.toBeInTheDocument();
@@ -137,6 +139,7 @@ describe('the page against real backend responses', () => {
 
     mockApi((url) => (url.pathname === '/outlook' ? route(url) : fixture('day-out-of-range')));
     renderPage();
+    fireEvent.click(await screen.findByRole('button', { name: 'The Gap' }));
     expect(await screen.findByText('Couldn’t load this day.', { selector: 'p:not([role])' })).toBeInTheDocument();
   });
 });

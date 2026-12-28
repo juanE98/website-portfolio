@@ -105,11 +105,15 @@ function DayPlan({ dayKey, when, head, hours, play, isToday, confidence }: DayPl
   );
 }
 
+/** The court shown first. The API still owns the court list. */
+const DEFAULT_COURT = 'landers-pocket';
+
 export default function PadelWeather() {
-  // Null until the visitor picks a court: the API chooses the default and the court list.
-  const [picked, setPicked] = useState<string | null>(null);
+  const [picked, setPicked] = useState<string | null>(DEFAULT_COURT);
   const [selected, setSelected] = useState<string | null>(null);
   const outlook = usePadelOutlook(picked);
+  // The API answers 400 for a court it no longer has; null asks for its own default instead.
+  if (picked === DEFAULT_COURT && !outlook.outlook && outlook.error?.status === 400) setPicked(null);
 
   // While another court loads, the previous court's outlook still supplies the court list.
   const shown = outlook.outlook;
