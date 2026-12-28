@@ -176,7 +176,7 @@ describe('PadelWeather', () => {
     expect(lines()).toEqual([
       '16:00–18:00|Good to play|Up to 29°, 5% rain',
       '18:00–19:00|Take care|Still drying after rain. Check the court first.|Up to 26°',
-      '19:00–20:00|Avoid|80% chance of rain, up to 3.1 mm.|80% rain',
+      '19:00–20:00|Avoid|80% chance of rain, up to 3.1 mm.',
     ]);
     expect(within(list()).getAllByRole('listitem').map((li) => li.className.split(' ')[1])).toEqual([
       'play',
@@ -218,7 +218,7 @@ describe('PadelWeather', () => {
     ]);
     renderPage();
     expect(await screen.findByRole('heading', { name: 'Not a playing day' })).toHaveClass('cancel');
-    expect(lines()).toEqual(['16:00–18:00|Avoid|90% chance of rain, up to 6 mm.|90% rain']);
+    expect(lines()).toEqual(['16:00–18:00|Avoid|90% chance of rain, up to 6 mm.']);
   });
 
   it('leaves out the confidence when the API does not send it', async () => {
@@ -310,7 +310,7 @@ describe('PadelWeather', () => {
     fireEvent.click(rowDay(/16 December, poor day/));
     expect(await screen.findByRole('heading', { name: 'Not a playing day' })).toBeInTheDocument();
     expect(screen.getByText('Wed 16 Dec at Landers Pocket')).toBeInTheDocument();
-    expect(lines()).toEqual(['07:00–08:00|Avoid|80% chance of rain, up to 3.1 mm.|80% rain']);
+    expect(lines()).toEqual(['07:00–08:00|Avoid|80% chance of rain, up to 3.1 mm.']);
   });
 
   it('shows a pending day as not forecast yet', async () => {

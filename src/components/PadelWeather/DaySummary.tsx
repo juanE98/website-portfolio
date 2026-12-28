@@ -13,9 +13,11 @@ interface DaySummaryProps {
 
 const LOOK_CLASS = { PLAY: styles.play, HOT: styles.hot, CAUTION: styles.caution, CANCEL: styles.cancel };
 
-function Stretch({ look, from, to, why, todo, tempC, rainPct }: DayStretch) {
+function Stretch({ look, reason, from, to, why, todo, tempC, rainPct }: DayStretch) {
   const note = [why, todo].filter(Boolean).join(' ');
-  const facts = [tempC !== null && `Up to ${tempC}°`, rainPct !== null && `${rainPct}% rain`].filter(Boolean).join(', ');
+  // A rain line's reason already gives the chance.
+  const rain = rainPct !== null && reason !== 'RAIN_RISK' && `${rainPct}% rain`;
+  const facts = [tempC !== null && `Up to ${tempC}°`, rain].filter(Boolean).join(', ');
 
   return (
     <li className={`${styles.stretch} ${LOOK_CLASS[look]}`}>

@@ -117,7 +117,7 @@ test.describe('Padel weather page', () => {
       // A good stretch has no note.
       /^13:00–14:00\s*Good to play\s*Up to 27°, 5% rain$/,
       // A cancelled one gives the reason alone.
-      /^14:00–17:00\s*Avoid\s*85% chance of rain, up to 4\.2 mm\.\s*Up to 27°, 85% rain$/,
+      /^14:00–17:00\s*Avoid\s*85% chance of rain, up to 4\.2 mm\.\s*Up to 27°$/,
       /^17:00–22:00\s*Good to play\s*Up to 27°, 5% rain$/,
     ]);
     expect(requests).toContain('/outlook?location=landers-pocket');
