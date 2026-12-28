@@ -31,27 +31,58 @@ test.describe('Portrait', () => {
     expect(await page.locator('#home [class*="stack"]').evaluate((el) => el.getAnimations({ subtree: true }).length)).toBe(0);
   });
 
-  test('should wait to draw until a small screen can see it', async ({ page }) => {
-    // Short enough that the portrait starts off screen.
-    await page.setViewportSize({ width: 390, height: 400 });
+  // Wider than a phone, so the sweep remains, and short enough that the portrait starts off screen.
+  const belowTheFold = async (page: Page, width = 800) => {
+    await page.setViewportSize({ width, height: 400 });
     await page.goto('/website-portfolio/');
     await page.waitForLoadState('networkidle');
+  };
+  const figure = (page: Page) => page.locator('#home img[class*="figure"]');
+  const inMiddle = (page: Page) =>
+    circuit(page).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+
+  test('should wait to draw until a small screen can see it', async ({ page }) => {
+    await belowTheFold(page);
 
     await expect(circuit(page)).toHaveCSS('animation-play-state', 'paused');
+    await expect(figure(page)).toHaveCSS('animation-play-state', 'paused');
     expect(await sweepOf(page)).toBe('0deg');
 
-    await circuit(page).evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await inMiddle(page);
     await expect.poll(() => sweepOf(page)).toBe('360deg');
+    await expect(figure(page)).toHaveCSS('opacity', '1');
   });
 
   test('should print the circuit drawn before it has been seen', async ({ page }) => {
-    await page.setViewportSize({ width: 390, height: 400 });
-    await page.goto('/website-portfolio/');
+    await belowTheFold(page);
     await expect(circuit(page)).toHaveCSS('animation-play-state', 'paused');
 
     await page.emulateMedia({ media: 'print' });
 
     await expect.poll(() => sweepOf(page)).toBe('360deg');
+  });
+
+  test('should keep the circuit and figure clear until a phone can see them', async ({ page }) => {
+    await belowTheFold(page, 390);
+    await expect(circuit(page)).toHaveCSS('opacity', '0');
+    await expect(figure(page)).toHaveCSS('opacity', '0');
+
+    await inMiddle(page);
+    await expect(circuit(page)).toHaveCSS('opacity', '0.72');
+    await expect(figure(page)).toHaveCSS('opacity', '1');
+    await expect(figure(page)).toHaveCSS('transform', 'none');
+  });
+
+  test('should not stay blank after a phone loads at the end of the page', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/website-portfolio/#contact');
+    await page.waitForLoadState('networkidle');
+    await page.evaluate(() => window.scrollTo({ top: document.body.scrollHeight, behavior: 'instant' }));
+    await page.evaluate(() => window.scrollTo({ top: 0, behavior: 'instant' }));
+    await inMiddle(page);
+
+    await expect(circuit(page)).toHaveCSS('opacity', '0.72');
+    await expect(figure(page)).toHaveCSS('opacity', '1');
   });
 
   // Dense screens are where a rounded layout offset shows as a doubled line.

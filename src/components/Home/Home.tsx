@@ -1,6 +1,7 @@
 'use client';
 
 import Link from 'next/link';
+import type { CSSProperties } from 'react';
 import { goToSection } from '@/lib/goToSection';
 import Portrait from './Portrait';
 import ScrollArrow from './ScrollArrow';
@@ -13,6 +14,9 @@ const FACTS = [
   { big: 'UQ', small: 'CompSci grad', delay: '1s' },
 ];
 
+// --at is the entrance delay, which phones halve.
+const at = (delay: string) => ({ '--at': delay }) as CSSProperties;
+
 export default function Home() {
   return (
     <section id="home" className={styles.hero}>
@@ -23,15 +27,15 @@ export default function Home() {
             <div>[ <span className={styles.info}>INFO</span> ] loaded modules: java, spring, aws</div>
             <div>[ <span className={styles.ok}>OK</span> ] coffee.service active (running)</div>
           </div>
-          <h1 className={`${styles.title} enter`} style={{ animationDelay: '0.25s' }}>
+          <h1 className={`${styles.title} enter`} style={at('0.25s')}>
             Hi, I&apos;m Juan<span className={styles.accentDot}>.</span>
           </h1>
           <Typewriter />
-          <p className={`${styles.blurb} enter`} style={{ animationDelay: '0.45s' }}>
+          <p className={`${styles.blurb} enter`} style={at('0.45s')}>
             Backend software engineer based in Brisbane. I work primarily in Java and Spring Boot,
             building APIs and integrations that quietly do their job.
           </p>
-          <div className={`${styles.actions} enter`} style={{ animationDelay: '0.55s' }}>
+          <div className={`${styles.actions} enter`} style={at('0.55s')}>
             {/* next/link even for hashes: Back does not restore the page after a plain <a href="#..."> */}
             <Link href="#projects" className={`${styles.cmd} ${styles.go}`} aria-label="See my work" onNavigate={() => goToSection('projects')}>
               ./see-my-work
@@ -59,7 +63,7 @@ export default function Home() {
       {/* role: Safari forgets that an unmarked list is a list. */}
       <ul className={styles.facts} role="list">
         {FACTS.map(({ big, small, delay }) => (
-          <li key={big} className="enter" style={{ animationDelay: delay }}>
+          <li key={big} className="enter" style={at(delay)}>
             <strong>{big}</strong> <span>{small}</span>
           </li>
         ))}
