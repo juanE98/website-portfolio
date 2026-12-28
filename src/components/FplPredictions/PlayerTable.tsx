@@ -70,7 +70,10 @@ export default function PlayerTable({
     if (!glides()) return;
 
     // Rows are keyed by place: what an element was doing belongs to another player now.
-    all.forEach((row) => row.getAnimations({ subtree: true }).forEach((a) => a.cancel()));
+    const meterOf = (row: Element) => row.querySelector(`.${styles.meter}`);
+    all.forEach((row) =>
+      [row, meterOf(row)].forEach((el) => el?.getAnimations().forEach((a) => a.cancel()))
+    );
 
     let fresh = 0;
     ids.forEach((id, i) => {
@@ -82,7 +85,7 @@ export default function PlayerTable({
           [{ opacity: 0.15, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }],
           { ...timing, duration: 480, delay }
         );
-        all[i].querySelector(`.${styles.meter}`)?.animate(
+        meterOf(all[i])?.animate(
           [{ transform: 'scaleX(0)' }, { transform: 'none' }],
           { ...timing, duration: 700, delay: delay + 80 }
         );

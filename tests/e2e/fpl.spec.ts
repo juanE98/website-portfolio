@@ -436,6 +436,16 @@ test.describe('FPL Page Motion', () => {
     ]);
   });
 
+  test('keeps the loading rows shimmering', async ({ page }) => {
+    await page.route('**/data/fpl/top-*.json', () => {}); // never answers
+    await page.goto('/website-portfolio/fpl');
+    const bar = page.locator('tbody [class*="skeleton"]').first();
+    await expect(bar).toBeVisible();
+    await expect
+      .poll(() => bar.evaluate((el) => el.getAnimations().map((a) => a.playState).join()))
+      .toBe('running');
+  });
+
   test('moves nothing under reduced motion, and underlines the pressed position', async ({ page }) => {
     await page.emulateMedia({ reducedMotion: 'reduce' });
     await page.goto('/website-portfolio/fpl');
