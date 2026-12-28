@@ -1,6 +1,7 @@
 'use client';
 
-import { useState } from 'react';
+import { useLayoutEffect, useRef, useState } from 'react';
+import { GLIDE_EASE, glides } from '@/lib/glide';
 import { FplPlayer } from '@/types/fpl';
 import styles from './FplPredictions.module.scss';
 
@@ -42,6 +43,61 @@ export default function PlayerTable({
     key: 'haul_probability',
     asc: false,
   });
+  const body = useRef<HTMLTableSectionElement>(null);
+  // Where each player's row last was, for phones to move it from.
+  const places = useRef(new Map<string, number>());
+
+  const rows =
+    loading || error
+      ? []
+      : [...players].sort((a, b) => {
+          const x = a[sort.key];
+          const y = b[sort.key];
+          const order = typeof x === 'number' ? x - (y as number) : x.localeCompare(y as string);
+          return sort.asc ? order : -order;
+        });
+  // The name too: nothing checks that the data carries an id.
+  const order = rows.map((player) => `${player.player_id} ${player.player_name}`).join('\n');
+
+  // Only a new order moves anything, so a refresh that changes nothing is still.
+  useLayoutEffect(() => {
+    const all = Array.from(body.current?.rows ?? []);
+    const ids = order ? order.split('\n') : [];
+    const before = places.current;
+    // Every place is read before anything starts, for one layout pass.
+    const tops = ids.map((_, i) => all[i].offsetTop);
+    places.current = new Map(ids.map((id, i) => [id, tops[i]]));
+    if (!glides()) return;
+
+    // Rows are keyed by place: what an element was doing belongs to another player now.
+    all.forEach((row) => row.getAnimations({ subtree: true }).forEach((a) => a.cancel()));
+
+    let fresh = 0;
+    ids.forEach((id, i) => {
+      const from = before.get(id);
+      if (from === undefined) {
+        const delay = fresh++ * 32;
+        const timing = { easing: GLIDE_EASE, fill: 'backwards' as const };
+        all[i].animate(
+          [{ opacity: 0.15, transform: 'translateY(22px)' }, { opacity: 1, transform: 'none' }],
+          { ...timing, duration: 480, delay }
+        );
+        all[i].querySelector(`.${styles.meter}`)?.animate(
+          [{ transform: 'scaleX(0)' }, { transform: 'none' }],
+          { ...timing, duration: 700, delay: delay + 80 }
+        );
+      } else if (from !== tops[i]) {
+        all[i].animate(
+          [
+            { opacity: 0.15, transform: `translateY(${from - tops[i]}px)` },
+            { opacity: 0.4, offset: 0.25 },
+            { opacity: 1, transform: 'none' },
+          ],
+          { duration: 520, easing: GLIDE_EASE }
+        );
+      }
+    });
+  }, [order]);
 
   if (!loading && error) {
     return (
@@ -69,13 +125,6 @@ export default function PlayerTable({
       asc: current.key === key ? !current.asc : key === 'player_name' || key === 'position',
     }));
 
-  const rows = [...players].sort((a, b) => {
-    const x = a[sort.key];
-    const y = b[sort.key];
-    const order = typeof x === 'number' ? x - (y as number) : x.localeCompare(y as string);
-    return sort.asc ? order : -order;
-  });
-
   return (
     <table className={styles.table} aria-busy={loading}>
       <thead>
@@ -102,7 +151,7 @@ export default function PlayerTable({
           })}
         </tr>
       </thead>
-      <tbody>
+      <tbody ref={body}>
         {loading
           ? FIVE.map((row) => (
               <tr key={row}>

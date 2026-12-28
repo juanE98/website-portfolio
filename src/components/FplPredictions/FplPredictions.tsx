@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { Position } from '@/types/fpl';
 import { useFplPredictions } from '@/hooks/useFplPredictions';
 import { useLatestGameweek } from '@/hooks/useLatestGameweek';
+import { useScrollVisibility } from '@/hooks/useScrollVisibility';
 import PositionFilter from './PositionFilter';
 import PlayerTable from './PlayerTable';
 import styles from './FplPredictions.module.scss';
@@ -19,6 +20,7 @@ function getCurrentSeason(): string {
 export default function FplPredictions() {
   const [position, setPosition] = useState<Position>('ALL');
   const { latestGameweek } = useLatestGameweek();
+  const containerRef = useScrollVisibility();
 
   const { players, gameweek, loading, error, refetch } = useFplPredictions(
     latestGameweek,
@@ -30,7 +32,7 @@ export default function FplPredictions() {
   const scale = Math.max(1, ...[...everyone, ...players].map((p) => p.haul_probability));
 
   return (
-    <div className={styles.container}>
+    <div ref={containerRef} className={styles.container}>
       <section className={styles.hero}>
         <h1 className={`${styles.title} enter`}>FPL Predictions</h1>
         <p className={`${styles.lede} enter d1`}>
@@ -52,7 +54,7 @@ export default function FplPredictions() {
       <section className={styles.players} aria-label="Predicted players">
         <PositionFilter position={position} onChange={setPosition} />
         {/* The entrance sits on a wrapper so it does not replay when the data arrives. */}
-        <div className="enter d3">
+        <div className={`${styles.list} enter d3`}>
           <PlayerTable
             players={players}
             loading={loading}
@@ -64,7 +66,7 @@ export default function FplPredictions() {
       </section>
 
       <footer className={styles.footer}>
-        <p>Model output for entertainment. Not financial advice for your wildcard.</p>
+        <p className="reveal">Model output for entertainment. Not financial advice for your wildcard.</p>
       </footer>
     </div>
   );
