@@ -1,4 +1,5 @@
 @use '../../styles/variables' as *;
+@use '../../styles/motion' as *;
 
 .aside h2 {
   font: inherit;
@@ -60,10 +61,62 @@
   box-shadow: 0 0 0 4px $bg;
 }
 
+// Phones: each entry brings its own dot and, in place of the rail, its line to the next.
+@include phones-moving {
+  .rail {
+    display: none;
+  }
+
+  .timelineItem {
+    --from: translateX(56px);
+  }
+
+  .timelineItem::before {
+    z-index: 1; // over the line
+  }
+
+  // From this dot to the next: the entry's height and the gap between entries.
+  .timelineItem::after {
+    content: '';
+    position: absolute;
+    top: 15px;
+    left: -17px;
+    width: 1px;
+    height: calc(100% + 44px);
+    background: rgba($accent, 0.6);
+    transform-origin: top;
+  }
+
+  .timelineItem:last-child::after {
+    content: none;
+  }
+
+  .timelineItem:not(:global(.in-view)) {
+    &::before {
+      transform: scale(0);
+    }
+
+    &::after {
+      transform: scaleY(0);
+    }
+  }
+
+  .timelineItem:global(.in-view:not(.now)) {
+    &::before {
+      animation: stop 0.55s ease-out calc(var(--b, 0) * 70ms) backwards;
+    }
+
+    &::after {
+      transition: transform 0.7s cubic-bezier(0.4, 0, 0.2, 1) calc(var(--b, 0) * 70ms + 80ms);
+    }
+  }
+}
+
 // Forced colours would paint these the same as the page.
 @media (forced-colors: active) {
   .rail,
   .line,
+  .timelineItem::after,
   .timelineItem::before {
     background: CanvasText;
   }
@@ -87,7 +140,7 @@
 }
 
 @supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
-  @media screen and (prefers-reduced-motion: no-preference) {
+  @media screen and (min-width: 769px) and (prefers-reduced-motion: no-preference) {
     .track {
       view-timeline-name: --track;
     }
