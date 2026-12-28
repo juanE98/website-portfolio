@@ -13,7 +13,6 @@ import type {
 
 /** Used until the API sends its own `playHours`. */
 export const DEFAULT_PLAY_HOURS = { start: 7 * 60, end: 22 * 60 };
-const HOUR = 60;
 
 const VERDICTS: Verdict[] = ['PLAY', 'CAUTION', 'CANCEL'];
 const QUALITIES: DayQuality[] = ['GOOD', 'MIXED', 'POOR'];
@@ -245,33 +244,8 @@ export type Look = Verdict | 'HOT';
 export const lookOf = (hour: WeatherHour): Look =>
   hour.verdict !== 'CANCEL' && hour.reasons.includes('COMFORT_HOT') ? 'HOT' : hour.verdict;
 
-const LOOK_LABELS: Record<Look, string> = { PLAY: 'Play', HOT: 'Hot, playable', CAUTION: 'Caution', CANCEL: 'Cancel' };
+const LOOK_LABELS: Record<Look, string> = { PLAY: 'Good to play', HOT: 'Hot but playable', CAUTION: 'Take care', CANCEL: 'Avoid' };
 export const lookLabel = (look: Look): string => LOOK_LABELS[look];
-
-export interface TimelineSlot {
-  start: number;
-  verdict: Verdict | null;
-  look: Look | null;
-  /** Today only: the hour has started, so the API no longer returns it. */
-  past: boolean;
-}
-
-/** One slot per hour of the play window. */
-export function timeline(hours: WeatherHour[], isToday: boolean, play: PlayHours = DEFAULT_PLAY_HOURS): TimelineSlot[] {
-  const byStart = new Map(playableHours(hours, play).map((h) => [minutesOf(h.start), h]));
-  const firstReturned = byStart.size ? Math.min(...byStart.keys()) : Infinity;
-  const slots: TimelineSlot[] = [];
-  for (let start = play.start; start + HOUR <= play.end; start += HOUR) {
-    const hour = byStart.get(start);
-    slots.push({
-      start,
-      verdict: hour?.verdict ?? null,
-      look: hour ? lookOf(hour) : null,
-      past: isToday && !hour && start < firstReturned,
-    });
-  }
-  return slots;
-}
 
 export interface TimeWindow {
   verdict: Verdict;
@@ -300,13 +274,15 @@ export const span = (w: { from: number; to: number }): string => `${clock(w.from
 
 export interface Headline {
   verdict: Verdict;
-  text: string;
+  word: string;
+  /** The window the word applies to; null when there is none to play in. */
+  range: string | null;
   also: string | null;
 }
 
 /** Names the longest window to play in, or failing that the longest to take care in. */
 export function headline(ws: TimeWindow[]): Headline {
-  for (const [verdict, word] of [['PLAY', 'Play'], ['CAUTION', 'Caution']] as const) {
+  for (const [verdict, word] of [['PLAY', 'Play'], ['CAUTION', 'Take care']] as const) {
     const [longest, ...others] = ws
       .filter((w) => w.verdict === verdict)
       .sort((a, b) => b.to - b.from - (a.to - a.from) || a.from - b.from);
@@ -314,49 +290,41 @@ export function headline(ws: TimeWindow[]): Headline {
     others.sort((a, b) => a.from - b.from);
     return {
       verdict,
-      text: `${word} ${span(longest)}`,
+      word,
+      range: span(longest),
       also: others.length ? `Also ${others.map(span).join(', ')}` : null,
     };
   }
-  return { verdict: 'CANCEL', text: 'Not a playing day', also: null };
-}
-
-/**
- * Start of the hour to show first: the window the headline names, else the longest CAUTION window
- * (earliest on ties), else the first hour. Null without hours.
- */
-export function defaultHour(ws: TimeWindow[]): number | null {
-  const length = (w: TimeWindow) => (w.verdict === 'CANCEL' ? 0 : w.to - w.from);
-  const [best] = [...ws].sort(
-    (a, b) => VERDICTS.indexOf(a.verdict) - VERDICTS.indexOf(b.verdict) || length(b) - length(a) || a.from - b.from,
-  );
-  return best?.from ?? null;
+  return { verdict: 'CANCEL', word: 'Not a playing day', range: null, also: null };
 }
 
 // ---------------------------------------------------------------------------
-// What to watch: hot, caution and cancel stretches with a plain reason
+// The day in stretches, with a plain reason for any that is not simply good
 // ---------------------------------------------------------------------------
 
 /** Worst values across a stretch of hours; null when the API gave none. */
-interface Stretch {
+interface Extremes {
   rainPct: number | null;
   rainMm: number | null;
   windKmh: number | null;
   gustKmh: number | null;
+  tempC: number | null;
   hottest: number | null;
   coldest: number | null;
 }
 
 interface ReasonCopy {
-  title: string;
-  why: (s: Stretch) => string;
-  todo: { CAUTION: string; CANCEL?: string; HOT?: string };
+  /** How a caution is named beside the heat; only the cautions have one. */
+  name?: string;
+  why: (s: Extremes) => string;
+  /** A CANCEL stretch shows none: its label already says to avoid it. */
+  todo: string;
 }
 
 const fixed = (s: string) => () => s;
 
 /** The engine limits average wind and gusts separately, so show both when known. */
-const windText = (s: Stretch, fallback: string) => {
+const windText = (s: Extremes, fallback: string) => {
   const parts = [s.windKmh != null && `Wind ${s.windKmh} km/h`, s.gustKmh != null && `gusts ${s.gustKmh} km/h`].filter(Boolean);
   if (!parts.length) return fallback;
   const sentence = (parts as string[]).join(', ');
@@ -364,9 +332,8 @@ const windText = (s: Stretch, fallback: string) => {
 };
 
 const UNCERTAIN: ReasonCopy = {
-  title: 'Uncertain forecast',
   why: fixed('Forecasts disagree.'),
-  todo: { CAUTION: 'Check again closer to the day.' },
+  todo: 'Check again closer to the day.',
 };
 
 /**
@@ -377,50 +344,48 @@ const UNCERTAIN: ReasonCopy = {
  */
 const REASONS: Record<string, ReasonCopy> = {
   WIND_CANCEL: {
-    title: 'Too windy',
+    name: 'too windy',
     why: (s) => windText(s, 'Strong wind.'),
-    todo: { CAUTION: 'Keep lobs low.', CANCEL: 'Don’t play.' },
+    todo: 'Keep lobs low.',
   },
   COURT_WET: {
-    title: 'Court wet',
+    name: 'court wet',
     why: fixed('Recent rain soaked the court.'),
-    todo: { CAUTION: 'Check the court first.', CANCEL: 'Don’t play.' },
+    todo: 'Check the court first.',
   },
   GLASS_WET: {
-    title: 'Glass wet',
+    name: 'glass wet',
     why: fixed('Condensation on the glass.'),
-    todo: { CAUTION: 'Wipe the glass first.', CANCEL: 'Don’t play.' },
+    todo: 'Wipe the glass first.',
   },
   RADAR_RAIN_INCOMING: {
-    title: 'Rain on radar',
+    name: 'rain on radar',
     why: fixed('Rain is heading this way.'),
-    todo: { CAUTION: 'Watch the radar.', CANCEL: 'Don’t start a game.' },
+    todo: 'Watch the radar.',
   },
   RAIN_RISK: {
-    title: 'Rain',
+    name: 'rain risk',
     why: (s) =>
       s.rainPct != null ? `${s.rainPct}% chance of rain${s.rainMm ? `, up to ${s.rainMm} mm` : ''}.` : 'Rain is likely.',
-    todo: { CAUTION: 'Have a backup time.', CANCEL: 'Don’t play.' },
+    todo: 'Have a backup time.',
   },
   WIND_CAUTION: {
-    title: 'Strong wind',
+    name: 'strong wind',
     why: (s) => windText(s, 'Gusts push the ball around.'),
-    todo: { CAUTION: 'Take care, and keep lobs low.' },
+    todo: 'Keep lobs low.',
   },
-  COURT_DAMP: { title: 'Court damp', why: fixed('Still drying after rain.'), todo: { CAUTION: 'Check the court first.' } },
-  GLASS_RAIN: { title: 'Glass damp from rain', why: fixed('Rain on the glass.'), todo: { CAUTION: 'Wipe the glass first.' } },
-  GLASS_FOG: { title: 'Glass may fog', why: fixed('Humid air.'), todo: { CAUTION: 'Wipe the glass first.' } },
+  COURT_DAMP: { name: 'court damp', why: fixed('Still drying after rain.'), todo: 'Check the court first.' },
+  GLASS_RAIN: { name: 'glass damp from rain', why: fixed('Rain on the glass.'), todo: 'Wipe the glass first.' },
+  GLASS_FOG: { name: 'glass may fog', why: fixed('Humid air.'), todo: 'Wipe the glass first.' },
   COMFORT_HOT: {
-    title: 'Hot',
     why: (s) => (s.hottest != null ? `Feels like ${s.hottest}°C.` : 'High heat on court.'),
-    todo: { CAUTION: 'Bring extra water.', HOT: 'Playable. Bring extra water.' },
+    todo: 'Bring extra water.',
   },
   COMFORT_COLD: {
-    title: 'Cold',
     why: (s) => (s.coldest != null ? `Feels like ${s.coldest}°C.` : 'Chilly on court.'),
-    todo: { CAUTION: 'Warm up well.' },
+    todo: 'Warm up well.',
   },
-  WETTER_TREND: { title: 'Turning wetter', why: fixed('Forecasts are trending wetter.'), todo: { CAUTION: 'Check again later.' } },
+  WETTER_TREND: { why: fixed('Forecasts are trending wetter.'), todo: 'Check again later.' },
   MODEL_DISAGREEMENT: { ...UNCERTAIN, why: fixed('Forecast models disagree.') },
   ENSEMBLE_WIDE: { ...UNCERTAIN, why: fixed('Forecasts vary widely.') },
   WEATHERNEXT_WIDE: { ...UNCERTAIN, why: fixed('Forecasts vary widely.') },
@@ -433,14 +398,18 @@ export function mainReason(hour: WeatherHour): string {
   return REASON_ORDER.find((code) => hour.reasons.includes(code)) ?? 'UNCERTAIN';
 }
 
-export interface WatchItem {
-  look: Exclude<Look, 'PLAY'>;
+/** Back-to-back hours with the same look and main reason. Good hours have no reason, so no copy. */
+export interface DayStretch {
+  look: Look;
   reason: string;
+  /** Minutes after midnight. */
   from: number;
   to: number;
-  title: string;
   why: string;
   todo: string;
+  /** The highest across the stretch; null when the API gave none. */
+  tempC: number | null;
+  rainPct: number | null;
 }
 
 const brisbaneClock = new Intl.DateTimeFormat('en-GB', {
@@ -462,22 +431,21 @@ const maxOf = (a: number | null, b: number | null) => (a == null ? b : b == null
 const minOf = (a: number | null, b: number | null) => (a == null ? b : b == null ? a : Math.min(a, b));
 const feels = (h: WeatherHour) => h.feelsLikeC ?? h.tempC;
 
-/** Every hour not shown as PLAY, grouped into back-to-back runs with the same look and reason. */
-export function watchList(hours: WeatherHour[], play?: PlayHours): WatchItem[] {
+/** The day in order: every hour, grouped into back-to-back runs with the same look and reason. */
+export function dayStretches(hours: WeatherHour[], play?: PlayHours): DayStretch[] {
   const runs: {
-    look: WatchItem['look'];
+    look: Look;
     reason: string;
     from: number;
     to: number;
-    stretch: Stretch;
+    stretch: Extremes;
     seen: Set<string>;
-    /** Cautions in hot hours, which the hot card has to name. */
+    /** Cautions in hot hours, which the hot line has to name. */
     beside: Set<string>;
   }[] = [];
   for (const h of playableHours(hours, play)) {
     const look = lookOf(h);
-    if (look === 'PLAY') continue;
-    const reason = look === 'HOT' ? 'COMFORT_HOT' : mainReason(h);
+    const reason = look === 'PLAY' ? '' : look === 'HOT' ? 'COMFORT_HOT' : mainReason(h);
     const start = minutesOf(h.start);
     let run = runs[runs.length - 1];
     if (!run || run.look !== look || run.reason !== reason || run.to !== start) {
@@ -486,7 +454,7 @@ export function watchList(hours: WeatherHour[], play?: PlayHours): WatchItem[] {
         reason,
         from: start,
         to: start,
-        stretch: { rainPct: null, rainMm: null, windKmh: null, gustKmh: null, hottest: null, coldest: null },
+        stretch: { rainPct: null, rainMm: null, windKmh: null, gustKmh: null, tempC: null, hottest: null, coldest: null },
         seen: new Set(),
         beside: new Set(),
       };
@@ -498,6 +466,7 @@ export function watchList(hours: WeatherHour[], play?: PlayHours): WatchItem[] {
       rainMm: maxOf(run.stretch.rainMm, h.rainMm),
       windKmh: maxOf(run.stretch.windKmh, h.windKmh),
       gustKmh: maxOf(run.stretch.gustKmh, h.gustKmh),
+      tempC: maxOf(run.stretch.tempC, h.tempC),
       hottest: maxOf(run.stretch.hottest, feels(h)),
       coldest: minOf(run.stretch.coldest, feels(h)),
     };
@@ -507,24 +476,27 @@ export function watchList(hours: WeatherHour[], play?: PlayHours): WatchItem[] {
   }
 
   return runs.map(({ look, reason, from, to, stretch, seen, beside }) => {
+    const { tempC, rainPct } = stretch;
+    if (look === 'PLAY') return { look, reason, from, to, why: '', todo: '', tempC, rainPct };
     const copy = REASONS[reason] ?? UNCERTAIN;
-    // The engine raises the rain chance for these, so a card can show a low raw chance; say why.
+    // The engine raises the rain chance for these, so a line can show a low raw chance; say why.
     let extra = '';
     if (reason === 'RAIN_RISK' && seen.has('ONSHORE_FLOW')) extra += ' Onshore showers likely.';
     if (reason === 'RAIN_RISK' && seen.has('WETTER_TREND')) extra += ' Trending wetter.';
     // Playable hours, hot ones included, say nothing about the models.
     if (look !== 'HOT' && seen.has('MODEL_DISAGREEMENT') && reason !== 'MODEL_DISAGREEMENT') extra += ' Models disagree.';
-    // "Also rain." would read as if it were raining.
-    const names = [...beside].map((code) => (code === 'RAIN_RISK' ? 'rain risk' : REASONS[code].title.toLowerCase()));
+    // A rain caution is a "rain risk": "Also rain." would read as if it were raining.
+    const names = [...beside].map((code) => REASONS[code].name);
     if (names.length) extra += ` Also ${names.join(', ')}.`;
     return {
       look,
       reason,
       from,
       to,
-      title: copy.title,
       why: copy.why(stretch) + extra,
-      todo: copy.todo[look] ?? copy.todo.CAUTION,
+      todo: look === 'CANCEL' ? '' : copy.todo,
+      tempC,
+      rainPct,
     };
   });
 }
