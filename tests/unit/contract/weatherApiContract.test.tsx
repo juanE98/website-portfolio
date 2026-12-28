@@ -13,7 +13,8 @@ import path from 'path';
 import { fireEvent, render, screen, within } from '@testing-library/react';
 import { SWRConfig } from 'swr';
 import PadelWeather from '@/components/PadelWeather/PadelWeather';
-import { parseDayOutlook, parseOutlook, playableHours, timeline, watchList } from '@/lib/padelWeather';
+import { dayStretches, parseDayOutlook, parseOutlook } from '@/lib/padelWeather';
+import type { WeatherHour } from '@/types/padelWeather';
 
 const BASE = 'https://weather.example.com';
 
@@ -46,6 +47,9 @@ const renderPage = () =>
     </SWRConfig>,
   );
 
+/** Each stretch of a day as look, reason, first hour and last hour. */
+const runs = (hours: WeatherHour[]) => dayStretches(hours).map((s) => [s.look, s.reason, s.from / 60, s.to / 60]);
+
 describe('parsers accept real backend responses', () => {
   it('parses the outlook for each court, including its default', () => {
     for (const name of ['outlook-default', 'outlook-gap', 'outlook-landers']) {
@@ -64,12 +68,22 @@ describe('parsers accept real backend responses', () => {
   it('parses day responses, and today starts after the current hour', () => {
     const today = parseDayOutlook(fixture('day-gap-today').body);
     expect(today.hours[0].start).toBe('2026-12-14T17:00');
-    const slots = timeline(playableHours(today.hours), true);
-    expect(slots.filter((s) => s.past).map((s) => s.start / 60)).toEqual([7, 8, 9, 10, 11, 12, 13, 14, 15, 16]);
+    expect(runs(today.hours)).toEqual([
+      ['PLAY', '', 17, 19],
+      ['CAUTION', 'GLASS_FOG', 19, 20],
+      ['PLAY', '', 20, 22],
+    ]);
 
     const tomorrow = parseDayOutlook(fixture('day-gap-tomorrow').body);
     expect(tomorrow.hours).toHaveLength(15);
-    expect(watchList(tomorrow.hours).map((w) => w.title)).toEqual(['Rain', 'Court wet', 'Glass may fog']);
+    expect(runs(tomorrow.hours)).toEqual([
+      ['PLAY', '', 7, 14],
+      ['CANCEL', 'RAIN_RISK', 14, 16],
+      ['CANCEL', 'COURT_WET', 16, 17],
+      ['PLAY', '', 17, 19],
+      ['CAUTION', 'GLASS_FOG', 19, 20],
+      ['PLAY', '', 20, 22],
+    ]);
 
     expect(parseDayOutlook(fixture('day-pending').body)).toMatchObject({ pending: true, hours: [], confidence: null });
   });
@@ -78,7 +92,11 @@ describe('parsers accept real backend responses', () => {
     const { hours } = parseDayOutlook(fixture('day-glass').body);
     expect(hours.map((h) => [h.humidityPct, h.glass])).toEqual([[98, 'WET'], [91, 'MOIST'], [64, 'DRY'], [null, 'DRY']]);
     expect(hours.map((h) => [h.court, h.courtDryFrom])).toEqual(Array(4).fill(['DRY', null]));
-    expect(watchList(hours).map((w) => w.title)).toEqual(['Glass wet', 'Glass may fog']);
+    expect(runs(hours)).toEqual([
+      ['CANCEL', 'GLASS_WET', 17, 18],
+      ['CAUTION', 'GLASS_FOG', 18, 19],
+      ['PLAY', '', 19, 21],
+    ]);
 
     const older = parseDayOutlook(fixture('day-gap-tomorrow').body);
     expect(older.hours.every((h) => h.humidityPct === null && h.glass === null && h.court === null)).toBe(true);
@@ -98,37 +116,43 @@ describe('the page against real backend responses', () => {
     else process.env.NEXT_PUBLIC_WEATHER_API_URL = original;
   });
 
-  it('shows today, then tomorrow, then the other court', async () => {
+  const headline = (name: string) => screen.findByRole('heading', { level: 2, name });
+  const stretches = () => within(screen.getByRole('list', { name: 'The day in order' })).getAllByRole('listitem');
+  const pick = async (name: string | RegExp) => fireEvent.click(await screen.findByRole('button', { name }));
+
+  it('shows Landers Pocket, then the other court, then today', async () => {
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'The Gap' }));
-    expect(await screen.findByRole('heading', { name: 'Play 17:00–19:00' })).toBeInTheDocument();
-    expect(screen.getByText('Also 20:00–22:00')).toBeInTheDocument();
-    expect(screen.getByText('16:00, already past')).toBeInTheDocument();
-    expect(screen.getByText('Humid air. Models disagree.', { exact: false })).toBeInTheDocument();
+    // The Landers Pocket day sample is dated tomorrow.
+    await pick('Tuesday 15 December, mixed day');
+    expect(await headline('Play 07:00–12:00')).toBeInTheDocument();
+    expect(screen.getByText('Tue 15 Dec at Landers Pocket')).toBeInTheDocument();
+    expect(stretches()).toHaveLength(2);
+    expect(stretches()[0]).toHaveTextContent(/^07:00–12:00\s*Good to play\s*Up to 31°, 5% rain$/);
+    expect(stretches()[1]).toHaveTextContent(/^12:00–22:00\s*Take care\s*Wind 22 km\/h, gusts 34 km\/h\./);
+
+    expect(within(screen.getByRole('group', { name: 'Day' })).getAllByRole('button')).toHaveLength(14);
     expect(screen.getByText(/\(CC BY 4\.0\)/)).toBeInTheDocument();
     expect(screen.getByText(/Updated 16:15/)).toBeInTheDocument();
 
-    const strip = screen.getByRole('group', { name: 'Day' });
-    expect(within(strip).getAllByRole('button')).toHaveLength(14);
-    fireEvent.click(within(strip).getByRole('button', { name: 'Tuesday 15 December, good day' }));
-    expect(await screen.findByRole('heading', { name: 'Play 07:00–14:00' })).toBeInTheDocument();
-    // Only the foggy glass gets a card; the rained-out hours say why when picked.
-    expect(within(screen.getByRole('region', { name: 'Things to watch' })).getAllByRole('listitem')).toHaveLength(1);
-    fireEvent.click(screen.getByRole('button', { name: '14:00, CANCEL' }));
-    expect(screen.getByText('82% chance of rain, up to 4.2 mm.', { exact: false })).toBeInTheDocument();
+    await pick('The Gap');
+    expect(await headline('Play 07:00–14:00')).toBeInTheDocument();
+    expect(stretches()).toHaveLength(6);
+    expect(stretches()[1]).toHaveTextContent(/^14:00–16:00\s*Avoid\s*82% chance of rain, up to 4\.2 mm\./);
+    expect(stretches()[4]).toHaveTextContent(/^19:00–20:00\s*Take care\s*Humid air\. Models disagree\./);
 
-    fireEvent.click(screen.getByRole('button', { name: 'Landers Pocket' }));
-    expect(await screen.findByRole('heading', { name: 'Play 07:00–12:00' })).toBeInTheDocument();
-    expect(screen.getByText('Wind 22 km/h, gusts 34 km/h.', { exact: false })).toBeInTheDocument();
+    await pick('Today, Monday 14 December, good day');
+    expect(await headline('Play 17:00–19:00')).toBeInTheDocument();
+    expect(screen.getByText('Today at The Gap')).toBeInTheDocument();
+    expect(screen.getByText(/^Also 20:00–22:00\. Forecast confidence \d+%\.$/)).toBeInTheDocument();
   });
 
   it('names wet glass as the reason for a cancelled hour', async () => {
     mockApi((url) => (url.pathname === '/outlook' ? route(url) : fixture('day-glass')));
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'The Gap' }));
-    fireEvent.click(await screen.findByRole('button', { name: '17:00, CANCEL' }));
-    expect(screen.getByText('Condensation on the glass.', { exact: false })).toBeInTheDocument();
-    expect(screen.queryByText('Uncertain forecast')).not.toBeInTheDocument();
+    await pick('The Gap');
+    await screen.findByText('Today at The Gap');
+    expect((await screen.findAllByRole('listitem'))[0]).toHaveTextContent(/^17:00–18:00\s*Avoid\s*Condensation on the glass\./);
+    expect(screen.queryByText(/Forecast models disagree|Uncertain forecast/)).not.toBeInTheDocument();
   });
 
   it('handles the backend’s 503 and 400 bodies', async () => {
@@ -139,7 +163,6 @@ describe('the page against real backend responses', () => {
 
     mockApi((url) => (url.pathname === '/outlook' ? route(url) : fixture('day-out-of-range')));
     renderPage();
-    fireEvent.click(await screen.findByRole('button', { name: 'The Gap' }));
     expect(await screen.findByText('Couldn’t load this day.', { selector: 'p:not([role])' })).toBeInTheDocument();
   });
 });
