@@ -4,8 +4,9 @@ import { WEATHER_API_URL } from './weatherApi';
 // Opacity of every block that fades or rises in; all '1' means nothing is left hidden.
 const revealOpacities = (page: Page) =>
   page.locator('.reveal').evaluateAll((els) => els.map((el) => getComputedStyle(el).opacity));
-// Four timeline entries, two projects and their system maps, the footer links.
-const ALL_SHOWN = Array(9).fill('1');
+// The About object and three paragraphs, four timeline entries, two projects and their system maps,
+// the footer links.
+const ALL_SHOWN = Array(13).fill('1');
 // Lines of the About section's object not yet typed to their end.
 const coveredLines = (page: Page) =>
   page.locator('#about [class*="caret"]').evaluateAll((carets) =>
@@ -20,6 +21,7 @@ const unsettled = (page: Page, root = 'main') =>
   page.locator(root).evaluate((main) => {
     const parts: [Element, string?][] = [
       ...main.querySelectorAll('.unmask > span, #about p, #experience p, article h3, .reveal'),
+      ...main.querySelectorAll('#about [class*="obj"] > *, ol[aria-label] > li'),
     ].map((el) => [el]);
     main.querySelectorAll('[class*="timelineItem"], article + article, #contact').forEach((el) => parts.push([el, '::before']));
     main.querySelectorAll('[class*="wire"]').forEach((el) => parts.push([el, '::before']));
@@ -811,7 +813,6 @@ test.describe('Mobile scroll reveals', () => {
     // entry animation (read state immediately; retrying assertions would
     // mask a late fade-in)
     expect(await coveredLines(page)).toEqual([]);
-    await expect(page.locator('#about h2')).not.toHaveClass(/out-of-view/);
   });
 
   for (const width of [320, 390]) {
@@ -1180,12 +1181,28 @@ test.describe('About Section', () => {
     await expect.poll(() => coveredLines(page)).toEqual([]);
   });
 
-  test('should wait, covered and unlit, until a phone scrolls to it', async ({ page }) => {
+  const lineOpacities = (page: Page) =>
+    page.locator('#about [class*="obj"] > *').evaluateAll((lines) => lines.map((el) => getComputedStyle(el).opacity));
+
+  test('should wait, faint, until a phone scrolls to it', async ({ page }) => {
     await page.setViewportSize({ width: 390, height: 844 });
     await page.goto('/website-portfolio/');
     await page.waitForLoadState('networkidle');
-    expect(await coveredLines(page)).toHaveLength(13);
-    expect((await lit(page))[0]).toBe(0);
+    expect(await lineOpacities(page)).toEqual(Array(14).fill('0.12'));
+    await page.locator('#about [class*="json"]').evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect.poll(() => lineOpacities(page)).toEqual(Array(14).fill('1'));
+  });
+
+  test('should not type over what a phone has shown when it is turned', async ({ page }) => {
+    await page.setViewportSize({ width: 390, height: 844 });
+    await page.goto('/website-portfolio/');
+    await page.waitForLoadState('networkidle');
+    const json = page.locator('#about [class*="json"]');
+    await json.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect.poll(() => lineOpacities(page)).toEqual(Array(14).fill('1'));
+    await expect(json).toHaveClass(/read/);
+    await page.setViewportSize({ width: 844, height: 390 });
+    expect(await coveredLines(page)).toEqual([]);
   });
 
   test('should play at its own pace when a held window is turned part way through', async ({ page, isMobile }) => {
