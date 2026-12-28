@@ -1,16 +1,13 @@
 import {
   dayLabel,
   dayStretches,
-  defaultHour,
   headline,
   lookOf,
   mainReason,
   OutlookError,
   parseDayOutlook,
   parseOutlook,
-  timeline,
   updatedLabel,
-  watchList,
   weatherApiBase,
   weatherApiOrigin,
   windows,
@@ -235,29 +232,6 @@ describe('dates', () => {
   });
 });
 
-describe('timeline', () => {
-  it('has one slot per hour from 07:00 to 21:00', () => {
-    const slots = timeline([], false);
-    expect(slots).toHaveLength(15);
-    expect(slots[0].start).toBe(7 * 60);
-    expect(slots[14].start).toBe(21 * 60);
-  });
-
-  it('marks hours before the first returned one as past, only today', () => {
-    const hours = [hour(16, 'PLAY'), hour(17, 'CAUTION')];
-    const today = timeline(hours, true);
-    expect(today.find((s) => s.start === 15 * 60)).toEqual({ start: 900, verdict: null, look: null, past: true });
-    expect(today.find((s) => s.start === 17 * 60)?.verdict).toBe('CAUTION');
-    expect(today.find((s) => s.start === 18 * 60)?.past).toBe(false);
-    expect(timeline(hours, false).some((s) => s.past)).toBe(false);
-    expect(timeline([], true).every((s) => s.past)).toBe(true);
-  });
-
-  it('ignores hours outside the play window', () => {
-    expect(timeline([hour(6, 'CANCEL'), hour(22, 'CANCEL')], false).every((s) => s.verdict === null)).toBe(true);
-  });
-});
-
 describe('windows and headline', () => {
   const day = [hour(7, 'PLAY'), hour(8, 'PLAY'), hour(9, 'PLAY'), hour(10, 'CAUTION', ['RAIN_RISK']), hour(11, 'PLAY')];
 
@@ -291,24 +265,6 @@ describe('windows and headline', () => {
   });
 });
 
-describe('defaultHour', () => {
-  const at = (...hours: WeatherHour[]) => defaultHour(windows(hours));
-
-  it('starts the play window the headline names', () => {
-    expect(at(hour(7, 'CAUTION'), hour(8, 'CAUTION'), hour(9, 'CAUTION'), hour(10, 'PLAY'), hour(12, 'PLAY'), hour(13, 'PLAY'))).toBe(720);
-  });
-
-  it('takes the longest caution window on a caution-only day, earliest on ties', () => {
-    expect(at(hour(7, 'CANCEL'), hour(8, 'CAUTION'), hour(10, 'CAUTION'), hour(11, 'CAUTION'))).toBe(600);
-    expect(at(hour(9, 'CAUTION'), hour(7, 'CAUTION'))).toBe(420);
-  });
-
-  it('takes the first hour on a cancel-only day, and nothing without hours', () => {
-    expect(at(hour(9, 'CANCEL'), hour(12, 'CANCEL'), hour(13, 'CANCEL'))).toBe(540);
-    expect(at()).toBeNull();
-  });
-});
-
 describe('dayStretches', () => {
   it('lists every hour once, in order, with the highest temperature and rain chance', () => {
     const stretches = dayStretches([
@@ -330,17 +286,24 @@ describe('dayStretches', () => {
   });
 
   it('gives good hours no reason', () => {
-    expect(dayStretches([hour(7, 'PLAY', ['MODEL_DISAGREEMENT'])])).toMatchObject([{ title: '', why: '', todo: '' }]);
+    expect(dayStretches([hour(7, 'PLAY', ['MODEL_DISAGREEMENT'])])).toMatchObject([{ why: '', todo: '' }]);
   });
 
   it('is empty without hours', () => {
     expect(dayStretches([])).toEqual([]);
   });
+
+  it('ignores hours outside the play window', () => {
+    expect(dayStretches([hour(6, 'CANCEL'), hour(22, 'CANCEL')])).toEqual([]);
+  });
 });
 
-describe('watchList', () => {
+/** The stretches that carry a reason. */
+const flagged = (hours: WeatherHour[]) => dayStretches(hours).filter((s) => s.look !== 'PLAY');
+
+describe('stretch reasons', () => {
   it('groups runs by verdict and main reason, with the worst numbers', () => {
-    const items = watchList([
+    const items = flagged([
       hour(13, 'CAUTION', ['RAIN_RISK'], { rainPct: 35, rainMm: 0.4 }),
       hour(14, 'CANCEL', ['RAIN_RISK', 'WIND_OK'], { rainPct: 80, rainMm: 4.2 }),
       hour(15, 'CANCEL', ['RAIN_RISK'], { rainPct: 70, rainMm: 2 }),
@@ -351,54 +314,50 @@ describe('watchList', () => {
       hour(19, 'CAUTION', ['WIND_CAUTION'], { windKmh: 14, gustKmh: 32 }),
       hour(20, 'CAUTION', ['COMFORT_HOT'], { tempC: 31, feelsLikeC: 35 }),
     ]);
-    expect(items.map((i) => [i.look, i.title, i.from / 60, i.to / 60, i.why, i.todo])).toEqual([
-      ['CAUTION', 'Rain', 13, 14, '35% chance of rain, up to 0.4 mm.', 'Have a backup time.'],
-      ['CANCEL', 'Rain', 14, 16, '80% chance of rain, up to 4.2 mm.', ''],
-      ['CANCEL', 'Court wet', 16, 17, 'Recent rain soaked the court.', ''],
-      ['CAUTION', 'Court damp', 17, 18, 'Still drying after rain.', 'Check the court first.'],
-      ['CAUTION', 'Strong wind', 19, 20, 'Wind 14 km/h, gusts 32 km/h.', 'Take care, and keep lobs low.'],
-      ['HOT', 'Hot', 20, 21, 'Feels like 35°C.', 'Bring extra water.'],
+    expect(items.map((i) => [i.look, i.reason, i.from / 60, i.to / 60, i.why, i.todo])).toEqual([
+      ['CAUTION', 'RAIN_RISK', 13, 14, '35% chance of rain, up to 0.4 mm.', 'Have a backup time.'],
+      ['CANCEL', 'RAIN_RISK', 14, 16, '80% chance of rain, up to 4.2 mm.', ''],
+      ['CANCEL', 'COURT_WET', 16, 17, 'Recent rain soaked the court.', ''],
+      ['CAUTION', 'COURT_DAMP', 17, 18, 'Still drying after rain.', 'Check the court first.'],
+      ['CAUTION', 'WIND_CAUTION', 19, 20, 'Wind 14 km/h, gusts 32 km/h.', 'Take care, and keep lobs low.'],
+      ['HOT', 'COMFORT_HOT', 20, 21, 'Feels like 35°C.', 'Bring extra water.'],
     ]);
   });
 
   it('says when models disagree beside a low rain chance', () => {
-    const [item] = watchList([hour(9, 'CAUTION', ['RAIN_RISK', 'MODEL_DISAGREEMENT'], { rainPct: 15 })]);
+    const [item] = flagged([hour(9, 'CAUTION', ['RAIN_RISK', 'MODEL_DISAGREEMENT'], { rainPct: 15 })]);
     expect(item.why).toBe('15% chance of rain. Models disagree.');
   });
 
   it('shows average wind, which can cancel on its own, beside gusts under their limit', () => {
-    expect(watchList([hour(9, 'CANCEL', ['WIND_CANCEL'], { windKmh: 32, gustKmh: 40 })])[0].why).toBe('Wind 32 km/h, gusts 40 km/h.');
-    expect(watchList([hour(9, 'CANCEL', ['WIND_CANCEL'], { gustKmh: 50 })])[0].why).toBe('Gusts 50 km/h.');
+    expect(flagged([hour(9, 'CANCEL', ['WIND_CANCEL'], { windKmh: 32, gustKmh: 40 })])[0].why).toBe('Wind 32 km/h, gusts 40 km/h.');
+    expect(flagged([hour(9, 'CANCEL', ['WIND_CANCEL'], { gustKmh: 50 })])[0].why).toBe('Gusts 50 km/h.');
   });
 
   it('says why the engine raised a low raw rain chance', () => {
-    const [card] = watchList([hour(9, 'CAUTION', ['RAIN_RISK', 'ONSHORE_FLOW', 'WETTER_TREND'], { rainPct: 28 })]);
-    expect(card.why).toBe('28% chance of rain. Onshore showers likely. Trending wetter.');
+    const [line] = flagged([hour(9, 'CAUTION', ['RAIN_RISK', 'ONSHORE_FLOW', 'WETTER_TREND'], { rainPct: 28 })]);
+    expect(line.why).toBe('28% chance of rain. Onshore showers likely. Trending wetter.');
   });
 
   it('names rain on the glass, after a wet or damp court', () => {
-    const [card] = watchList([hour(7, 'CAUTION', ['GLASS_RAIN', 'WIND_OK'])]);
-    expect(card).toMatchObject({ title: 'Glass damp from rain', todo: 'Wipe the glass first.' });
+    const [line] = flagged([hour(7, 'CAUTION', ['GLASS_RAIN', 'WIND_OK'])]);
+    expect(line).toMatchObject({ reason: 'GLASS_RAIN', todo: 'Wipe the glass first.' });
     expect(mainReason(hour(7, 'CAUTION', ['GLASS_RAIN', 'COURT_DAMP']))).toBe('COURT_DAMP');
   });
 
   it('shows wet glass under its own title, ahead of caution-level reasons', () => {
-    const [card] = watchList([hour(7, 'CANCEL', ['RAIN_RISK', 'COURT_DAMP', 'WIND_OK', 'GLASS_WET'], { rainPct: 35 })]);
-    expect(card).toMatchObject({ title: 'Glass wet', why: 'Condensation on the glass.', todo: '' });
+    const [line] = flagged([hour(7, 'CANCEL', ['RAIN_RISK', 'COURT_DAMP', 'WIND_OK', 'GLASS_WET'], { rainPct: 35 })]);
+    expect(line).toMatchObject({ reason: 'GLASS_WET', why: 'Condensation on the glass.', todo: '' });
   });
 
   it('uses plain text when the numbers are missing', () => {
-    expect(watchList([hour(9, 'CANCEL', ['WIND_CANCEL'])])[0].why).toBe('Strong wind.');
+    expect(flagged([hour(9, 'CANCEL', ['WIND_CANCEL'])])[0].why).toBe('Strong wind.');
   });
 
   it('falls back to an uncertain forecast for unknown reasons', () => {
     const h = hour(10, 'CAUTION', ['ENSEMBLE_UNAVAILABLE', 'SOMETHING_NEW']);
     expect(mainReason(h)).toBe('UNCERTAIN');
-    expect(watchList([h])[0]).toMatchObject({ title: 'Uncertain forecast', why: 'Forecasts disagree.' });
-  });
-
-  it('is empty on a clear day', () => {
-    expect(watchList([hour(7, 'PLAY')])).toEqual([]);
+    expect(flagged([h])[0]).toMatchObject({ reason: 'UNCERTAIN', why: 'Forecasts disagree.' });
   });
 });
 
@@ -416,43 +375,33 @@ describe('hot but playable', () => {
     expect(lookOf(hour(12, verdict, reasons))).toBe(look);
   });
 
-  it('puts the look on the hour bar beside the verdict', () => {
-    const slots = timeline([hour(7, 'PLAY'), hot(8), hour(9, 'CAUTION', HEAT)], false);
-    expect(slots.slice(0, 4).map((s) => [s.verdict, s.look])).toEqual([
-      ['PLAY', 'PLAY'],
-      ['PLAY', 'HOT'],
-      ['CAUTION', 'HOT'],
-      [null, null],
-    ]);
-  });
-
-  it('makes one card for back-to-back hot hours, with the highest feels-like', () => {
-    const items = watchList([hot(12, 34), hot(13, 36), hot(14, 35), hour(15, 'PLAY'), hot(16, 34)]);
-    const card = { look: 'HOT', reason: 'COMFORT_HOT', title: 'Hot', todo: 'Bring extra water.' };
+  it('makes one stretch of back-to-back hot hours, with the highest feels-like', () => {
+    const items = flagged([hot(12, 34), hot(13, 36), hot(14, 35), hour(15, 'PLAY'), hot(16, 34)]);
+    const line = { look: 'HOT', reason: 'COMFORT_HOT', todo: 'Bring extra water.' };
     expect(items).toMatchObject([
-      { ...card, from: 720, to: 900, why: 'Feels like 36°C.' },
-      { ...card, from: 960, to: 1020, why: 'Feels like 34°C.' },
+      { ...line, from: 720, to: 900, why: 'Feels like 36°C.' },
+      { ...line, from: 960, to: 1020, why: 'Feels like 34°C.' },
     ]);
   });
 
   it('uses only the heat copy, whatever else a playable hour lists', () => {
-    const [card, ...rest] = watchList([hot(12, 35, ['RAIN_RISK', 'COMFORT_HOT', 'MODEL_DISAGREEMENT'])]);
+    const [line, ...rest] = flagged([hot(12, 35, ['RAIN_RISK', 'COMFORT_HOT', 'MODEL_DISAGREEMENT'])]);
     expect(rest).toEqual([]);
-    expect(card).toMatchObject({ reason: 'COMFORT_HOT', title: 'Hot', why: 'Feels like 35°C.' });
+    expect(line).toMatchObject({ reason: 'COMFORT_HOT', why: 'Feels like 35°C.' });
   });
 
   it('names a caution beside the heat', () => {
-    const [card] = watchList([hour(12, 'CAUTION', ['WIND_CAUTION', 'COMFORT_HOT'], { feelsLikeC: 36 })]);
-    expect(card).toMatchObject({ look: 'HOT', title: 'Hot', why: 'Feels like 36°C. Also strong wind.', todo: 'Bring extra water.' });
+    const [line] = flagged([hour(12, 'CAUTION', ['WIND_CAUTION', 'COMFORT_HOT'], { feelsLikeC: 36 })]);
+    expect(line).toMatchObject({ look: 'HOT', why: 'Feels like 36°C. Also strong wind.', todo: 'Bring extra water.' });
   });
 
   it('calls a rain caution beside the heat a risk, not rain', () => {
-    const [card] = watchList([hour(12, 'CAUTION', ['RAIN_RISK', 'COMFORT_HOT'], { feelsLikeC: 36 })]);
-    expect(card.why).toBe('Feels like 36°C. Also rain risk.');
+    const [line] = flagged([hour(12, 'CAUTION', ['RAIN_RISK', 'COMFORT_HOT'], { feelsLikeC: 36 })]);
+    expect(line.why).toBe('Feels like 36°C. Also rain risk.');
   });
 
-  it('keeps one card across hot hours, naming each caution once', () => {
-    const items = watchList([
+  it('keeps one stretch across hot hours, naming each caution once', () => {
+    const items = flagged([
       hot(12, 34),
       hour(13, 'CAUTION', ['WIND_CAUTION', 'COMFORT_HOT'], { feelsLikeC: 36 }),
       hour(14, 'CAUTION', ['COURT_DAMP', 'COMFORT_HOT'], { feelsLikeC: 35 }),
@@ -466,14 +415,13 @@ describe('hot but playable', () => {
   });
 
   it('blames neither the models nor a forecast trend for a heat-only CAUTION from an older service', () => {
-    const [card] = watchList([hour(13, 'CAUTION', [...HEAT, 'WETTER_TREND', 'MODEL_DISAGREEMENT'], { feelsLikeC: 35 })]);
-    expect(card).toMatchObject({ look: 'HOT', why: 'Feels like 35°C.' });
+    const [line] = flagged([hour(13, 'CAUTION', [...HEAT, 'WETTER_TREND', 'MODEL_DISAGREEMENT'], { feelsLikeC: 35 })]);
+    expect(line).toMatchObject({ look: 'HOT', why: 'Feels like 35°C.' });
   });
 
-  it('counts hot hours as play, in the headline and the first hour shown', () => {
+  it('counts hot hours as play in the headline', () => {
     const ws = windows([hour(12, 'PLAY'), hot(13), hour(14, 'PLAY')]);
     expect(headline(ws)).toEqual({ verdict: 'PLAY', word: 'Play', range: '12:00–15:00', also: null });
-    expect(defaultHour(ws)).toBe(720);
   });
 });
 
@@ -487,7 +435,7 @@ describe('a hot day is not a cancel day', () => {
 
   it('has no cancelled hour and says when to play, cautions or not', () => {
     const hours = PLAY_STARTS.map(hotHour);
-    expect(timeline(hours, false).map((s) => s.look)).toEqual(Array(15).fill('HOT'));
+    expect(dayStretches(hours)).toMatchObject([{ look: 'HOT', from: 420, to: 1320 }]);
     expect(headline(windows(hours))).toEqual({ verdict: 'PLAY', word: 'Play', range: '07:00–22:00', also: null });
   });
 
@@ -495,8 +443,7 @@ describe('a hot day is not a cancel day', () => {
     const hours = PLAY_STARTS.map((h) =>
       h === 14 ? hour(h, 'CANCEL', ['RAIN_RISK', 'COMFORT_HOT'], { rainPct: 85 }) : hotHour(h),
     );
-    expect(timeline(hours, false).filter((s) => s.look === 'CANCEL').map((s) => s.start)).toEqual([14 * 60]);
-    expect(watchList(hours).filter((i) => i.look === 'CANCEL')).toMatchObject([{ title: 'Rain', from: 840, to: 900 }]);
+    expect(dayStretches(hours).filter((i) => i.look === 'CANCEL')).toMatchObject([{ reason: 'RAIN_RISK', from: 840, to: 900 }]);
     expect(headline(windows(hours))).toEqual({ verdict: 'PLAY', word: 'Play', range: '07:00–14:00', also: 'Also 15:00–22:00' });
   });
 });
