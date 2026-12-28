@@ -1,4 +1,4 @@
-import { test, expect } from '@playwright/test';
+import { test, expect, type Page } from '@playwright/test';
 import { WEATHER_API_ORIGIN } from './weatherApi';
 
 test.describe('FPL Page', () => {
@@ -369,5 +369,101 @@ test.describe('FPL Page from Homepage', () => {
 
     const heading = page.getByRole('heading', { level: 1, name: 'FPL Predictions' });
     await expect(heading).toBeVisible();
+  });
+});
+
+test.describe('FPL Page Motion', () => {
+  const player = (player_id: number, player_name: string, position: string, predicted_points: number, haul_probability: number) =>
+    ({ player_id, player_name, position, predicted_points, haul_probability, chance_of_playing: 100 });
+  const trent = player(1, 'Trent Alexander-Arnold', 'DEF', 9.4, 40);
+  const salah = player(2, 'Salah', 'MID', 8.5, 50);
+  const palmer = player(3, 'Palmer', 'MID', 7.1, 20);
+  const haaland = player(4, 'Haaland', 'FWD', 9.2, 30);
+  const files: Record<string, unknown[]> = {
+    ALL: [salah, trent, haaland, palmer],
+    MID: [salah, palmer],
+    FWD: [haaland],
+  };
+
+  test.beforeEach(async ({ page }, testInfo) => {
+    test.skip(testInfo.project.name !== 'mobile', 'rows only move on phones');
+    const ok = (body: unknown) => ({ contentType: 'application/json', body: JSON.stringify(body) });
+    await page.route('**/data/fpl/latest.json', (route) => route.fulfill(ok({ gameweek: 25 })));
+    await page.route('**/data/fpl/top-*.json', (route) => {
+      const position = route.request().url().match(/top-(\w+)/)![1];
+      return route.fulfill(ok({ gameweek: 25, predictions: files[position] ?? [] }));
+    });
+  });
+
+  // Each row: its name, its opacity and transform, and how much of the track its bar fills.
+  const state = (page: Page) =>
+    page.locator('tbody tr').evaluateAll((rows) =>
+      rows.map((row) => {
+        const { opacity, transform } = getComputedStyle(row);
+        const bar = row.querySelector('[class*="meter"]')!;
+        const filled = bar.getBoundingClientRect().width / bar.parentElement!.getBoundingClientRect().width;
+        return `${row.querySelector('th')!.textContent} ${opacity} ${transform} ${Math.round(filled * 100)}`;
+      }),
+    );
+  // Reduced motion leaves instant transitions of its own, which are not motion.
+  const running = (page: Page) =>
+    page.evaluate(() => document.getAnimations().filter((a) => Number(a.effect!.getTiming().duration) > 1).length);
+
+  test('ends right after quick taps across filters and sorts', async ({ page }) => {
+    await page.goto('/website-portfolio/fpl');
+    await expect(page.getByRole('rowheader')).toHaveCount(4);
+    await expect.poll(() => running(page)).toBe(0);
+
+    // Haul already orders these, so nothing changes place and nothing moves.
+    await page.locator('thead button', { hasText: 'Haul' }).click();
+    await page.locator('thead button', { hasText: 'Haul' }).click();
+    await expect.poll(() => running(page)).toBe(0);
+    await page.locator('thead button', { hasText: 'Player' }).click();
+    expect(await running(page)).toBeGreaterThan(0);
+
+    await page.getByRole('button', { name: 'Midfielders' }).click();
+    await page.locator('thead button', { hasText: 'Points' }).click();
+    await page.getByRole('button', { name: 'Forwards' }).click();
+    await page.getByRole('button', { name: 'All' }).click();
+    await page.locator('thead button', { hasText: 'Haul' }).click();
+
+    // Each bar is its player's share of the best haul chance, 50.
+    await expect.poll(() => state(page)).toEqual([
+      'Salah 1 none 100',
+      'Trent Alexander-Arnold 1 none 80',
+      'Haaland 1 none 60',
+      'Palmer 1 none 40',
+    ]);
+  });
+
+  test('keeps the loading rows shimmering', async ({ page }) => {
+    await page.route('**/data/fpl/top-*.json', () => {}); // never answers
+    await page.goto('/website-portfolio/fpl');
+    const bar = page.locator('tbody [class*="skeleton"]').first();
+    await expect(bar).toBeVisible();
+    await expect
+      .poll(() => bar.evaluate((el) => el.getAnimations().map((a) => a.playState).join()))
+      .toBe('running');
+  });
+
+  test('moves nothing under reduced motion, and underlines the pressed position', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await page.goto('/website-portfolio/fpl');
+    await expect(page.getByRole('rowheader')).toHaveCount(4);
+
+    for (const name of ['Midfielders', 'All']) {
+      await page.getByRole('button', { name }).click();
+      await page.locator('thead button', { hasText: 'Player' }).click();
+      expect(await running(page)).toBe(0);
+    }
+    const underlined = await page
+      .getByRole('group', { name: 'Position' })
+      .getByRole('button')
+      .evaluateAll((buttons) =>
+        buttons
+          .filter((button) => getComputedStyle(button, '::before').backgroundColor !== 'rgba(0, 0, 0, 0)')
+          .map((button) => button.textContent),
+      );
+    expect(underlined).toEqual(['All']);
   });
 });
