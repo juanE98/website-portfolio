@@ -5,20 +5,14 @@ import { usePadelOutlook } from '@/hooks/usePadelOutlook';
 import { usePadelDay } from '@/hooks/usePadelDay';
 import {
   dayLabel,
-  defaultHour,
-  Headline,
+  dayStretches,
   headline,
-  minutesOf,
   playableHours,
-  timeline,
   updatedLabel,
-  watchList,
   windows,
 } from '@/lib/padelWeather';
-import type { Outlook, WeatherHour } from '@/types/padelWeather';
 import DayPicker from './DayPicker';
 import DaySummary from './DaySummary';
-import WatchList, { watchKey } from './WatchList';
 import styles from './PadelWeather.module.scss';
 
 function Notice({ title, children, onRetry }: { title: string; children?: React.ReactNode; onRetry?: () => void }) {
@@ -36,74 +30,6 @@ function Notice({ title, children, onRetry }: { title: string; children?: React.
 }
 
 const Skeleton = () => <div className={styles.skeleton} aria-hidden="true" />;
-
-interface DayPlanProps {
-  /** Court and day; a new one resets the selection. */
-  dayKey: string;
-  when: string;
-  /** Null while the day loads. */
-  head: Headline | null;
-  /** Playable hours; empty only while the day loads. */
-  hours: WeatherHour[];
-  play: Outlook['playHours'] | undefined;
-  isToday: boolean;
-  confidence: number | null;
-}
-
-/**
- * The headline, hour bar and watch cards, which share a selection. It stays mounted from one day to
- * the next, so the bars glide between them.
- */
-function DayPlan({ dayKey, when, head, hours, play, isToday, confidence }: DayPlanProps) {
-  const [picked, setPicked] = useState<number | null>(null);
-  const [lit, setLit] = useState<string | null>(null);
-  const [shownKey, setShownKey] = useState(dayKey);
-  if (shownKey !== dayKey) {
-    setShownKey(dayKey);
-    setPicked(null);
-    setLit(null);
-  }
-  const flagged = watchList(hours, play);
-  // Cancelled hours get no card: the bar shows them, and the selected hour says why.
-  const items = flagged.filter((i) => i.look !== 'CANCEL');
-  const at = (start: number | null) => hours.find((h) => minutesOf(h.start) === start);
-  // A background refresh can drop the picked hour or highlighted card; both then fall away.
-  const selected: WeatherHour | undefined = at(picked) ?? at(defaultHour(windows(hours, play))) ?? hours[0];
-  const highlight = items.find((i) => watchKey(i) === lit);
-  // The selected hour is quoted on its own: a run's worst figures could disagree with its tiles.
-  const watch = selected && watchList([selected], play)[0];
-
-  return (
-    <>
-      <DaySummary
-        headline={head}
-        when={when}
-        slots={timeline(hours, isToday, play)}
-        hours={hours}
-        confidence={confidence}
-        selected={selected}
-        watch={watch}
-        highlight={highlight}
-        onSelect={(start) => {
-          setPicked(start);
-          setLit(null);
-        }}
-      />
-      {/* With only cancelled hours flagged, the list would wrongly say the day is clear. */}
-      {selected && (items.length > 0 || flagged.length === 0) && (
-        <WatchList
-          items={items}
-          highlight={highlight}
-          onToggle={(item) => {
-            if (item === highlight) return setLit(null);
-            setLit(watchKey(item));
-            setPicked(item.from);
-          }}
-        />
-      )}
-    </>
-  );
-}
 
 /** The court shown first. The API still owns the court list. */
 const DEFAULT_COURT = 'landers-pocket';
@@ -171,14 +97,10 @@ export default function PadelWeather() {
     const head = dayData ? headline(windows(hours, play)) : null;
     status = head ? [head.word, head.range].filter(Boolean).join(' ') : 'Loading the day…';
     body = (
-      <DayPlan
-        dayKey={`${location}-${date}`}
+      <DaySummary
         when={`${dayIndex === 0 ? 'Today' : dayLabel(date!)} at ${current.location.name}`}
-        head={head}
-        hours={hours}
-        play={play}
-        // Without hours, every slot of today would read as already past.
-        isToday={dayData !== null && dayIndex === 0}
+        headline={head}
+        stretches={dayStretches(hours, play)}
         confidence={dayData?.confidence ?? null}
       />
     );

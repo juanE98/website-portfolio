@@ -123,21 +123,17 @@ describe('PadelWeather', () => {
     expect(global.fetch).not.toHaveBeenCalled();
   });
 
-  it('shows today: the best window, past hours, things to watch and sources', async () => {
+  it('shows today: the best window, the day in order and sources', async () => {
     renderPage();
-    expect(await screen.findByRole('heading', { name: 'Play 16:00–18:00' })).toBeInTheDocument();
+    expect(await screen.findByRole('heading', { name: 'Play 16:00–18:00' })).toHaveClass('play');
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook?location=landers-pocket`);
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook/${TODAY}?location=landers-pocket`);
-    expect(screen.getByText('Also 19:00–20:00')).toBeInTheDocument();
-    expect(screen.getByText('07:00, already past')).toBeInTheDocument();
-    expect(screen.getByText('16:00, PLAY')).toBeInTheDocument();
-    expect(screen.getByText('20:00, no forecast')).toBeInTheDocument();
-    expect(cards()).toHaveLength(1);
-    expect(screen.getByText(/Today at Landers Pocket/)).toBeInTheDocument();
-    expect(screen.getByRole('heading', { name: 'Strong wind' })).toBeInTheDocument();
-    expect(screen.getByText('18:00–19:00')).toBeInTheDocument();
-    expect(screen.getByText('Gusts 31 km/h.', { exact: false })).toBeInTheDocument();
-    expect(screen.getByText('84% confidence')).toBeInTheDocument();
+    expect(summaryText()).toEqual(['Today at Landers Pocket', 'Also 19:00–20:00. Forecast confidence 84%.']);
+    expect(lines()).toEqual([
+      '16:00–18:00|Good to play',
+      '18:00–19:00|Take care|Gusts 31 km/h. Take care, and keep lobs low.',
+      '19:00–20:00|Good to play',
+    ]);
     expect(screen.getByRole('status')).toHaveTextContent('Play 16:00–18:00');
 
     const credit = screen.getByRole('link', { name: 'Weather data by Open-Meteo.com' });
@@ -149,72 +145,88 @@ describe('PadelWeather', () => {
     expect(screen.getByText(/Experimental data, accessed through BigQuery\./)).toBeInTheDocument();
   });
 
-  const hourButton = (name: string) => screen.getByRole('button', { name });
-  const cards = () => within(screen.getByRole('region', { name: 'Things to watch' })).getAllByRole('listitem');
-  const detail = () => screen.getByRole('group', { name: 'Selected hour' });
+  const summarySection = () => screen.getByRole('region', { name: 'Day summary' });
+  /** The paragraphs around the headline. */
+  const summaryText = () => [...summarySection().querySelectorAll('p')].map((p) => p.textContent);
+  const list = () => screen.getByRole('list', { name: 'The day in order' });
+  /** Each stretch as `time|label|note|facts`, leaving out what it does not have. */
+  const lines = () =>
+    within(list())
+      .getAllByRole('listitem')
+      .map((li) => [...li.children].map((c) => c.textContent).join('|'));
   const loaded = () => screen.findByRole('heading', { name: /^Play / });
 
   /** Today at Landers Pocket with the given hours. */
-  const todayWith = (hours: ReturnType<typeof cell>[]) =>
+  const todayWith = (hours: ReturnType<typeof cell>[], confidence: number | null = 84) =>
     mockApi((url) =>
-      url.pathname.endsWith(TODAY) ? { status: 200, body: { ...dayFor('landers-pocket', TODAY), hours } } : api(url),
+      url.pathname.endsWith(TODAY)
+        ? { status: 200, body: { ...dayFor('landers-pocket', TODAY), hours, confidence } }
+        : api(url),
     );
 
-  it('shows the headline window’s first hour, then the numbers of a clicked one', async () => {
-    const numbers = { rainPct: 5, rainMm: 0, windKmh: 12, gustKmh: 20, tempC: 27, feelsLikeC: 29 };
-    todayWith([cell(TODAY, 16, 'PLAY'), cell(TODAY, 17, 'PLAY', [], numbers)]);
-    renderPage();
-    await loaded();
-    expect(hourButton('16:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
-    expect(hourButton('07:00, already past')).toBeDisabled();
-    expect(hourButton('20:00, no forecast')).toBeDisabled();
-
-    fireEvent.click(hourButton('17:00, PLAY'));
-    expect(hourButton('17:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
-    for (const text of ['17:00–18:00', 'Good to play', 'Rain5%none expected', 'Temp27°feels 29°']) {
-      expect(detail()).toHaveTextContent(text);
-    }
-  });
-
-  const tiles = () => within(detail()).getAllByRole('term').map((t) => t.textContent);
-
-  it('shows glass, court, rain and temperature tiles', async () => {
-    const extra = { humidityPct: 64, rainPct: 5, rainMm: 4.2, tempC: 27 };
+  it('lists a mixed day in order, with each stretch’s top temperature and rain chance', async () => {
     todayWith([
-      cell(TODAY, 16, 'PLAY', [], { ...extra, glass: 'DRY', court: 'DRY' }),
-      cell(TODAY, 17, 'CAUTION', ['COURT_DAMP'], { ...extra, glass: 'MOIST', court: 'DAMP', courtDryFrom: '19:00' }),
-      cell(TODAY, 18, 'CANCEL', ['COURT_WET'], { glass: 'WET', court: 'WET' }),
+      cell(TODAY, 16, 'PLAY', [], { tempC: 27, rainPct: 0 }),
+      cell(TODAY, 17, 'PLAY', [], { tempC: 29, rainPct: 5 }),
+      cell(TODAY, 18, 'CAUTION', ['COURT_DAMP'], { tempC: 26 }),
+      cell(TODAY, 19, 'CANCEL', ['RAIN_RISK'], { rainPct: 80, rainMm: 3.1 }),
     ]);
     renderPage();
     await loaded();
-    expect(tiles()).toEqual(['Glass', 'Court', 'Rain', 'Temp']);
-    expect(detail()).toHaveTextContent('GlassDry64% humidityCourtDrygood to play onRain5%up to 4.2 mm');
-    expect(detail()).not.toHaveTextContent(/dry by|still drying/);
-
-    fireEvent.click(hourButton('17:00, CAUTION'));
-    expect(detail()).toHaveTextContent('GlassMoist64% humidityCourtDampdry by about 19:00');
-
-    fireEvent.click(hourButton('18:00, CANCEL'));
-    // No dry time, so no estimate; no humidity, so no second line on the glass.
-    expect(detail()).toHaveTextContent('GlassWetCourtWetstill drying');
-    expect(detail()).not.toHaveTextContent(/about|humidity/);
+    expect(lines()).toEqual([
+      '16:00–18:00|Good to play|Up to 29°, 5% rain',
+      '18:00–19:00|Take care|Still drying after rain. Check the court first.|Up to 26°',
+      '19:00–20:00|Avoid|80% chance of rain, up to 3.1 mm.|80% rain',
+    ]);
+    expect(within(list()).getAllByRole('listitem').map((li) => li.className.split(' ')[1])).toEqual([
+      'play',
+      'caution',
+      'cancel',
+    ]);
   });
 
-  it('leaves Glass and Court out when the API does not send them', async () => {
+  it('counts hot hours as play, and names a caution beside the heat', async () => {
+    todayWith([
+      cell(TODAY, 12, 'PLAY', [], { tempC: 29 }),
+      cell(TODAY, 13, 'PLAY', ['COMFORT_HOT'], { tempC: 33, feelsLikeC: 36 }),
+      cell(TODAY, 14, 'CAUTION', ['WIND_CAUTION', 'COMFORT_HOT'], { tempC: 32, feelsLikeC: 35 }),
+    ]);
     renderPage();
-    await loaded();
-    expect(tiles()).toEqual(['Rain', 'Temp']);
+    expect(await screen.findByRole('heading', { name: 'Play 12:00–15:00' })).toHaveClass('play');
+    expect(lines()).toEqual([
+      '12:00–13:00|Good to play|Up to 29°',
+      '13:00–15:00|Hot but playable|Feels like 36°C. Also strong wind. Bring extra water.|Up to 33°',
+    ]);
+    expect(within(list()).getAllByRole('listitem')[1]).toHaveClass('hot');
   });
 
-  it('gives the reason under the time for caution and cancel hours only', async () => {
+  it('names the caution hours on a mostly cancelled day', async () => {
+    const wet = Array.from({ length: 14 }, (_, i) => cell(TODAY, 7 + i, 'CANCEL', ['COURT_WET']));
+    todayWith([...wet, cell(TODAY, 21, 'CAUTION', ['COURT_DAMP'])]);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Take care 21:00–22:00' })).toHaveClass('caution');
+    expect(lines()).toEqual([
+      '07:00–21:00|Avoid|Recent rain soaked the court.',
+      '21:00–22:00|Take care|Still drying after rain. Check the court first.',
+    ]);
+  });
+
+  it('says a cancel-only day is not a playing day, and lists why', async () => {
+    todayWith([
+      cell(TODAY, 16, 'CANCEL', ['RAIN_RISK'], { rainPct: 75, rainMm: 1 }),
+      cell(TODAY, 17, 'CANCEL', ['RAIN_RISK'], { rainPct: 90, rainMm: 6 }),
+    ]);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Not a playing day' })).toHaveClass('cancel');
+    expect(lines()).toEqual(['16:00–18:00|Avoid|90% chance of rain, up to 6 mm.|90% rain']);
+  });
+
+  it('leaves out the confidence when the API does not send it', async () => {
+    todayWith([cell(TODAY, 16, 'PLAY')], null);
     renderPage();
     await loaded();
-    expect(detail()).not.toHaveTextContent('Gusts 31 km/h.');
-    fireEvent.click(hourButton('18:00, CAUTION'));
-    expect(within(detail()).getByText('Gusts 31 km/h.')).toBeInTheDocument();
-    fireEvent.click(hourButton('19:00, PLAY'));
-    expect(detail()).not.toHaveTextContent('Gusts 31 km/h.');
-    expect(within(detail()).getByText('Nothing to watch.')).toBeInTheDocument();
+    // No other window either, so there is no second paragraph.
+    expect(summaryText()).toEqual(['Today at Landers Pocket']);
   });
 
   it('marks the chosen day in the strip', async () => {
@@ -231,60 +243,9 @@ describe('PadelWeather', () => {
     expect(rowDay(/15 December/)).toHaveAttribute('aria-pressed', 'false');
   });
 
-  it('moves between hours with the arrow keys, skipping missing ones', async () => {
-    todayWith([cell(TODAY, 16, 'PLAY'), cell(TODAY, 18, 'PLAY')]);
+  it('keeps the calendar, and a placeholder for the summary, while another day loads', async () => {
     renderPage();
     await loaded();
-    fireEvent.keyDown(hourButton('16:00, PLAY'), { key: 'ArrowRight' });
-    expect(hourButton('18:00, PLAY')).toHaveFocus();
-    expect(hourButton('18:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
-    fireEvent.keyDown(hourButton('18:00, PLAY'), { key: 'ArrowLeft' });
-    expect(hourButton('16:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('highlights a watch card’s hours until it is toggled off or an hour is picked', async () => {
-    renderPage();
-    await loaded();
-    const card = screen.getByRole('button', { name: 'Strong wind' });
-
-    fireEvent.click(card);
-    expect(card).toHaveAttribute('aria-pressed', 'true');
-    expect(hourButton('18:00, CAUTION')).toHaveAttribute('aria-pressed', 'true');
-    expect(hourButton('18:00, CAUTION')).not.toHaveClass('dim');
-    expect(hourButton('16:00, PLAY')).toHaveClass('dim');
-
-    fireEvent.click(card);
-    expect(card).toHaveAttribute('aria-pressed', 'false');
-    expect(hourButton('16:00, PLAY')).not.toHaveClass('dim');
-
-    fireEvent.click(card);
-    fireEvent.click(hourButton('17:00, PLAY'));
-    expect(card).toHaveAttribute('aria-pressed', 'false');
-    expect(hourButton('16:00, PLAY')).not.toHaveClass('dim');
-  });
-
-  it('forgets the selected hour and highlighted card when the day changes', async () => {
-    renderPage();
-    await loaded();
-    fireEvent.click(screen.getByRole('button', { name: 'Strong wind' }));
-    fireEvent.click(rowDay(/16 December/));
-    await screen.findByRole('heading', { name: 'Not a playing day' });
-    fireEvent.click(rowDay(/15 December/));
-    await loaded();
-    expect(screen.getByRole('button', { name: 'Strong wind' })).toHaveAttribute('aria-pressed', 'false');
-    expect(hourButton('16:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
-
-    fireEvent.click(hourButton('17:00, PLAY'));
-    fireEvent.click(rowDay(/16 December/));
-    fireEvent.click(rowDay(/15 December/));
-    expect(hourButton('16:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
-  });
-
-  it('keeps the hour bar in place, flat, while another day loads', async () => {
-    renderPage();
-    await loaded();
-    const bar = screen.getByRole('list', { name: 'Hour by hour' });
-    const seven = hourButton('07:00, already past');
 
     let release: () => void = () => undefined;
     global.fetch = jest.fn(
@@ -296,40 +257,13 @@ describe('PadelWeather', () => {
     fireEvent.click(rowDay(/16 December/));
 
     expect(screen.getByRole('status')).toHaveTextContent('Loading the day…');
-    expect(screen.getByRole('list', { name: 'Hour by hour' })).toBe(bar);
-    expect(within(bar).getAllByRole('button')).toHaveLength(15);
-    for (const button of within(bar).getAllByRole('button')) expect(button).toBeDisabled();
-    expect(hourButton('07:00, loading')).toBe(seven);
-    expect(screen.queryByRole('group', { name: 'Selected hour' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('region', { name: 'Things to watch' })).not.toBeInTheDocument();
-    expect(screen.queryByRole('heading', { name: /^Play / })).not.toBeInTheDocument();
+    expect(dayRow()).toBeInTheDocument();
+    expect(summarySection().firstElementChild).toHaveClass('daySkeleton');
+    expect(summarySection().firstElementChild).toHaveAttribute('aria-hidden', 'true');
+    expect(summarySection()).toHaveTextContent('');
 
     await act(async () => release());
     expect(await screen.findByRole('heading', { name: 'Not a playing day' })).toBeInTheDocument();
-    expect(hourButton('07:00, CANCEL')).toBe(seven);
-  });
-
-  it('does not mark today as past while it loads', async () => {
-    const answer = global.fetch;
-    global.fetch = jest.fn((input: string) =>
-      new URL(input).pathname === '/outlook' ? answer(input) : new Promise(() => {}),
-    ) as jest.Mock;
-    renderPage();
-    expect(await screen.findByRole('button', { name: '07:00, loading' })).toBeDisabled();
-    expect(screen.queryByRole('button', { name: /already past/ })).not.toBeInTheDocument();
-  });
-
-  it('falls back to the default hour when a refresh removes the selected one', async () => {
-    renderPage();
-    await loaded();
-    fireEvent.click(hourButton('19:00, PLAY'));
-
-    todayWith([cell(TODAY, 16, 'PLAY'), cell(TODAY, 17, 'PLAY')]);
-    await act(async () => {
-      await revalidate(`${BASE}/outlook/${TODAY}?location=landers-pocket`);
-    });
-    expect(detail()).toHaveTextContent('16:00–17:00');
-    expect(hourButton('16:00, PLAY')).toHaveAttribute('aria-pressed', 'true');
   });
 
   it('says when today has no playing hours left', async () => {
@@ -348,110 +282,6 @@ describe('PadelWeather', () => {
     expect(within(dayRow()).getByRole('button', { name: 'Today, Tuesday 15 December, no hours left' })).toBeInTheDocument();
   });
 
-  it('shows a hot but playable hour with its own label, icon and wording', async () => {
-    todayWith([
-      cell(TODAY, 12, 'PLAY', [], { tempC: 29, feelsLikeC: 31 }),
-      cell(TODAY, 13, 'PLAY', ['WIND_OK', 'COMFORT_HOT'], { tempC: 33, feelsLikeC: 36 }),
-    ]);
-    renderPage();
-    // The headline counts it as play.
-    expect(await screen.findByRole('heading', { name: 'Play 12:00–14:00' })).toHaveClass('play');
-
-    expect(hourButton('12:00, PLAY').querySelector('svg')).toBeNull();
-    expect(within(detail()).getByText('29')).not.toHaveClass('hot');
-    const hot = hourButton('13:00, hot but playable');
-    expect(hot).toHaveClass('hot');
-    expect(hot.querySelector('svg')).toHaveAttribute('aria-hidden', 'true');
-
-    fireEvent.click(hot);
-    expect(detail()).toHaveClass('hot');
-    expect(within(detail()).getByText('Hot but playable')).toBeInTheDocument();
-    expect(within(detail()).getByText('Feels like 36°C.')).toBeInTheDocument();
-    expect(within(detail()).getByText('33')).toHaveClass('value', 'hot');
-
-    expect(cards()).toHaveLength(1);
-    const [card] = cards();
-    expect(card).toHaveClass('hot');
-    expect(card).toHaveTextContent('HotHot but playable13:00–14:00Feels like 36°C. Bring extra water.');
-  });
-
-  it('quotes a hot hour’s own feels-like under its time, and the run’s highest on the card', async () => {
-    todayWith([
-      cell(TODAY, 12, 'PLAY', ['COMFORT_HOT'], { tempC: 33, feelsLikeC: 36 }),
-      cell(TODAY, 13, 'PLAY', ['COMFORT_HOT'], { tempC: 35, feelsLikeC: 38 }),
-    ]);
-    renderPage();
-    await screen.findByRole('heading', { name: 'Play 12:00–14:00' });
-    expect(within(detail()).getByText('Feels like 36°C.')).toBeInTheDocument();
-    expect(cards()[0]).toHaveTextContent('HotHot but playable12:00–14:00Feels like 38°C.');
-
-    fireEvent.click(hourButton('13:00, hot but playable'));
-    expect(within(detail()).getByText('Feels like 38°C.')).toBeInTheDocument();
-  });
-
-  it('lists HOT second in the legend, with the sun icon', async () => {
-    renderPage();
-    await loaded();
-    const entry = screen.getByText('Hot but playable');
-    expect(entry.querySelector('svg')).toBeInTheDocument();
-    expect(entry.parentElement).toHaveAttribute('aria-hidden', 'true');
-    expect(entry.parentElement).toHaveTextContent('Good to play Hot but playable Take care Avoid');
-  });
-
-  it('shows a hot hour with a caution as hot and playable, and names the caution', async () => {
-    todayWith([cell(TODAY, 16, 'CAUTION', ['WIND_CAUTION', 'COMFORT_HOT'], { gustKmh: 50, tempC: 32, feelsLikeC: 35 })]);
-    renderPage();
-    await screen.findByRole('heading', { name: 'Play 16:00–17:00' });
-
-    expect(hourButton('16:00, hot but playable')).toHaveClass('hot');
-    expect(within(detail()).getByText('Hot but playable')).toBeInTheDocument();
-    expect(within(detail()).getByText('Feels like 35°C. Also strong wind.')).toBeInTheDocument();
-    const [card] = cards();
-    expect(card).toHaveClass('hot');
-    expect(card).toHaveTextContent('HotHot but playable16:00–17:00Feels like 35°C. Also strong wind. Bring extra water.');
-  });
-
-  it('names the caution hours, and cards only those, on a mostly cancelled day', async () => {
-    const wet = Array.from({ length: 14 }, (_, i) => cell(TODAY, 7 + i, 'CANCEL', ['COURT_WET']));
-    todayWith([...wet, cell(TODAY, 21, 'CAUTION', ['COURT_DAMP'])]);
-    renderPage();
-    expect(await screen.findByRole('heading', { name: 'Take care 21:00–22:00' })).toHaveClass('caution');
-    expect(cards()).toHaveLength(1);
-    expect(cards()[0]).toHaveTextContent('Court dampTake care21:00–22:00');
-
-    // A red hour has no card, but still says why when picked.
-    fireEvent.click(hourButton('07:00, CANCEL'));
-    expect(within(detail()).getByText('Recent rain soaked the court.')).toBeInTheDocument();
-  });
-
-  it('leaves the cards out, rather than saying all clear, when only cancelled hours are flagged', async () => {
-    todayWith([cell(TODAY, 16, 'CANCEL', ['RAIN_RISK'], { rainPct: 80 })]);
-    renderPage();
-    await screen.findByRole('heading', { name: 'Not a playing day' });
-    expect(screen.queryByRole('region', { name: 'Things to watch' })).not.toBeInTheDocument();
-    expect(screen.queryByText('Clear all day.')).not.toBeInTheDocument();
-    expect(within(detail()).getByText('80% chance of rain.')).toBeInTheDocument();
-  });
-
-  it('quotes a red hour’s own figures, not the worst of its neighbours', async () => {
-    todayWith([
-      cell(TODAY, 16, 'CANCEL', ['RAIN_RISK'], { rainPct: 75, rainMm: 1 }),
-      cell(TODAY, 17, 'CANCEL', ['RAIN_RISK'], { rainPct: 90, rainMm: 6 }),
-    ]);
-    renderPage();
-    await screen.findByRole('heading', { name: 'Not a playing day' });
-    expect(within(detail()).getByText('75% chance of rain, up to 1 mm.')).toBeInTheDocument();
-    fireEvent.click(hourButton('17:00, CANCEL'));
-    expect(within(detail()).getByText('90% chance of rain, up to 6 mm.')).toBeInTheDocument();
-  });
-
-  it('says a clear day is clear', async () => {
-    todayWith([cell(TODAY, 16, 'PLAY')]);
-    renderPage();
-    await loaded();
-    expect(screen.getByText('Clear all day.')).toBeInTheDocument();
-  });
-
   it('falls back to the court the API picks when it no longer has the default one', async () => {
     mockApi((url) => (url.searchParams.get('location') === 'landers-pocket' ? { status: 400, body: { error: 'unknown location' } } : api(url)));
     renderPage();
@@ -468,7 +298,8 @@ describe('PadelWeather', () => {
     expect(await screen.findByRole('heading', { name: 'Take care 07:00–08:00' })).toBeInTheDocument();
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook?location=the-gap`);
     expect(global.fetch).toHaveBeenCalledWith(`${BASE}/outlook/${TODAY}?location=the-gap`);
-    expect(screen.getByText(/Today at The Gap/)).toBeInTheDocument();
+    expect(screen.getByText('Today at The Gap')).toBeInTheDocument();
+    expect(lines()).toEqual(['07:00–08:00|Take care|Gusts 33 km/h. Take care, and keep lobs low.']);
   });
 
   it('picks another day from the strip, with each day’s quality', async () => {
@@ -478,11 +309,8 @@ describe('PadelWeather', () => {
 
     fireEvent.click(rowDay(/16 December, poor day/));
     expect(await screen.findByRole('heading', { name: 'Not a playing day' })).toBeInTheDocument();
-    expect(screen.getByText(/Wed 16 Dec at Landers Pocket/)).toBeInTheDocument();
-    // In the selected hour only: cancelled hours get no card.
-    expect(screen.getAllByText('80% chance of rain, up to 3.1 mm.')).toHaveLength(1);
-    // Only today has past hours.
-    expect(screen.queryByText(/already past/)).not.toBeInTheDocument();
+    expect(screen.getByText('Wed 16 Dec at Landers Pocket')).toBeInTheDocument();
+    expect(lines()).toEqual(['07:00–08:00|Avoid|80% chance of rain, up to 3.1 mm.|80% rain']);
   });
 
   it('shows a pending day as not forecast yet', async () => {
