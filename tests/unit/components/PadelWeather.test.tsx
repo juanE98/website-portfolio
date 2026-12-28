@@ -229,7 +229,7 @@ describe('PadelWeather', () => {
     expect(summaryText()).toEqual(['Today at Landers Pocket']);
   });
 
-  it('marks the chosen day in the strip', async () => {
+  it('marks the chosen day in the calendar', async () => {
     renderPage();
     await loaded();
     expect(within(dayRow()).getAllByRole('button')).toHaveLength(3);
@@ -238,7 +238,7 @@ describe('PadelWeather', () => {
     expect(rowDay(/15 December/)).toHaveAttribute('aria-pressed', 'true');
 
     fireEvent.click(rowDay(/16 December, poor day/));
-    expect(rowDay(/16 December/)).toHaveTextContent('Wed16');
+    expect(rowDay(/16 December/)).toHaveTextContent('16Poor');
     expect(rowDay(/16 December/)).toHaveAttribute('aria-pressed', 'true');
     expect(rowDay(/15 December/)).toHaveAttribute('aria-pressed', 'false');
   });
