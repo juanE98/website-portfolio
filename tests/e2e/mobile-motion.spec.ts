@@ -243,7 +243,7 @@ test.describe('Phone motion', () => {
   test('turning the phone never fades what has been seen', async ({ page }) => {
     await page.setViewportSize({ width: 844, height: 390 });
     await open(page);
-    // The load-time entrance has its own stylesheet on phones; this is about what scrolling showed.
+    // What scrolling showed; the next test is about what loading showed.
     const seen = await page.evaluate(async () => {
       const { parts, opacity, scroll } = window.motion;
       const found = new Set<HTMLElement>();
@@ -274,6 +274,42 @@ test.describe('Phone motion', () => {
     }
     expect(await page.evaluate(() => (window as Window & { lowest?: number }).lowest)).toBeGreaterThan(0.99);
   });
+
+  for (const route of PAGES) {
+    test(`turning the phone does not replay the load of ${route.name}`, async ({ page }) => {
+      await open(page, route);
+      const playing = () =>
+        page.evaluate(
+          () =>
+            document
+              .getAnimations()
+              .filter((a) => a.playState === 'running' && a.effect!.getComputedTiming().endTime !== Infinity).length
+        );
+      await expect.poll(playing).toBe(0);
+
+      const found = await page.evaluate(() => {
+        const { parts, opacity, rest } = window.motion;
+        const loaded = parts().filter((el) => !el.closest('.reveal, .unmask') && el.getBoundingClientRect().top < innerHeight && rest(el));
+        const w = window as Window & { lowest?: number };
+        w.lowest = 1;
+        const watch = () => {
+          w.lowest = Math.min(w.lowest!, ...loaded.map(opacity));
+          requestAnimationFrame(watch);
+        };
+        requestAnimationFrame(watch);
+        return loaded.length;
+      });
+      expect(found).toBeGreaterThan(2);
+
+      for (const size of [{ width: 844, height: 390 }, { width: 390, height: 844 }]) {
+        await page.setViewportSize(size);
+        await page.evaluate(async () => {
+          for (let i = 0; i < 20; i++) await window.motion.frame();
+        });
+      }
+      expect(await page.evaluate(() => (window as Window & { lowest?: number }).lowest)).toBeGreaterThan(0.99);
+    });
+  }
 
   test('scrolling back up leaves the Experience line and dots drawn', async ({ page }) => {
     await open(page);
