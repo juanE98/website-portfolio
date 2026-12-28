@@ -110,21 +110,31 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 
-// Scrolls sideways when the 14 days do not fit.
-.dayRow {
-  position: relative; // offsetParent of the days, for scrolling the selected one into view
-  display: grid;
-  grid-auto-flow: column;
-  grid-auto-columns: minmax(58px, 1fr);
-  gap: 4px;
+// Monday to Sunday.
+.calendar {
   margin-top: 28px;
-  padding: 4px 0;
-  overflow-x: auto;
-  overscroll-behavior-x: contain;
-  scrollbar-width: none;
+}
 
-  &::-webkit-scrollbar {
-    display: none;
+.calendarHeading {
+  margin-bottom: 14px;
+  font: 400 20px/1.2 $gugi;
+}
+
+.week {
+  display: grid;
+  grid-template-columns: repeat(7, minmax(0, 1fr));
+  gap: 4px;
+}
+
+.weekdays {
+  margin-bottom: 6px;
+  font-size: 14px;
+  color: $muted;
+  text-align: center;
+
+  > :nth-child(n + 6) {
+    font-weight: 600;
+    color: $text;
   }
 }
 
@@ -132,53 +142,64 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   display: flex;
   flex-direction: column;
   align-items: center;
-  gap: 4px;
-  padding: 12px 0;
-  font-size: 14px;
-  color: $muted;
+  gap: 3px;
+  min-width: 0;
+  min-height: 76px;
+  padding: 6px 0 8px;
+  background: #111823;
   border-radius: 8px;
 
   &:hover {
-    color: $text;
+    filter: brightness(1.3);
   }
 
   &[aria-pressed='true'] {
-    color: #fff;
-    background: #1a2331;
+    box-shadow: inset 0 0 0 2px $accent;
   }
-
-  // Inside the row, which would clip a ring around the button.
-  &:focus-visible {
-    outline-offset: -2px;
-  }
-}
-
-.dayNumber {
-  font-size: 22px;
-  line-height: 1.2;
-}
-
-// Day quality: width differs as well as colour.
-.marker {
-  width: 6px;
-  height: 4px;
-  margin-top: 4px;
-  background: #465264;
-  border-radius: 2px;
-  outline: 1px solid transparent; // shows the marker in forced colours
 
   &.good {
-    width: 24px;
-    background: $play;
+    --quality: #{$play};
+    background: rgba($play, 0.2);
   }
 
   &.mixed {
-    width: 14px;
-    background: $caution;
+    --quality: #{$caution};
+    background: rgba($caution, 0.13);
   }
 
   &.poor {
-    background: $cancel;
+    --quality: #{$cancel};
+    background: rgba($cancel, 0.13);
+  }
+}
+
+.tag {
+  height: 1.2em; // held when empty, so the numbers line up
+  font-size: 12px;
+  line-height: 1.2;
+}
+
+.dayNumber {
+  font-size: 20px;
+  line-height: 1.1;
+}
+
+// Shrinks with the columns, so "Mixed" stays inside its box.
+.quality {
+  font-size: clamp(11px, 3.4vw, 15px);
+  font-weight: 500;
+  line-height: 1.4;
+  color: var(--quality, #{$muted});
+}
+
+// The narrowest phones: seven columns borrow from the side margins.
+@media (max-width: 360px) {
+  .calendar {
+    margin-inline: calc(#{$gutter} / -2);
+  }
+
+  .week {
+    gap: 2px;
   }
 }
 
