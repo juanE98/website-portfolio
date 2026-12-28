@@ -5,8 +5,8 @@ import { GLIDE_EASE, glides } from '@/lib/glide';
  * For a group of `aria-pressed` buttons marked by their `::before` (with `transform-origin: 0 0`,
  * present but clear on the others): on phones the newly pressed button's marker slides from the last one.
  */
-export function useGlidingMark<T extends HTMLElement = HTMLDivElement>(duration: number) {
-  const ref = useRef<T>(null);
+export function useGlidingMark(duration: number) {
+  const ref = useRef<HTMLDivElement>(null);
   const last = useRef<HTMLElement | null>(null);
   const sliding = useRef<Animation | null>(null);
 

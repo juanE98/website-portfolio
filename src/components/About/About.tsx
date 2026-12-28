@@ -1,7 +1,7 @@
 'use client';
 
 import { Fragment, useEffect, useRef, useState, type CSSProperties, type ReactNode } from 'react';
-import { useScrollVisibility } from '@/hooks/useScrollVisibility';
+import { INSIDE, useScrollVisibility } from '@/hooks/useScrollVisibility';
 import { useTallScene } from '@/hooks/useTallScene';
 import layout from '@/app/page.module.scss';
 import { CLOSE, FIELD_STARTS, LANDINGS, LINES, VALUE_STARTS } from './response';
@@ -136,7 +136,7 @@ export default function About() {
           part.classList.add(styles.play);
         }),
       // On phones, where useScrollVisibility shows them, so that what is shown always counts as read.
-      { rootMargin: `0px 0px ${window.matchMedia(PHONE).matches ? '-60px' : '-18%'} 0px` }
+      { rootMargin: `0px 0px ${window.matchMedia(PHONE).matches ? `-${INSIDE}px` : '-18%'} 0px` }
     );
     sceneRef.current!.querySelectorAll(`.${styles.part}`).forEach((part) => observer.observe(part));
     return () => observer.disconnect();

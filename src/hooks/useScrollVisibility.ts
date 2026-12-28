@@ -7,7 +7,7 @@ interface UseScrollVisibilityOptions {
   visibilityThreshold?: number;
 }
 
-const INSIDE = 60; // px onto the screen before a block starts; less, and it finishes unseen
+export const INSIDE = 60; // px onto the screen before a block starts; less, and it finishes unseen
 const FAST = 2; // px per ms; past this nobody can follow the motion
 
 /**
