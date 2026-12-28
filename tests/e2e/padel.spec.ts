@@ -329,6 +329,86 @@ test.describe('Padel weather page on a phone', () => {
   });
 });
 
+/** How each button of a group draws its ::before marker. */
+const markers = (group: Locator) =>
+  group.getByRole('button').evaluateAll((buttons) =>
+    buttons.map((button) => {
+      const { boxShadow, transform } = getComputedStyle(button, '::before');
+      return { marked: boxShadow !== 'none', transform };
+    }),
+  );
+const markedOnly = (count: number, on: number) =>
+  Array.from({ length: count }, (_, i) => ({ marked: i === on, transform: 'none' }));
+
+const sideways = (page: Page) => page.evaluate(() => document.documentElement.scrollWidth - window.innerWidth);
+
+test.describe('Padel weather motion on a phone', () => {
+  test.use({ viewport: { width: 390, height: 844 }, hasTouch: true });
+
+  test('ends the outline on the chosen day after quick taps', async ({ page }) => {
+    await mockApi(page);
+    await page.goto('/website-portfolio/padel');
+    await expect(headline(page)).toHaveText('Play 17:00–22:00');
+    const days = calendar(page).getByRole('button');
+
+    for (const i of [5, 9, 2]) await days.nth(i).tap();
+    // Still sliding, and the page no wider for the lines on their way in.
+    expect(
+      await days.nth(2).evaluate((el) =>
+        el.getAnimations({ subtree: true }).some((a) => (a.effect as KeyframeEffect).pseudoElement === '::before'),
+      ),
+    ).toBe(true);
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await expect(days.nth(2)).toHaveAttribute('aria-pressed', 'true');
+    await expect.poll(() => markers(calendar(page))).toEqual(markedOnly(14, 2));
+  });
+
+  test('does not move the calendar while another court loads', async ({ page }) => {
+    await mockApi(page);
+    let release = () => {};
+    const held = new Promise<void>((done) => (release = done));
+    await page.route(`${WEATHER_API_ORIGIN}/outlook?location=the-gap`, async (route) => {
+      await held;
+      await route.fallback();
+    });
+    await page.goto('/website-portfolio/padel');
+    await expect(headline(page)).toHaveText('Play 17:00–22:00');
+    const place = () =>
+      calendar(page).evaluate((el: HTMLElement) => [el.offsetTop, el.offsetHeight, el.getBoundingClientRect().top]);
+    // The entrances are over.
+    await expect.poll(() => page.evaluate(() => document.getAnimations().length)).toBe(0);
+    const before = await place();
+
+    await page.getByRole('button', { name: 'The Gap' }).tap();
+    await expect(page.getByRole('status')).toHaveText('Loading the outlook…');
+    await expect(page.locator('[aria-busy="true"]')).toHaveCSS('opacity', '0.5');
+    expect(await place()).toEqual(before);
+    release();
+    await expect(summary(page).getByText('Today at The Gap')).toBeVisible();
+    expect(await sideways(page)).toBeLessThanOrEqual(0);
+    await expect(page.locator('[aria-busy="false"]')).toHaveCSS('opacity', '1');
+    expect(await place()).toEqual(before);
+  });
+
+  test('switches at once under reduced motion, with the markers on the right buttons', async ({ page }) => {
+    await page.emulateMedia({ reducedMotion: 'reduce' });
+    await mockApi(page);
+    await page.goto('/website-portfolio/padel');
+    await expect(headline(page)).toHaveText('Play 17:00–22:00');
+    const running = () => page.evaluate(() => document.getAnimations().length);
+
+    await calendar(page).getByRole('button').nth(1).tap();
+    await expect(headline(page)).toHaveText('Not a playing day');
+    await expect.poll(running).toBe(0);
+    await page.getByRole('button', { name: 'The Gap' }).tap();
+    await expect(summary(page).getByText('Wed 16 Dec at The Gap')).toBeVisible();
+    await expect.poll(running).toBe(0);
+
+    await expect.poll(() => markers(calendar(page))).toEqual(markedOnly(14, 1));
+    await expect.poll(() => markers(page.getByRole('group', { name: 'Court' }))).toEqual(markedOnly(2, 0));
+  });
+});
+
 test('the Projects section links to the padel page, above Auto-Haaland', async ({ page }) => {
   await mockApi(page);
   await page.goto('/website-portfolio/');
