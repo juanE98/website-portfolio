@@ -1,6 +1,7 @@
 'use client';
 
-import { useRef, useState, type CSSProperties } from 'react';
+import { useState, type CSSProperties } from 'react';
+import { useOffScreen } from '@/hooks/useOffScreen';
 import { TECHNOLOGY_ROWS, type Technology } from './technologies';
 import styles from './ImageCarousel.module.scss';
 
@@ -125,7 +126,7 @@ function Rows({ selected, held, onSelect }: RowsProps) {
 export default function ImageCarousel() {
   const [selected, setSelected] = useState(ALL[0]);
   const [held, setHeld] = useState<number | null>(null);
-  const strip = useRef<HTMLDivElement>(null);
+  const strip = useOffScreen();
   const { name, tag, icon, color, blurb } = selected;
 
   const choose = (technology: Technology, row: number) => {

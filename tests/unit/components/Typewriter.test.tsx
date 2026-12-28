@@ -49,6 +49,20 @@ it('stands still under reduced motion, and follows the setting', () => {
   expect(jest.getTimerCount()).toBe(1);
 });
 
+it('does not type while off screen, and carries on after', () => {
+  const { container } = render(<Typewriter />);
+  const line = container.querySelector('p')!;
+  wait(1000);
+  const before = line.textContent;
+  line.setAttribute('data-off', ''); // as useOffScreen does
+  wait(2000);
+  expect(line.textContent).toBe(before);
+
+  line.removeAttribute('data-off');
+  wait(2000);
+  expect(line.textContent!.length).toBeGreaterThan(before!.length);
+});
+
 it('leaves no timer behind', () => {
   const { unmount } = render(<Typewriter />);
   wait(2000);

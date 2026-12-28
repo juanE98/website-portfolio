@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useState, type CSSProperties } from 'react';
+import { useOffScreen } from '@/hooks/useOffScreen';
 import styles from './Typewriter.module.scss';
 
 const PHRASES = [
@@ -16,6 +17,7 @@ const PHRASES = [
 /** A shell prompt that types what I do, one phrase after another. Decoration only. */
 export default function Typewriter() {
   const [typed, setTyped] = useState('');
+  const line = useOffScreen<HTMLParagraphElement>();
 
   useEffect(() => {
     const still = window.matchMedia('(prefers-reduced-motion: reduce)');
@@ -27,6 +29,11 @@ export default function Typewriter() {
     const tick = () => {
       if (still.matches) {
         setTyped(PHRASES[1]);
+        return;
+      }
+      // Rests off screen, and looks again shortly.
+      if (line.current?.hasAttribute('data-off')) {
+        timer = setTimeout(tick, 400);
         return;
       }
       const text = PHRASES[phrase];
@@ -55,10 +62,10 @@ export default function Typewriter() {
       clearTimeout(timer);
       still.removeEventListener('change', restart);
     };
-  }, []);
+  }, [line]);
 
   return (
-    <p className={`${styles.line} enter`} style={{ animationDelay: '0.35s' }} aria-hidden="true">
+    <p ref={line} className={`${styles.line} enter`} style={{ '--at': '0.35s' } as CSSProperties} aria-hidden="true">
       <span className={styles.prompt}>$</span> <span className={styles.typed}>{typed}</span>
       <span className={styles.caret} />
     </p>
