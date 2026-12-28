@@ -3,6 +3,8 @@
 import Image from 'next/image';
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
+import { useEffect } from 'react';
+import { settleOnTurn } from '@/lib/glide';
 import { goToSection } from '@/lib/goToSection';
 import styles from './Header.module.scss';
 
@@ -16,6 +18,8 @@ const SECTIONS = [
 export default function Header() {
   // Feature pages show only a link back home.
   const isHomePage = usePathname() === '/';
+  // Here because the header is on every page.
+  useEffect(settleOnTurn, []);
 
   return (
     <header className={styles.header}>
