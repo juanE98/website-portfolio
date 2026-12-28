@@ -1,0 +1,21 @@
+$ease-out: cubic-bezier(0.16, 1, 0.3, 1);
+
+/// Phones that may animate. Without scripts nothing would end the waiting state.
+@mixin phones-moving {
+  @media screen and (max-width: 768px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+    @content;
+  }
+}
+
+/// Faint and offset to in place.
+@mixin glides($delay: 0s, $fade: 0.5s, $move: 0.85s) {
+  transition: opacity $fade ease-out $delay, transform $move $ease-out $delay;
+}
+
+/// The same, by itself on load: `dim` and `glide-in` are in globals.scss. A CSS module renames any
+/// keyframes name it can see, so they sit behind var(); --none is never set.
+@mixin arrives($delay: 0s, $fade: 0.5s, $move: 0.85s) {
+  animation:
+    var(--none, dim) $fade ease-out $delay backwards,
+    var(--none, glide-in) $move $ease-out $delay backwards;
+}

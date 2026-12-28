@@ -4,6 +4,11 @@
   max-width: $page-width;
   margin: 0 auto;
   padding: 0 $gutter;
+
+  // Phones: what waits to one side must not widen the page.
+  @media (max-width: 768px) {
+    overflow-x: clip;
+  }
 }
 
 // About, Experience and Projects: a title column beside the content.

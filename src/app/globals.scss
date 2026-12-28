@@ -1,6 +1,6 @@
 @use '../styles/variables' as *;
+@use '../styles/motion' as *;
 
-$ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 $grid: rgba($accent, 0.06);
 
 @font-face {
@@ -109,48 +109,55 @@ button:focus-visible {
     scroll-behavior: smooth;
   }
 
+  // The delay is --at, so that phones can halve it.
   .enter {
     animation: enter 0.9s $ease-out backwards;
+    animation-delay: var(--at, 0s);
   }
 
-  .d1 { animation-delay: 0.1s; }
-  .d2 { animation-delay: 0.2s; }
-  .d3 { animation-delay: 0.3s; }
+  .d1 { --at: 0.1s; }
+  .d2 { --at: 0.2s; }
+  .d3 { --at: 0.3s; }
 }
 
-// Phones: fade in once (useScrollVisibility adds .in-view). Without scripts, nothing would.
-@media screen and (max-width: 768px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  .reveal {
-    opacity: 0;
-    transform: translateY(16px);
-    transition: opacity 0.6s $ease-out, transform 0.6s $ease-out;
-    will-change: opacity, transform; // keeps the fade crisp on low-end phones
-  }
-
-  .reveal.in-view {
-    opacity: 1;
-    transform: none;
-  }
-
-  .unmask > span {
-    transform: translateY(130%);
-    transition: transform 0.8s $ease-out;
-  }
-
-  .unmask.in-view > span {
-    transform: none;
+// Phones: it plays by itself, so no scripting condition.
+@media screen and (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .enter {
+    @include arrives(calc(var(--at, 0s) * 0.5));
   }
 }
 
-// A heading whose inner span slides up from behind its own bottom edge. The clip reaches past
-// the box so ascenders and descenders survive.
+// Phones: arrive once (useScrollVisibility adds .in-view, and .now for "finished, no motion").
+// A module changes where a block comes from with --from and --dim.
+@include phones-moving {
+  .reveal:not(.in-view) {
+    opacity: var(--dim, 0.12);
+    transform: var(--from, translateY(40px));
+  }
+
+  .unmask:not(.in-view) > span {
+    opacity: 0.12;
+    transform: translateX(-44px);
+  }
+
+  .reveal.in-view:not(.now),
+  .unmask.in-view:not(.now) > span {
+    @include glides(calc(var(--b, 0) * 70ms));
+  }
+}
+
+// A heading's inner span, a block so that it can move.
 @media screen and (prefers-reduced-motion: no-preference) {
+  .unmask > span {
+    display: block;
+  }
+}
+
+// Desktop: the span slides up from behind the heading's own bottom edge. The clip reaches past the
+// box so ascenders and descenders survive; on phones it would cut a heading coming from the left.
+@media screen and (min-width: 769px) and (prefers-reduced-motion: no-preference) {
   .unmask {
     clip-path: inset(-0.1em 0 -0.2em);
-
-    > span {
-      display: block;
-    }
   }
 }
 
@@ -198,6 +205,18 @@ button:focus-visible {
   from {
     opacity: 0;
     transform: translateY(28px);
+  }
+}
+
+@keyframes dim {
+  from {
+    opacity: var(--dim, 0.12);
+  }
+}
+
+@keyframes glide-in {
+  from {
+    transform: var(--from, translateY(40px));
   }
 }
 
