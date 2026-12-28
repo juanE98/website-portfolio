@@ -9,6 +9,8 @@ import styles from './About.module.scss';
 
 // The same query as the held scene in the stylesheet.
 const HELD = '(min-width: 1024px) and (min-height: 640px)';
+// Where the stylesheet glides the section in instead of typing it.
+const PHONE = '(max-width: 768px)';
 
 const vars = (values: Record<string, number>) =>
   Object.fromEntries(Object.entries(values).map(([name, value]) => [`--${name}`, +value.toFixed(2)])) as CSSProperties;
@@ -33,7 +35,9 @@ function Answer({ to, children }: { to: number; children: ReactNode }) {
 const punctuated = (text: string) =>
   text.split(/([[\]",]+)/).map((part, i) => (i % 2 ? <i key={i}>{part}</i> : part));
 
-function Typed({ start, duration, hold, chars, lands, value, indented, children }: {
+function Typed({ order, start, duration, hold, chars, lands, value, indented, children }: {
+  /** Its place in the object, for the order lines arrive in on phones. */
+  order: number;
   start: number;
   duration: number;
   hold: number;
@@ -48,7 +52,7 @@ function Typed({ start, duration, hold, chars, lands, value, indented, children 
     <span
       className={`${styles.ln} ${indented ? styles.in : ''}`}
       data-v={value}
-      style={vars({ s: start, d: duration, h: hold, n: chars, ...(lands && { e: lands }) })}
+      style={vars({ i: order, s: start, d: duration, h: hold, n: chars, ...(lands && { e: lands }) })}
     >
       <span className={styles.t}>{children}</span>
       <span className={styles.caret} />
@@ -90,7 +94,7 @@ function measureWires(stage: HTMLElement): Wire[] {
 }
 
 export default function About() {
-  const containerRef = useScrollVisibility({ selector: '.unmask', visibilityThreshold: 0.2 });
+  const containerRef = useScrollVisibility();
   const sceneRef = useTallScene();
   const jsonRef = useRef<HTMLDivElement>(null);
   const [wires, setWires] = useState<Wire[]>([]);
@@ -120,6 +124,9 @@ export default function About() {
         entries.forEach(({ isIntersecting, target, time }) => {
           if (!isIntersecting) return;
           const part = target as HTMLElement;
+          observer.unobserve(part);
+          // Read on a phone: turning it must not cover the part and type it over.
+          if (window.matchMedia(PHONE).matches) return part.classList.add(styles.read);
           if (part === jsonRef.current) typing = time;
           // A paragraph already in view waits for its own field to be typed.
           else {
@@ -127,7 +134,6 @@ export default function About() {
             part.style.setProperty('--late', `${Math.max(0, due - time)}ms`);
           }
           part.classList.add(styles.play);
-          observer.unobserve(part);
         }),
       { rootMargin: '0px 0px -18% 0px' }
     );
@@ -142,7 +148,7 @@ export default function About() {
           <h2 className={`${layout.title} ${styles.title} unmask`}>
             <span>About</span>
           </h2>
-          <div className={`${styles.json} ${styles.part}`} aria-hidden="true" ref={jsonRef}>
+          <div className={`${styles.json} ${styles.part} reveal`} aria-hidden="true" ref={jsonRef}>
             <div className={styles.req}>
               <span className={styles.get}>
                 <i>GET</i> /about
@@ -150,7 +156,7 @@ export default function About() {
               <span className={styles.ok}>200 OK</span>
             </div>
             <div className={styles.obj}>
-              <span className={`${styles.ln} ${styles.open}`} style={vars({ n: 1 })}>
+              <span className={`${styles.ln} ${styles.open}`} style={vars({ i: 0, n: 1 })}>
                 <span className={styles.t}>
                   <i>{'{'}</i>
                 </span>
@@ -158,6 +164,7 @@ export default function About() {
               {LINES.map((line, i) => (
                 <Typed
                   key={line.start}
+                  order={i + 1}
                   start={line.start}
                   duration={line.duration}
                   hold={(LINES[i + 1] ?? CLOSE).start - line.start}
@@ -178,7 +185,7 @@ export default function About() {
                   <span className={styles.v}>{punctuated(line.text)}</span>
                 </Typed>
               ))}
-              <Typed {...CLOSE}>
+              <Typed {...CLOSE} order={LINES.length + 1}>
                 <i>{'}'}</i>
               </Typed>
             </div>
@@ -186,7 +193,7 @@ export default function About() {
         </div>
         {/* role="text" is WebKit's own: VoiceOver on iPhone would otherwise stop at every span */}
         <div className={`${layout.column} ${styles.column}`}>
-          <p className={styles.part} role="text" style={vars({ p: FIELD_STARTS[0] })}>
+          <p className={`${styles.part} reveal`} role="text" style={vars({ p: FIELD_STARTS[0] })}>
             <Clause at={FIELD_STARTS[0]}>
               I&apos;m a <Answer to={0}>software engineer</Answer>
             </Clause>{' '}
@@ -204,7 +211,7 @@ export default function About() {
               I picked up my <Answer to={4}>AWS Solutions Architect Associate</Answer> along the way.
             </Clause>
           </p>
-          <p className={styles.part} role="text" style={vars({ p: FIELD_STARTS[4] })}>
+          <p className={`${styles.part} reveal`} role="text" style={vars({ p: FIELD_STARTS[4] })}>
             <Clause at={FIELD_STARTS[4]}>
               I&apos;ve worked across <Answer to={5}>healthcare</Answer> and <Answer to={6}>government</Answer> sectors,
               optimising API integrations and automating manual workflows.
@@ -217,7 +224,7 @@ export default function About() {
               .
             </Clause>
           </p>
-          <p className={styles.part} role="text" style={vars({ p: FIELD_STARTS[5] })}>
+          <p className={`${styles.part} reveal`} role="text" style={vars({ p: FIELD_STARTS[5] })}>
             <Clause at={FIELD_STARTS[5]}>
               Outside of work, you&apos;ll find me on the <Answer to={7}>padel courts</Answer>, tinkering with{' '}
               <Answer to={8}>side projects</Answer>, or diving into <Answer to={9}>football and health analytics</Answer>.
