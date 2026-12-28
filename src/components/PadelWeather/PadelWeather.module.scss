@@ -31,36 +31,25 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
 .play {
   --verdict: #{$play};
-  --tint: #{rgba($play, 0.28)};
-  --tint-hover: #{rgba($play, 0.42)};
 }
 
 .hot {
   --verdict: #{$hot};
-  --tint: #{rgba($hot, 0.26)};
-  --tint-hover: #{rgba($hot, 0.4)};
 }
 
 .caution {
   --verdict: #{$caution};
-  --tint: #{rgba($caution, 0.16)};
-  --tint-hover: #{rgba($caution, 0.3)};
 }
 
 .cancel {
   --verdict: #{$cancel};
-  --tint: #{rgba($cancel, 0.07)};
-  --tint-hover: #{rgba($cancel, 0.2)};
 }
 
 // Gugi has one weight.
 .title,
 .dayNumber,
 .noticeTitle,
-.headline,
-.detailTime,
-.value,
-.watchHeading {
+.headline {
   font-family: $gugi;
   font-weight: 400;
 }
@@ -234,22 +223,22 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   border-radius: 8px;
 }
 
-// Holds the headline's place while a day loads. DaySummary gives it the last headline's height, so
-// the bar does not move; this one is for the first load.
-.headSkeleton {
-  height: calc(clamp(38px, 7.6vw, 92px) * 1.05 + 52px);
+// Holds the day's place while it loads. DaySummary gives it the last day's height, so the page does
+// not jump; this one is for the first load.
+.daySkeleton {
+  height: 300px;
   margin-top: 0;
 }
 
-// ---------------------------------------------------------------- headline and hours
+// ---------------------------------------------------------------- headline and list
 
 .summary {
-  padding-top: 72px;
+  padding-top: 44px;
 }
 
 .headline {
-  font-size: clamp(38px, 7.6vw, 92px);
-  line-height: 1.05;
+  font-size: clamp(30px, 4vw, 52px);
+  line-height: 1.1;
   letter-spacing: -0.02em;
 }
 
@@ -262,305 +251,52 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 }
 
 .sub {
-  margin-top: 20px;
-  font-size: 20px;
   color: $soft;
 }
 
-// One block an hour, with its time inside.
-.bar {
-  display: grid;
-  grid-template-columns: repeat(15, minmax(0, 1fr));
-  gap: 4px;
-  margin-top: 56px;
-  list-style: none;
-  user-select: none;
+// The day and court above the headline, the other windows below it.
+.sub:first-child {
+  margin-bottom: 6px;
 }
 
-// Verdicts differ in pattern as well as colour: play has a solid edge, hot adds a sun, caution's
-// edge is dashed and cancelled hours are hatched.
-%block {
-  background-color: var(--tint, #161d29);
-  border-top: 3px solid var(--verdict, #2b3646);
-
-  &.caution {
-    border-top-style: dashed;
-  }
-
-  &.cancel {
-    background-image: repeating-linear-gradient(135deg, rgba($cancel, 0.2) 0 1.5px, transparent 1.5px 8px);
-  }
+.headline + .sub {
+  margin-top: 10px;
 }
 
-.slot {
-  @extend %block;
-
-  position: relative; // holds the sun
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  width: 100%;
-  height: 72px;
-  border-radius: 6px;
-  touch-action: manipulation;
-
-  &:enabled:hover {
-    background-color: var(--tint-hover);
-  }
-
-  &:disabled {
-    cursor: default;
-  }
-
-  &.dim {
-    opacity: 0.3;
-  }
-
-  // The chosen hour fills with its colour.
-  &[aria-pressed='true'],
-  &[aria-pressed='true']:hover {
-    background: var(--verdict);
-    border-top-color: transparent;
-  }
-}
-
-.slotHour {
-  font: 14px/1.6 $mono;
-  color: $text;
-
-  .cancel & {
-    color: $soft;
-  }
-
-  .slot:disabled & {
-    color: #7d8a9c;
-  }
-
-  .slot[aria-pressed='true'] & {
-    font-weight: 700;
-    color: $bg;
-  }
-}
-
-// Orange sits close to yellow and red, so hot hours carry a sun as well.
-.sun {
-  width: 16px;
-  height: 16px;
-  color: $hot;
-  fill: none;
-  stroke: currentColor;
-  stroke-width: 1.5;
-  stroke-linecap: round;
-
-  .slot & {
-    position: absolute;
-    top: 6px;
-    left: calc(50% - 8px);
-  }
-
-  .slot[aria-pressed='true'] & {
-    color: $bg;
-  }
-}
-
-// SVGs keep their colour in forced colours, and the dark one vanishes on a dark canvas.
-@media (forced-colors: active) {
-  .slot[aria-pressed='true'] .sun {
-    color: CanvasText;
-  }
-}
-
-.barLegend {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 24px;
-  margin-top: 20px;
-  font-size: 14px;
-  color: $muted;
-
-  > span {
-    display: inline-flex;
-    align-items: center;
-    gap: 8px;
-  }
-
-}
-
-.swatch {
-  @extend %block;
-
-  width: 16px;
-  height: 14px;
-  border-radius: 2px;
-  outline: 1px solid transparent; // shows the swatch in forced colours
-}
-
-// ---------------------------------------------------------------- selected hour
-
-.detail {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 32px 48px;
-  margin-top: 48px;
-  padding: 36px 0;
-  border-block: 1px solid $border;
-}
-
-.detailWhen {
-  flex: 1 1 260px;
-  min-width: 0;
-
-  strong {
-    display: block;
-    margin-top: 8px;
-    font-weight: 500;
-    color: var(--verdict);
-  }
-}
-
-.detailTime {
-  font-size: 28px;
-  line-height: 1.2;
-}
-
-.detailWhy {
-  margin-top: 2px;
-  color: $soft;
-}
-
-// Two to four tiles, depending on what the API sends.
-.metrics {
-  flex: 999 1 560px;
-  display: grid;
-  grid-template-columns: repeat(auto-fit, minmax(130px, 1fr));
-  gap: 28px 24px;
-  min-width: 0;
-
-  dt {
-    font-size: 15px;
-    color: $muted;
-  }
-
-  dd {
-    margin-top: 6px;
-    font-size: 15px;
-    color: $soft;
-  }
-
-  .value {
-    margin-top: 4px;
-    font-size: 28px;
-    line-height: 1.2;
-    color: $text;
-
-    &.hot,
-    &.caution,
-    &.cancel {
-      color: var(--verdict);
-    }
-  }
-}
-
-// ---------------------------------------------------------------- watch list
-
-.watch {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 24px 48px;
-  padding-top: 96px;
-}
-
-.watchHeading {
-  flex: 1 1 240px;
-  font-size: 28px;
-  line-height: 1.2;
-}
-
-.watchList,
-.calm {
-  flex: 999 1 560px;
-  min-width: 0;
-  max-width: $column-width;
-}
-
-.watchList {
-  display: flex;
-  flex-direction: column;
-  gap: 36px;
+.stretches {
+  margin-top: 28px;
   list-style: none;
 }
 
-.calm {
+// The columns are sized in ems, not by content, so they line up from one line to the next.
+.stretch {
+  display: grid;
+  grid-template-columns: 7.2em 10em minmax(0, 1fr) auto;
+  align-items: baseline;
+  gap: 2px 24px;
+  padding: 14px 0;
+  border-top: 1px solid $border;
+}
+
+.time {
+  font: 16px/1.6 $mono;
+  white-space: nowrap;
+}
+
+.label {
+  font-weight: 600;
+  color: var(--verdict);
+}
+
+.note {
+  grid-column: 3;
   color: $soft;
 }
 
-.watchCard {
-  position: relative;
-}
-
-.watchHead {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 0 24px;
-}
-
-.watchTitle {
-  min-width: 0; // a long title wraps, and the time stays beside it
-  font-size: 19px;
-  font-weight: 500;
-}
-
-// The title's button stretches over the whole row, so the heading stays in the accessibility tree.
-.watchButton {
-  display: inline-flex;
-  align-items: center;
-  gap: 12px;
-  min-height: 44px;
-  text-align: left;
-  touch-action: manipulation;
-
-  &::after {
-    content: '';
-    position: absolute;
-    inset: 0;
-    border-radius: 4px;
-  }
-
-  &:focus-visible {
-    outline: none;
-
-    &::after {
-      outline: 2px solid $accent;
-      outline-offset: 2px;
-    }
-  }
-}
-
-.square {
-  flex: none;
-  width: 8px;
-  height: 8px;
-  background: var(--verdict);
-  border-radius: 2px;
-}
-
-.watchTime {
-  flex: none;
-  font: 14px $mono;
-  color: $muted;
-}
-
-.lit .watchTime {
-  color: $accent;
-}
-
-.watchText {
-  color: $muted;
-}
-
-.todo {
-  color: $text;
+.facts {
+  grid-column: 4;
+  font-size: 16px;
+  color: $soft;
 }
 
 // ---------------------------------------------------------------- attribution
@@ -587,10 +323,6 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 // ---------------------------------------------------------------- small screens
 
 @media (max-width: 768px) {
-  .pastItem {
-    display: none;
-  }
-
   // The full width, half a thumb's reach each.
   .courts {
     flex: 1 1 100%;
@@ -600,19 +332,14 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
     padding: 0 8px;
   }
 
-  // Rows of five: a full day reads as morning, afternoon and evening.
-  .bar {
-    grid-template-columns: repeat(5, minmax(0, 1fr));
+  // Time and label side by side, then the note and the numbers on their own lines.
+  .stretch {
+    grid-template-columns: 7.2em minmax(0, 1fr);
   }
 
-  // Compact rows: the reason shows in the selected hour.
-  .watchCard .watchWhy {
-    display: none;
-  }
-
-  // A hot card can cover hours with other cautions, and only this line names them.
-  .watchCard.hot .watchWhy {
-    display: inline;
+  .note,
+  .facts {
+    grid-column: 1 / -1;
   }
 }
 
@@ -626,28 +353,6 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   .swap {
     animation: swap 0.5s $ease-out;
   }
-
-  .slot {
-    animation: settle 0.6s $ease-out backwards;
-    transition: background-color 0.25s, border-color 0.25s, opacity 0.25s;
-  }
-}
-
-// Desktop: watch rows rise as they scroll in. Without timeline support they are simply there.
-@supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
-  @media screen and (min-width: 769px) and (prefers-reduced-motion: no-preference) {
-    .watchCard {
-      animation: rise ease-out both;
-      animation-timeline: view();
-      animation-range: entry 0px entry 200px;
-
-      // A keyboard-focused row near the bottom edge must not be faint (not :focus-within:
-      // a mouse press would move the row mid-click).
-      &:has(:focus-visible) {
-        animation: none;
-      }
-    }
-  }
 }
 
 @keyframes pulse {
@@ -660,19 +365,5 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   from {
     opacity: 0;
     transform: translateY(18px);
-  }
-}
-
-@keyframes settle {
-  from {
-    opacity: 0;
-    transform: translateY(12px);
-  }
-}
-
-@keyframes rise {
-  from {
-    opacity: 0;
-    transform: translateY(40px);
   }
 }
