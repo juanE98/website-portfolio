@@ -1,4 +1,5 @@
 @use '../../styles/variables' as *;
+@use '../../styles/motion' as *;
 
 $lead: 72px; // above each project
 $title: gugi, var(--font-work-sans), sans-serif;
@@ -70,7 +71,7 @@ $title: gugi, var(--font-work-sans), sans-serif;
 }
 
 @supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
-  @media screen and (prefers-reduced-motion: no-preference) {
+  @media screen and (min-width: 769px) and (prefers-reduced-motion: no-preference) {
     .project + .project::before {
       animation: across ease-out both;
       animation-timeline: view();
@@ -157,17 +158,50 @@ $title: gugi, var(--font-work-sans), sans-serif;
   }
 }
 
-@media screen and (max-width: 768px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  // Only as wide as its words: scaled at full width, it would make the page wider than the phone.
-  .intro > h3 {
-    flex: 0 1 auto;
-    transform: scale(1.2);
-    transform-origin: left bottom;
-    transition: transform 0.9s cubic-bezier(0.16, 1, 0.3, 1);
+// Phones: the name from the left, then the text from below; the introduction only says when.
+@include phones-moving {
+  .intro {
+    --dim: 1;
+    --from: none;
   }
 
-  .intro:global(.in-view) > h3 {
-    transform: none;
+  .intro:not(:global(.in-view)) {
+    > h3 {
+      opacity: 0.12;
+      transform: translateX(-44px);
+    }
+
+    > div:not(:has(:focus-visible)) {
+      opacity: 0.12;
+      transform: translateY(40px);
+    }
+  }
+
+  .intro:global(.in-view:not(.now)) {
+    > h3 {
+      @include glides(calc(var(--b, 0) * 70ms));
+    }
+
+    > div {
+      @include glides(calc((var(--b, 0) + 1) * 70ms));
+    }
+  }
+
+  // Without :has() the divider is simply there.
+  .project + .project:not(:has(.intro:global(.in-view)))::before {
+    transform: scaleX(0);
+  }
+
+  .project + .project:has(.intro:global(.in-view:not(.now)))::before {
+    transition: transform 0.9s $ease-out;
+  }
+
+  .links a {
+    transition: scale 0.15s cubic-bezier(0.2, 0, 0, 1);
+
+    &:active {
+      scale: 0.96;
+    }
   }
 }
 
