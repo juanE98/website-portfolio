@@ -5,8 +5,9 @@
   margin: 0 auto;
   padding: 0 $gutter;
 
-  // Phones: what waits to one side must not widen the page.
-  @media (max-width: 768px) {
+  // What waits to one side, or starts oversized, must not widen the page: a phone would zoom out to
+  // fit it. Up to this width the shell reaches the screen's edges, so nothing visible is cut.
+  @media (max-width: $page-width) {
     overflow-x: clip;
   }
 }
