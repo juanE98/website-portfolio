@@ -1,5 +1,6 @@
 'use client';
 
+import { useGlidingMark } from '@/hooks/useGlidingMark';
 import { Position } from '@/types/fpl';
 import styles from './FplPredictions.module.scss';
 
@@ -20,8 +21,10 @@ export default function PositionFilter({
   position,
   onChange,
 }: PositionFilterProps) {
+  const groupRef = useGlidingMark(450);
+
   return (
-    <div className={`${styles.filter} enter d3`} role="group" aria-label="Position">
+    <div ref={groupRef} className={`${styles.filter} enter d3`} role="group" aria-label="Position">
       {POSITIONS.map(([value, label]) => (
         <button
           key={value}

@@ -8,7 +8,7 @@ import layout from '@/app/page.module.scss';
 import styles from './Projects.module.scss';
 
 export default function Projects() {
-  const containerRef = useScrollVisibility({ selector: '.reveal, .unmask', visibilityThreshold: 0.2 });
+  const containerRef = useScrollVisibility();
   const sceneRef = useTallScene();
 
   return (

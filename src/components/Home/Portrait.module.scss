@@ -1,4 +1,5 @@
 @use '../../styles/variables' as *;
+@use '../../styles/motion' as *;
 
 @property --sweep {
   syntax: '<angle>';
@@ -125,10 +126,80 @@
   .draw:not(:global(.in-view)) {
     .ring,
     .circuit,
+    .figure,
     .signal,
     .signal img {
       animation-play-state: paused;
     }
+  }
+}
+
+// Met too fast to follow, or from above: finished.
+@media screen and (max-width: 979px) {
+  .draw:global(.in-view.now) {
+    .ring,
+    .circuit,
+    .figure {
+      animation: none;
+    }
+  }
+}
+
+// Phones: no sweep, which repaints a mask every frame. The circuit and figure settle into place.
+@include phones-moving {
+  .ring {
+    animation-duration: 1.6s;
+  }
+
+  .circuit,
+  .figure {
+    animation: none;
+  }
+
+  .circuit {
+    mask-image: none;
+    transform-origin: 50% 55.8%;
+    transition: none; // the hover's would fade in a circuit meant to be shown finished
+  }
+
+  .draw:not(:global(.in-view)) {
+    .circuit {
+      opacity: 0;
+      transform: scale(0.86) rotate(-24deg);
+    }
+
+    .figure {
+      opacity: 0;
+      transform: translateY(16%);
+    }
+  }
+
+  .draw:global(.in-view):not(:global(.now)) {
+    .circuit {
+      @include glides(0s, 0.7s, 1.3s);
+    }
+
+    .figure {
+      @include glides(0.12s, 0.4s, 0.95s);
+    }
+  }
+
+  .signal {
+    animation:
+      lit 0.8s 1.2s forwards,
+      turn 7s linear infinite;
+
+    img {
+      animation: turn 7s linear infinite reverse;
+    }
+  }
+}
+
+// Off screen the light and its artwork stop together, so they stay in step.
+.draw[data-off] {
+  .signal,
+  .signal img {
+    animation-play-state: paused;
   }
 }
 

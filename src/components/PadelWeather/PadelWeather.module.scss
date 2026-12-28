@@ -1,4 +1,5 @@
 @use "../../styles/variables" as *;
+@use "../../styles/motion" as *;
 
 // Verdicts and day quality. A word, pattern or size says it too.
 $play: #5fd38d;
@@ -8,7 +9,6 @@ $cancel: #ef7079;
 
 $gugi: gugi, var(--font-work-sans), sans-serif;
 $mono: var(--font-jetbrains-mono), monospace;
-$ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
 .container {
   max-width: $page-width;
@@ -102,6 +102,11 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 // Monday to Sunday.
 .calendar {
   margin-top: 28px;
+
+  // Another court is loading: these ratings are the last one's.
+  &[aria-busy='true'] {
+    opacity: 0.5;
+  }
 }
 
 .calendarHeading {
@@ -323,6 +328,11 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 // ---------------------------------------------------------------- small screens
 
 @media (max-width: 768px) {
+  // Lines and the title arrive from the sides.
+  .container {
+    overflow-x: clip;
+  }
+
   // The full width, half a thumb's reach each.
   .courts {
     flex: 1 1 100%;
@@ -343,6 +353,62 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 
+// The chosen day's outline and court's fill are pseudo-elements on phones, so that they can slide
+// (useGlidingMark).
+@media (max-width: 768px) {
+  .day,
+  .toggle {
+    position: relative;
+
+    &::before {
+      content: '';
+      position: absolute;
+      inset: 0;
+      border-radius: inherit;
+      transform-origin: 0 0;
+      pointer-events: none;
+    }
+  }
+
+  .day[aria-pressed='true'] {
+    z-index: 1; // its outline passes over the other days
+    box-shadow: none;
+
+    &::before {
+      box-shadow: inset 0 0 0 2px $accent;
+    }
+  }
+
+  // A neighbour's focus ring stays whole.
+  .day:focus-visible {
+    z-index: 2;
+  }
+
+  .courts {
+    isolation: isolate;
+  }
+
+  // Behind the names.
+  .toggle::before {
+    z-index: -1;
+  }
+
+  // While a press shrinks the chosen court, its fill must still pass under the other name.
+  .toggle:not(.active) {
+    z-index: 1;
+  }
+
+  .toggle.active {
+    background: none;
+    box-shadow: none;
+
+    &::before {
+      background: #1a2331;
+      box-shadow: inset 0 0 0 1px rgba($accent, 0.55);
+    }
+  }
+}
+
 // ---------------------------------------------------------------- motion
 
 @media (prefers-reduced-motion: no-preference) {
@@ -352,6 +418,68 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
   .swap {
     animation: swap 0.5s $ease-out;
+  }
+}
+
+@include phones-moving {
+  .titleRow {
+    --from: translateX(-44px);
+  }
+
+  // The calendar's parts arrive one by one, not the block.
+  .calendar:global(.enter) {
+    animation: none;
+  }
+
+  .calendarHeading,
+  .weekdays {
+    @include arrives;
+  }
+
+  .day {
+    @include arrives(calc(var(--i) * 45ms), 0.45s, 0.75s);
+  }
+
+  // So do the day's lines: the three above the list first.
+  .swap {
+    animation: none;
+  }
+
+  .headline {
+    --i: 1;
+  }
+
+  .headline + .sub {
+    --i: 2;
+  }
+
+  .swap > .sub,
+  .headline,
+  .stretch {
+    @include arrives(calc(var(--i, 0) * 38ms), 0.48s, 0.48s);
+  }
+
+  // A quick answer shows no placeholder at all.
+  .daySkeleton {
+    --dim: 0;
+    animation:
+      pulse 1.4s ease-in-out 0.35s infinite alternate,
+      var(--none, dim) 0.2s ease-out 0.15s backwards;
+  }
+
+  .day,
+  .toggle,
+  .retry {
+    transition: scale 0.15s;
+  }
+
+  .day:active {
+    scale: 0.94;
+  }
+
+  .toggle:active,
+  .retry:active {
+    scale: 0.96;
   }
 }
 

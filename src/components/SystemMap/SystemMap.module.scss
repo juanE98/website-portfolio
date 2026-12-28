@@ -1,9 +1,9 @@
 @use '../../styles/variables' as *;
+@use '../../styles/motion' as *;
 
 $wire: #4b5d78;
 $box: #33415a;
 $gap: 48px;
-$ease-out: cubic-bezier(0.16, 1, 0.3, 1);
 
 // Each step waits its turn: --i is its place in the flow, and a fifth of the way is one step.
 // The flow runs on --flow, which is this list, or in the pinned scene the whole section (Projects.module.scss).
@@ -305,26 +305,40 @@ $ease-out: cubic-bezier(0.16, 1, 0.3, 1);
   }
 }
 
-// Phones: the pulse runs down the list once.
-@media screen and (max-width: 768px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  .wire::before {
-    transform: scaleY(0);
-    transition: transform 0.4s linear calc(0.2s + var(--i) * 0.4s);
+// Phones: the steps arrive one after another, each with its dot and then its wire. The list only
+// says when.
+@include phones-moving {
+  .map {
+    --dim: 1;
+    --from: none;
   }
 
-  .step::after {
-    transform: scale(0);
-    transition: transform 0.6s $ease-out calc(0.1s + var(--i) * 0.4s);
-  }
-
-  .map:global(.in-view) {
-    .wire::before,
-    .step::after {
-      transform: none;
+  .map:not(:global(.in-view)) {
+    .step {
+      opacity: 0.18;
+      transform: translateX(-18px);
     }
 
-    .wire::after {
-      animation: run 0.4s linear calc(0.2s + var(--i) * 0.4s);
+    .step::after {
+      transform: scale(0);
+    }
+
+    .wire::before {
+      transform: scaleY(0);
+    }
+  }
+
+  .map:global(.in-view:not(.now)) {
+    .step {
+      @include glides(calc(var(--i) * 110ms), 0.4s, 0.65s);
+    }
+
+    .step::after {
+      animation: pop 0.5s ease-out calc(var(--i) * 110ms) backwards;
+    }
+
+    .wire::before {
+      transition: transform 0.3s ease-out calc(var(--i) * 110ms + 100ms);
     }
   }
 }

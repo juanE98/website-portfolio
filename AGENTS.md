@@ -17,6 +17,8 @@ This is a statically exported Next.js portfolio. Routes and global styles live i
 
 Use strict TypeScript, functional React components, two-space indentation, single quotes, and semicolons, matching nearby files. Name components and component directories in PascalCase (`FplPredictions/FplPredictions.tsx`), hooks with a `use` prefix, and SCSS modules `Component.module.scss`. Prefer the `@/` alias for imports from `src/`. Keep styling component-scoped; shared colours belong in `src/styles/_variables.scss`. Preserve the static-export and `/website-portfolio` base-path assumptions when adding routes or asset URLs.
 
+Phone motion (768px and below) is shared: use the mixins in `src/styles/_motion.scss` and the `useScrollVisibility` hook instead of writing a reveal per component. Blocks move in once, are never hidden again, and stay put under `prefers-reduced-motion`.
+
 ## Testing Guidelines
 
 Use Jest with React Testing Library for components, hooks, and data logic; name files `*.test.ts` or `*.test.tsx`. Use Playwright for navigation, responsive behaviour, accessibility, and deployed-path integration; name files `*.spec.ts`. Run `npm test` and the relevant Playwright project before handing off changes. There is no numeric coverage gate, but new behaviour should include focused regression coverage.

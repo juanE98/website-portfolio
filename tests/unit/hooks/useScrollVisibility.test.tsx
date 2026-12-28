@@ -1,153 +1,227 @@
+import { StrictMode } from 'react';
 import { render, screen, act } from '@testing-library/react';
 import { useScrollVisibility } from '@/hooks/useScrollVisibility';
 
-type IOCallback = (
-  entries: IntersectionObserverEntry[],
-  observer: IntersectionObserver
-) => void;
-
-let ioCallback: IOCallback | null = null;
-let observeSpy: jest.Mock;
-let unobserveSpy: jest.Mock;
-let matchingQueries: string[] = [];
-
-class ControllableIntersectionObserver {
-  constructor(callback: IOCallback) {
-    ioCallback = callback;
-  }
-  observe = (...args: unknown[]) => observeSpy(...args);
-  unobserve = (...args: unknown[]) => unobserveSpy(...args);
+class FakeObserver {
+  static instances: FakeObserver[] = [];
+  observe = jest.fn();
+  unobserve = jest.fn();
   disconnect = jest.fn();
+  constructor(
+    public callback: (entries: IntersectionObserverEntry[]) => void,
+    public options: IntersectionObserverInit = {}
+  ) {
+    FakeObserver.instances.push(this);
+  }
 }
 
-const entryFor = (target: Element, ratio: number) =>
+const ahead = () =>
+  FakeObserver.instances.filter((o) => o.options.rootMargin === '120px 0px').at(-1)!;
+const seen = () =>
+  FakeObserver.instances.filter((o) => o.options.rootMargin !== '120px 0px').at(-1)!;
+
+const entryFor = (target: Element, { top = 100, ratio = 1, isIntersecting = true } = {}) =>
   ({
     target,
-    boundingClientRect: { height: 100 },
-    rootBounds: { height: 800 },
-    intersectionRect: { height: ratio * 100 },
-  } as unknown as IntersectionObserverEntry);
+    isIntersecting,
+    intersectionRatio: ratio,
+    boundingClientRect: { top, left: 0 },
+  }) as unknown as IntersectionObserverEntry;
 
-const fire = (entries: IntersectionObserverEntry[]) => {
+const fire = (observer: FakeObserver, entries: IntersectionObserverEntry[]) =>
+  act(() => observer.callback(entries));
+
+let reducedMotion = false;
+let now = 0;
+let pageHeight = 0;
+
+/** Scrolls to `y`, `ms` after the last event. jsdom's screen is 768px tall. */
+const scrollTo = (y: number, ms: number) => {
+  now += ms;
+  Object.defineProperty(window, 'scrollY', { configurable: true, value: y });
   act(() => {
-    ioCallback?.(entries, {} as IntersectionObserver);
+    window.dispatchEvent(new Event('scroll'));
   });
 };
 
-function Harness() {
-  const ref = useScrollVisibility({
-    selector: '.reveal-item',
-    visibilityThreshold: 0.3,
-  });
+const item = (id: string) => screen.getByTestId(id);
+const shown = (id: string) => item(id).classList.contains('in-view');
+const atOnce = (id: string) => item(id).classList.contains('now');
+const place = (id: string) => item(id).style.getPropertyValue('--b');
+
+const IDS = ['a', 'b', 'c', 'd'];
+
+function Harness({ visibilityThreshold }: { visibilityThreshold?: number }) {
+  const ref = useScrollVisibility({ visibilityThreshold });
   return (
     <div ref={ref}>
-      <div className="reveal-item" data-testid="item-a" />
-      <div className="reveal-item" data-testid="item-b" />
+      {IDS.map((id) => (
+        <div key={id} className="reveal" data-testid={id} />
+      ))}
     </div>
   );
 }
 
 describe('useScrollVisibility', () => {
   beforeEach(() => {
-    ioCallback = null;
-    observeSpy = jest.fn();
-    unobserveSpy = jest.fn();
-    matchingQueries = [];
-
+    FakeObserver.instances = [];
+    reducedMotion = false;
+    now = 1000;
+    pageHeight = 5000;
+    jest.spyOn(performance, 'now').mockImplementation(() => now);
+    Object.defineProperty(window, 'scrollY', { configurable: true, value: 0 });
+    Object.defineProperty(document.documentElement, 'scrollHeight', {
+      configurable: true,
+      get: () => pageHeight,
+    });
     Object.defineProperty(window, 'IntersectionObserver', {
       writable: true,
       configurable: true,
-      value: ControllableIntersectionObserver,
+      value: FakeObserver,
     });
-
     Object.defineProperty(window, 'matchMedia', {
       writable: true,
       configurable: true,
-      value: jest.fn((query: string) => ({
-        matches: matchingQueries.includes(query),
-        media: query,
-        addEventListener: jest.fn(),
-        removeEventListener: jest.fn(),
-        addListener: jest.fn(),
-        removeListener: jest.fn(),
-        onchange: null,
-        dispatchEvent: jest.fn(),
-      })),
+      value: jest.fn(() => ({ matches: reducedMotion })),
     });
   });
 
-  describe('desktop', () => {
-    it('toggles in-view and out-of-view as elements enter and leave', () => {
-      render(<Harness />);
-      const item = screen.getByTestId('item-a');
+  afterEach(() => jest.restoreAllMocks());
 
-      fire([entryFor(item, 0.5)]);
-      expect(item.classList.contains('in-view')).toBe(true);
-      expect(item.classList.contains('out-of-view')).toBe(false);
-
-      fire([entryFor(item, 0.1)]);
-      expect(item.classList.contains('in-view')).toBe(false);
-      expect(item.classList.contains('out-of-view')).toBe(true);
-    });
-
-    it('keeps observing elements after they reveal', () => {
-      render(<Harness />);
-      const item = screen.getByTestId('item-a');
-
-      fire([entryFor(item, 0.5)]);
-      expect(unobserveSpy).not.toHaveBeenCalled();
-    });
+  it('starts a block 60px onto the screen', () => {
+    render(<Harness />);
+    expect(seen().options).toEqual({ rootMargin: '0px 0px -60px 0px' });
   });
 
-  describe('mobile (max-width: 768px)', () => {
-    beforeEach(() => {
-      matchingQueries = ['(max-width: 768px)'];
-    });
+  it('shows a block once, stops watching it and never hides it', () => {
+    render(<Harness />);
 
-    it('reveals once and never re-hides on exit', () => {
-      render(<Harness />);
-      const item = screen.getByTestId('item-a');
+    fire(seen(), [entryFor(item('a'))]);
+    expect(shown('a')).toBe(true);
+    expect(atOnce('a')).toBe(false);
+    expect(seen().unobserve).toHaveBeenCalledWith(item('a'));
+    expect(ahead().unobserve).toHaveBeenCalledWith(item('a'));
 
-      fire([entryFor(item, 0.5)]);
-      expect(item.classList.contains('in-view')).toBe(true);
-
-      // A stale exit entry must not hide already-revealed content
-      fire([entryFor(item, 0)]);
-      expect(item.classList.contains('in-view')).toBe(true);
-      expect(item.classList.contains('out-of-view')).toBe(false);
-    });
-
-    it('stops observing an element after it reveals', () => {
-      render(<Harness />);
-      const item = screen.getByTestId('item-a');
-
-      fire([entryFor(item, 0.5)]);
-      expect(unobserveSpy).toHaveBeenCalledWith(item);
-    });
-
-    it('still hides elements that have not entered yet', () => {
-      render(<Harness />);
-      const item = screen.getByTestId('item-b');
-
-      expect(item.classList.contains('in-view')).toBe(false);
-    });
+    fire(seen(), [entryFor(item('a'), { isIntersecting: false })]);
+    expect(shown('a')).toBe(true);
+    expect(shown('b')).toBe(false);
   });
 
-  describe('prefers-reduced-motion', () => {
-    beforeEach(() => {
-      matchingQueries = ['(prefers-reduced-motion: reduce)'];
-    });
+  it('numbers blocks in screen order, never above 2', () => {
+    render(<Harness />);
 
-    it('reveals everything immediately without observing', () => {
-      render(<Harness />);
+    fire(seen(), [
+      entryFor(item('d'), { top: 400 }),
+      entryFor(item('b'), { top: 200 }),
+      entryFor(item('a'), { top: 100 }),
+      entryFor(item('c'), { top: 300 }),
+    ]);
 
-      expect(
-        screen.getByTestId('item-a').classList.contains('in-view')
-      ).toBe(true);
-      expect(
-        screen.getByTestId('item-b').classList.contains('in-view')
-      ).toBe(true);
-      expect(observeSpy).not.toHaveBeenCalled();
+    expect(IDS.map(place)).toEqual(['0', '1', '2', '2']);
+  });
+
+  it('shows a block met from above already finished', () => {
+    render(<Harness />);
+    fire(seen(), [entryFor(item('a'), { top: -20 })]);
+    expect(atOnce('a')).toBe(true);
+  });
+
+  it('shows blocks already finished when scrolled fast, ahead of the screen too', () => {
+    render(<Harness />);
+    scrollTo(1500, 500); // a jump after a pause: 1500px over the 100ms cap
+
+    fire(seen(), [entryFor(item('a'))]);
+    fire(ahead(), [entryFor(item('b'))]);
+
+    expect(atOnce('a')).toBe(true);
+    expect(shown('b')).toBe(true);
+    expect(atOnce('b')).toBe(true);
+  });
+
+  it('leaves the area ahead alone on a slow scroll, or once a flick is over', () => {
+    render(<Harness />);
+
+    scrollTo(20, 16);
+    fire(ahead(), [entryFor(item('a'))]);
+    expect(shown('a')).toBe(false);
+
+    scrollTo(1000, 16);
+    now += 120;
+    fire(ahead(), [entryFor(item('a'))]);
+    expect(shown('a')).toBe(false);
+
+    fire(seen(), [entryFor(item('a'))]);
+    expect(atOnce('a')).toBe(false);
+  });
+
+  it('waits for the given share to be visible', () => {
+    render(<Harness visibilityThreshold={0.35} />);
+    expect(seen().options).toEqual({ threshold: 0.35 });
+
+    fire(seen(), [entryFor(item('a'), { ratio: 0.1 })]);
+    expect(shown('a')).toBe(false);
+
+    fire(seen(), [entryFor(item('a'), { ratio: 0.35 })]);
+    expect(shown('a')).toBe(true);
+  });
+
+  it('shows every block left at the end of the page', () => {
+    render(<Harness />);
+    item('a').getBoundingClientRect = () => ({ top: -900 }) as DOMRect;
+
+    scrollTo(4100, 5000);
+    expect(shown('a')).toBe(false);
+
+    scrollTo(4230, 5000); // 2px short of the end, slowly
+    expect(IDS.every(shown)).toBe(true);
+    expect(atOnce('a')).toBe(true);
+    expect(atOnce('b')).toBe(false);
+  });
+
+  it('shows every block left when turning the phone brings the end on screen', () => {
+    render(<Harness />);
+    expect(shown('a')).toBe(false);
+
+    pageHeight = 768;
+    act(() => {
+      window.dispatchEvent(new Event('resize'));
     });
+    expect(IDS.every(shown)).toBe(true);
+  });
+
+  it('shows everything on a page too short to scroll', () => {
+    pageHeight = 768;
+    render(<Harness />);
+    expect(IDS.every(shown)).toBe(true);
+  });
+
+  it('works when strict mode runs the effect twice', () => {
+    render(
+      <StrictMode>
+        <Harness />
+      </StrictMode>
+    );
+    expect(seen().observe).toHaveBeenCalledWith(item('a'));
+    expect(seen().disconnect).not.toHaveBeenCalled();
+    fire(seen(), [entryFor(item('a'))]);
+    expect(shown('a')).toBe(true);
+  });
+
+  it('shows everything without observing under reduced motion', () => {
+    reducedMotion = true;
+    render(<Harness />);
+    expect(IDS.every(shown)).toBe(true);
+    expect(FakeObserver.instances).toHaveLength(0);
+  });
+
+  it('cleans up on unmount', () => {
+    const remove = jest.spyOn(window, 'removeEventListener');
+    const { unmount } = render(<Harness />);
+    unmount();
+
+    expect(seen().disconnect).toHaveBeenCalled();
+    expect(ahead().disconnect).toHaveBeenCalled();
+    expect(remove).toHaveBeenCalledWith('scroll', expect.any(Function));
+    expect(remove).toHaveBeenCalledWith('resize', expect.any(Function));
   });
 });

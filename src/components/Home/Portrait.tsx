@@ -1,6 +1,7 @@
 'use client';
 
 import Image from 'next/image';
+import { useOffScreen } from '@/hooks/useOffScreen';
 import { useScrollVisibility } from '@/hooks/useScrollVisibility';
 import styles from './Portrait.module.scss';
 
@@ -42,7 +43,9 @@ const ASSETS = '/website-portfolio/assets';
 
 export default function Portrait() {
   // Below 980px the portrait starts off screen, so the drawing and the light wait for it.
-  const ref = useScrollVisibility({ selector: `.${styles.draw}`, visibilityThreshold: 0.45 });
+  const ref = useScrollVisibility({ selector: `.${styles.draw}`, visibilityThreshold: 0.35 });
+  // The light rests while nobody can see it.
+  const draw = useOffScreen();
   const circuit = {
     src: `${ASSETS}/portrait-circuit.webp`,
     width: 1000,
@@ -52,7 +55,7 @@ export default function Portrait() {
 
   return (
     <div ref={ref} className={styles.stack}>
-      <div className={styles.draw}>
+      <div ref={draw} className={styles.draw}>
         <div className={styles.orbit}>
           <Ring />
         </div>

@@ -1,4 +1,5 @@
 @use '../../styles/variables' as *;
+@use '../../styles/motion' as *;
 
 $mono: var(--font-jetbrains-mono), monospace;
 $gugi: gugi, var(--font-work-sans), sans-serif;
@@ -124,6 +125,16 @@ $dim: #8b99ac;
   margin-left: 10px;
 }
 
+@include phones-moving {
+  .text {
+    transition: scale 0.15s cubic-bezier(0.2, 0, 0, 1);
+
+    &:active {
+      scale: 0.96;
+    }
+  }
+}
+
 .portrait {
   grid-area: portrait;
   justify-self: end;
@@ -192,6 +203,25 @@ $dim: #8b99ac;
 
   .down svg {
     animation: nod 1.8s ease-in-out 2.4s 3;
+  }
+}
+
+// Phones: the load sequence, as .enter in globals.scss: it plays by itself.
+@media screen and (max-width: 768px) and (prefers-reduced-motion: no-preference) {
+  .title {
+    --from: translateX(-44px);
+  }
+
+  .boot div {
+    @include arrives(0s, 0.45s, 0.75s);
+
+    &:nth-child(2) {
+      animation-delay: 45ms;
+    }
+
+    &:nth-child(3) {
+      animation-delay: 90ms;
+    }
   }
 }
 

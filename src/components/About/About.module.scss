@@ -1,4 +1,5 @@
 @use '../../styles/variables' as *;
+@use '../../styles/motion' as *;
 
 $unlit: #727f92; // still meets AA contrast on the background
 $lead: #17616f;
@@ -299,11 +300,11 @@ $mono: var(--font-jetbrains-mono), monospace;
   }
 }
 
-// Phones, tablets and short windows: nothing holds, each part waits for .play and runs once.
+// Tablets and short windows: nothing holds, each part waits for .play and runs once.
 // Without scripts nothing waits. `screen` keeps the waiting state off paper.
-@media screen and (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) and (scripting: enabled),
-  screen and (max-height: 639.98px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
-  .part:not(.play) {
+@media screen and (min-width: 769px) and (max-width: 1023.98px) and (prefers-reduced-motion: no-preference) and (scripting: enabled),
+  screen and (min-width: 769px) and (max-height: 639.98px) and (prefers-reduced-motion: no-preference) and (scripting: enabled) {
+  .part:not(.play, .read) {
     .get,
     .ln:not(.open) .t {
       clip-path: inset(-4px 100% -4px 0);
@@ -368,6 +369,41 @@ $mono: var(--font-jetbrains-mono), monospace;
     .w {
       animation: word-once 1.3s calc((var(--e) - var(--p)) * 28ms + 0.15s + var(--late, 0ms)) both;
     }
+  }
+}
+
+// Phones: the object's lines come up one after another, and each paragraph as a block whose key
+// words settle from blue. The object's box only says when.
+@include phones-moving {
+  .json {
+    --dim: 1;
+    --from: none;
+  }
+
+  .json:not(:global(.in-view)) :is(.req, .ln) {
+    opacity: 0.12;
+    transform: translateY(40px);
+  }
+
+  .json:global(.in-view:not(.now)) {
+    .req {
+      @include glides(calc(var(--b, 0) * 70ms));
+    }
+
+    .ln {
+      @include glides(calc(var(--i) * 45ms), 0.45s, 0.75s);
+    }
+  }
+
+  .part:global(.in-view:not(.now)) .w {
+    animation: glow 1.4s ease-out calc(0.2s + var(--b, 0) * 130ms) backwards;
+  }
+}
+
+@keyframes glow {
+  from,
+  35% {
+    color: $accent;
   }
 }
 
