@@ -4,7 +4,7 @@ import { useScrollVisibility } from '@/hooks/useScrollVisibility';
 import styles from './Footer.module.scss';
 
 export default function Footer() {
-  const containerRef = useScrollVisibility({ selector: '.reveal, .unmask', visibilityThreshold: 0.2 });
+  const containerRef = useScrollVisibility();
 
   return (
     <footer id="contact" className={styles.footer} ref={containerRef}>

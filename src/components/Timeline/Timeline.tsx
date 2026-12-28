@@ -6,7 +6,7 @@ import layout from '@/app/page.module.scss';
 import styles from './Timeline.module.scss';
 
 export default function Timeline() {
-  const containerRef = useScrollVisibility({ selector: '.reveal, .unmask', visibilityThreshold: 0.2 });
+  const containerRef = useScrollVisibility();
 
   return (
     <section id="experience" className={`${layout.section} ${styles.experience}`} ref={containerRef}>
