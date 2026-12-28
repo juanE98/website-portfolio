@@ -1,5 +1,6 @@
 @use 'sass:math';
 @use '../../styles/variables' as *;
+@use '../../styles/motion' as *;
 
 $push: 320px; // how far scrolling moves a row
 
@@ -155,6 +156,11 @@ $lens: 30%; // the lit window's share of the strip
   animation-play-state: paused;
 }
 
+// Nothing to see, nothing to run. Whatever the motion setting: it still drifts whenever it can be seen.
+.marqueeMask[data-off] .marqueeTrack {
+  animation-play-state: paused;
+}
+
 // The chosen technology.
 .card {
   display: grid;
@@ -231,6 +237,36 @@ $lens: 30%; // the lit window's share of the strip
   }
 }
 
+// Phones: the card's parts arrive one after another, not the card as a whole.
+@include phones-moving {
+  .card {
+    animation: none;
+
+    > * {
+      animation: part 0.42s $ease-out backwards;
+    }
+
+    > :nth-child(2) {
+      animation-delay: 45ms;
+    }
+
+    > :nth-child(3) {
+      animation-delay: 90ms;
+    }
+
+    > :nth-child(4) {
+      animation-delay: 135ms;
+    }
+  }
+}
+
+@keyframes part {
+  from {
+    opacity: 0.15;
+    transform: translateX(28px);
+  }
+}
+
 @keyframes swap {
   from {
     opacity: 0;
@@ -245,9 +281,9 @@ $lens: 30%; // the lit window's share of the strip
   }
 }
 
-// Scrolling pushes the rows apart, each the way it already drifts.
+// Scrolling pushes the rows apart, each the way it already drifts. Not on phones.
 @supports (animation-timeline: view()) and (animation-range: entry 0% cover 50%) {
-  @media (prefers-reduced-motion: no-preference) {
+  @media (min-width: 769px) and (prefers-reduced-motion: no-preference) {
     .nudge:not(.held) {
       animation: nudge linear both;
       animation-timeline: view();

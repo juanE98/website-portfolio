@@ -446,6 +446,10 @@ test.describe('Technologies Section', () => {
     // Regression: a blanket reduced-motion rule once zeroed animation-duration
     // globally, freezing the marquee for users with OS-level reduce motion.
     await page.emulateMedia({ reducedMotion: 'reduce' });
+    // It rests while off screen.
+    const strip = page.locator('#technologies [class*="marqueeMask"]');
+    await strip.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    await expect(strip).not.toHaveAttribute('data-off');
 
     const before = await drifts(page);
     await page.waitForTimeout(1200);
@@ -458,6 +462,34 @@ test.describe('Technologies Section', () => {
     for (const by of moved) {
       expect(by).toBeGreaterThan(1);
       expect(by).toBeLessThan(300);
+    }
+  });
+
+  test('should rest off screen, and carry on from the same place', async ({ page }) => {
+    const strip = page.locator('#technologies [class*="marqueeMask"]');
+    const show = (top: number) => page.evaluate((top) => window.scrollTo({ top, behavior: 'instant' }), top);
+    const times = () =>
+      strip.evaluate((el) =>
+        [...el.querySelectorAll('[class*="marqueeTrack"]')].map((track) => Number(track.getAnimations().at(-1)!.currentTime))
+      );
+
+    for (let turn = 0; turn < 2; turn++) {
+      await strip.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await expect(strip).not.toHaveAttribute('data-off');
+      const before = await times();
+      await expect.poll(async () => (await times())[0]).toBeGreaterThan(before[0]);
+
+      await show(100_000);
+      await expect(strip).toHaveAttribute('data-off', '');
+      await page.waitForTimeout(100); // the pause takes hold at the next frame
+      const rested = await times();
+      await page.waitForTimeout(600);
+      expect(await times()).toEqual(rested);
+
+      await strip.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+      await expect(strip).not.toHaveAttribute('data-off');
+      // Not wound on by the time it spent away.
+      expect((await times())[0] - rested[0]).toBeLessThan(500);
     }
   });
 
