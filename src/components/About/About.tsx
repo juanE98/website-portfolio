@@ -135,7 +135,8 @@ export default function About() {
           }
           part.classList.add(styles.play);
         }),
-      { rootMargin: '0px 0px -18% 0px' }
+      // On phones, where useScrollVisibility shows them, so that what is shown always counts as read.
+      { rootMargin: `0px 0px ${window.matchMedia(PHONE).matches ? '-60px' : '-18%'} 0px` }
     );
     sceneRef.current!.querySelectorAll(`.${styles.part}`).forEach((part) => observer.observe(part));
     return () => observer.disconnect();

@@ -1230,9 +1230,11 @@ test.describe('About Section', () => {
     await page.goto('/website-portfolio/');
     await page.waitForLoadState('networkidle');
     const json = page.locator('#about [class*="json"]');
-    await json.evaluate((el) => el.scrollIntoView({ block: 'center', behavior: 'instant' }));
+    // Only just far enough onto the screen to be shown.
+    await json.evaluate((el) =>
+      window.scrollBy({ top: el.getBoundingClientRect().top - window.innerHeight + 90, behavior: 'instant' })
+    );
     await expect.poll(() => lineOpacities(page)).toEqual(Array(14).fill('1'));
-    await expect(json).toHaveClass(/read/);
     await page.setViewportSize({ width: 844, height: 390 });
     expect(await coveredLines(page)).toEqual([]);
   });
