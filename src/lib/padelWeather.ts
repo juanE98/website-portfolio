@@ -152,6 +152,7 @@ function parseHour(v: unknown, where: string): WeatherHour {
   if (!isDateTime(start) || !isDateTime(end) || !(end > start) || !isVerdict(verdict) || !isPercent(confidence)) {
     bad(where);
   }
+  const uvIndex = finite(v.uvIndex);
   return {
     start,
     end,
@@ -168,6 +169,7 @@ function parseHour(v: unknown, where: string): WeatherHour {
     glass: isGlassState(v.glass) ? v.glass : null,
     court: isCourtState(v.court) ? v.court : null,
     courtDryFrom: isClock(v.courtDryFrom) ? v.courtDryFrom : null,
+    uvIndex: uvIndex !== null && uvIndex >= 0 ? uvIndex : null,
   };
 }
 
@@ -281,6 +283,20 @@ export function windows(hours: WeatherHour[], play?: PlayHours): TimeWindow[] {
 }
 
 export const span = (w: { from: number; to: number }): string => `${clock(w.from)}–${clock(w.to)}`;
+
+/** BOM and ARPANSA advise sun protection from this UV index up. */
+const UV_PROTECT = 3;
+
+/** From the first hour that needs sun protection to the last, with the highest UV; null when none does. */
+export function sunProtection(hours: WeatherHour[], play?: PlayHours) {
+  const sunny = playableHours(hours, play).filter((h) => h.uvIndex !== null && h.uvIndex >= UV_PROTECT);
+  if (!sunny.length) return null;
+  return {
+    from: minutesOf(sunny[0].start),
+    to: minutesOf(sunny[sunny.length - 1].end),
+    uv: Math.max(...sunny.map((h) => h.uvIndex!)),
+  };
+}
 
 export interface Headline {
   verdict: Verdict;

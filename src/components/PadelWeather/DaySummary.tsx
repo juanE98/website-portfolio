@@ -1,5 +1,5 @@
 import { type CSSProperties, useCallback, useState } from 'react';
-import { DayStretch, Headline, lookLabel, span } from '@/lib/padelWeather';
+import { DayStretch, Headline, lookLabel, span, sunProtection } from '@/lib/padelWeather';
 import styles from './PadelWeather.module.scss';
 
 interface DaySummaryProps {
@@ -9,6 +9,7 @@ interface DaySummaryProps {
   when: string;
   stretches: DayStretch[];
   confidence: number | null;
+  sun: ReturnType<typeof sunProtection>;
   /** The side the day or court was picked from: -1 left, 1 right, 0 neither. */
   way: number;
 }
@@ -31,7 +32,7 @@ function Stretch({ look, reason, from, to, why, todo, tempC, rainPct, i }: DaySt
   );
 }
 
-export default function DaySummary({ headline, when, stretches, confidence, way }: DaySummaryProps) {
+export default function DaySummary({ headline, when, stretches, confidence, sun, way }: DaySummaryProps) {
   // Measured as a day leaves, so the placeholder for the next one is the same height.
   const [height, setHeight] = useState<number>();
   const measure = useCallback((el: HTMLDivElement) => () => setHeight(el.offsetHeight), []);
@@ -39,6 +40,7 @@ export default function DaySummary({ headline, when, stretches, confidence, way 
     headline.also && `${headline.also}.`,
     confidence !== null && `Forecast confidence ${confidence}%.`,
   ].filter(Boolean).join(' ');
+  const protection = sun && `Sun protection ${span(sun)}, UV up to ${sun.uv}.`;
 
   return (
     <section className={styles.summary} aria-label="Day summary">
@@ -61,10 +63,11 @@ export default function DaySummary({ headline, when, stretches, confidence, way 
             )}
           </h2>
           {extra && <p className={styles.sub}>{extra}</p>}
+          {protection && <p className={styles.sub}>{protection}</p>}
           <ol className={styles.stretches} aria-label="The day in order">
             {stretches.map((s, i) => (
-              // The three lines above come first.
-              <Stretch key={s.from} {...s} i={i + 3} />
+              // The lines above come first: the three always counted, then sun protection.
+              <Stretch key={s.from} {...s} i={i + 3 + Number(!!protection)} />
             ))}
           </ol>
         </div>

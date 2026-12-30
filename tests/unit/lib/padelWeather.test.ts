@@ -8,6 +8,7 @@ import {
   OutlookError,
   parseDayOutlook,
   parseOutlook,
+  sunProtection,
   updatedLabel,
   weatherApiBase,
   weatherApiOrigin,
@@ -36,6 +37,7 @@ function hour(h: number, verdict: Verdict, reasons: string[] = [], extra: Partia
     glass: null,
     court: null,
     courtDryFrom: null,
+    uvIndex: null,
     ...extra,
   };
 }
@@ -490,6 +492,42 @@ describe('too hot', () => {
   it('leaves a cancelled hour blamed on what cancelled it', () => {
     const [line] = dayStretches([hour(12, 'CANCEL', [...BOTH, 'COURT_WET'])]);
     expect(line).toMatchObject({ look: 'CANCEL', reason: 'COURT_WET', why: 'Recent rain soaked the court.', todo: '' });
+  });
+});
+
+describe('UV index', () => {
+  const parse = (extra: object) =>
+    parseDayOutlook({
+      date: DATE,
+      pending: false,
+      hours: [{ start: `${DATE}T07:00`, end: `${DATE}T08:00`, verdict: 'PLAY', confidence: 90, ...extra }],
+    }).hours[0].uvIndex;
+
+  it.each<[string, object, number | null]>([
+    ['a number', { uvIndex: 7 }, 7],
+    ['zero', { uvIndex: 0 }, 0],
+    ['missing', {}, null],
+    ['null', { uvIndex: null }, null],
+    ['the wrong type', { uvIndex: '7' }, null],
+    ['negative', { uvIndex: -1 }, null],
+  ])('reads %s', (_, extra, uv) => {
+    expect(parse(extra)).toBe(uv);
+  });
+
+  const uv = (h: number, uvIndex: number | null) => hour(h, 'PLAY', [], { uvIndex });
+
+  it('spans the hours of UV 3 or more, with the highest', () => {
+    const hours = [uv(17, 2), uv(8, 3), uv(7, 2), uv(12, 10), uv(16, 3), uv(13, null)];
+    expect(sunProtection(hours)).toEqual({ from: 480, to: 1020, uv: 10 });
+  });
+
+  it('is null without an hour of UV 3 or more', () => {
+    expect(sunProtection([uv(7, 0), uv(8, 2), uv(9, null)])).toBeNull();
+    expect(sunProtection([])).toBeNull();
+  });
+
+  it('ignores hours outside the play window', () => {
+    expect(sunProtection([uv(6, 5), uv(7, 4)])).toEqual({ from: 420, to: 480, uv: 4 });
   });
 });
 

@@ -453,6 +453,10 @@ $mono: var(--font-jetbrains-mono), monospace;
     --i: 2;
   }
 
+  .headline + .sub + .sub {
+    --i: 3;
+  }
+
   .swap > .sub,
   .headline,
   .stretch {

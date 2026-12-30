@@ -214,6 +214,23 @@ describe('PadelWeather', () => {
     expect(within(list()).getAllByRole('listitem')[0]).toHaveClass('caution');
   });
 
+  it('says when sun protection is needed, after the confidence', async () => {
+    todayWith([
+      cell(TODAY, 16, 'PLAY', [], { uvIndex: 6 }),
+      cell(TODAY, 17, 'PLAY', [], { uvIndex: 3 }),
+      cell(TODAY, 18, 'PLAY', [], { uvIndex: 1 }),
+    ]);
+    renderPage();
+    await loaded();
+    expect(summaryText()).toEqual([
+      'Today at Landers Pocket',
+      'Forecast confidence 84%.',
+      'Sun protection 16:00–18:00, UV up to 6.',
+    ]);
+    // The list comes in after the lines above it.
+    expect(within(list()).getAllByRole('listitem')[0].style.getPropertyValue('--i')).toBe('4');
+  });
+
   it('names the caution hours on a mostly cancelled day', async () => {
     const wet = Array.from({ length: 14 }, (_, i) => cell(TODAY, 7 + i, 'CANCEL', ['COURT_WET']));
     todayWith([...wet, cell(TODAY, 21, 'CAUTION', ['COURT_DAMP'])]);

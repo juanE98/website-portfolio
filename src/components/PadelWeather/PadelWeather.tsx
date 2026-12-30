@@ -11,6 +11,7 @@ import {
   dayStretches,
   headline,
   playableHours,
+  sunProtection,
   updatedLabel,
   windows,
 } from '@/lib/padelWeather';
@@ -113,7 +114,7 @@ export default function PadelWeather() {
     } else {
       status = 'Loading the outlook…';
       // With the calendar up, the summary's placeholder holds the last day's height.
-      body = busy ? <DaySummary headline={null} when="" stretches={[]} confidence={null} way={0} /> : <Skeleton />;
+      body = busy ? <DaySummary headline={null} when="" stretches={[]} confidence={null} sun={null} way={0} /> : <Skeleton />;
     }
   } else if (!dayData && day.error) {
     status = 'Couldn’t load this day.';
@@ -142,6 +143,7 @@ export default function PadelWeather() {
         headline={head}
         stretches={dayStretches(hours, play)}
         confidence={dayData?.confidence ?? null}
+        sun={sunProtection(hours, play)}
         way={way}
       />
     );

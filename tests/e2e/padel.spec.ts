@@ -587,6 +587,7 @@ test.describe('Padel weather page on a hot day', () => {
           verdict: i < 5 ? 'CAUTION' : 'PLAY',
           reasons: i < 5 ? [i === 2 ? 'WIND_CAUTION' : 'WIND_OK', 'COMFORT_HOT', 'COMFORT_TOO_HOT'] : ['WIND_OK'],
           feelsLikeC: i < 5 ? 36 : 30,
+          uvIndex: i < 5 ? 10 : 1,
         })),
       );
       await page.goto('/website-portfolio/padel');
@@ -596,6 +597,7 @@ test.describe('Padel weather page on a hot day', () => {
         /^12:00–17:00\s*Too hot\s*High heat stress, feels like 36°C\. Also strong wind\. Pick a cooler hour\./,
         /^17:00–22:00\s*Good to play/,
       ]);
+      await expect(summary(page).getByText('Sun protection 12:00–17:00, UV up to 10.')).toBeVisible();
       expect(await crossingText(page, width)).toEqual([]);
       expect(await sideways(page)).toBeLessThanOrEqual(0);
     });
