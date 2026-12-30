@@ -13,7 +13,7 @@ interface DaySummaryProps {
   way: number;
 }
 
-const LOOK_CLASS = { PLAY: styles.play, HOT: styles.hot, CAUTION: styles.caution, CANCEL: styles.cancel };
+const LOOK_CLASS = { PLAY: styles.play, HOT: styles.hot, TOO_HOT: styles.caution, CAUTION: styles.caution, CANCEL: styles.cancel };
 
 function Stretch({ look, reason, from, to, why, todo, tempC, rainPct, i }: DayStretch & { i: number }) {
   const note = [why, todo].filter(Boolean).join(' ');

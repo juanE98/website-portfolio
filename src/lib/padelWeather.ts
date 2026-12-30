@@ -238,13 +238,22 @@ export const playableHours = (hours: WeatherHour[], play: PlayHours = DEFAULT_PL
     .filter((h) => minutesOf(h.start) >= play.start && minutesOf(h.end) <= play.end)
     .sort((a, b) => minutesOf(a.start) - minutesOf(b.start));
 
-export type Look = Verdict | 'HOT';
+export type Look = Verdict | 'HOT' | 'TOO_HOT';
 
-/** How an hour is shown, and the only place that decides HOT: heat outranks a caution, never a cancel. */
-export const lookOf = (hour: WeatherHour): Look =>
-  hour.verdict !== 'CANCEL' && hour.reasons.includes('COMFORT_HOT') ? 'HOT' : hour.verdict;
+/** How an hour is shown, and the only place that decides heat: it outranks a caution, never a cancel. */
+export const lookOf = (hour: WeatherHour): Look => {
+  if (hour.verdict === 'CANCEL') return 'CANCEL';
+  if (hour.reasons.includes('COMFORT_TOO_HOT')) return 'TOO_HOT';
+  return hour.reasons.includes('COMFORT_HOT') ? 'HOT' : hour.verdict;
+};
 
-const LOOK_LABELS: Record<Look, string> = { PLAY: 'Good to play', HOT: 'Hot but playable', CAUTION: 'Take care', CANCEL: 'Avoid' };
+const LOOK_LABELS: Record<Look, string> = {
+  PLAY: 'Good to play',
+  HOT: 'Hot but playable',
+  TOO_HOT: 'Too hot',
+  CAUTION: 'Take care',
+  CANCEL: 'Avoid',
+};
 export const lookLabel = (look: Look): string => LOOK_LABELS[look];
 
 export interface TimeWindow {
@@ -254,12 +263,13 @@ export interface TimeWindow {
   to: number;
 }
 
-/** Back-to-back hours with the same verdict; a hot hour counts as PLAY. */
+/** Back-to-back hours with the same verdict; a hot hour counts as PLAY, a too hot one as CAUTION. */
 export function windows(hours: WeatherHour[], play?: PlayHours): TimeWindow[] {
   const out: TimeWindow[] = [];
   for (const h of playableHours(hours, play)) {
     const start = minutesOf(h.start);
-    const verdict = lookOf(h) === 'HOT' ? 'PLAY' : h.verdict;
+    const look = lookOf(h);
+    const verdict = look === 'HOT' ? 'PLAY' : look === 'TOO_HOT' ? 'CAUTION' : look;
     const prev = out[out.length - 1];
     if (prev && prev.verdict === verdict && prev.to === start) {
       prev.to = minutesOf(h.end);
@@ -341,6 +351,7 @@ const UNCERTAIN: ReasonCopy = {
  * verdict, so a stretch is shown under the first listed reason in this order. COURT_WET and
  * GLASS_WET only appear on CANCEL hours (as did WIND_CANCEL, from an older service), so they lead;
  * rain can be caution-level on a cancel hour. Every caution a hot hour can carry is ahead of COMFORT_HOT.
+ * A too hot hour is also a hot one; its copy is picked by look, not by this order.
  */
 const REASONS: Record<string, ReasonCopy> = {
   WIND_CANCEL: {
@@ -380,6 +391,10 @@ const REASONS: Record<string, ReasonCopy> = {
   COMFORT_HOT: {
     why: (s) => (s.hottest != null ? `Feels like ${s.hottest}°C.` : 'High heat on court.'),
     todo: 'Bring extra water.',
+  },
+  COMFORT_TOO_HOT: {
+    why: (s) => (s.hottest != null ? `High heat stress, feels like ${s.hottest}°C.` : 'High heat stress.'),
+    todo: 'Pick a cooler hour.',
   },
   COMFORT_COLD: {
     why: (s) => (s.coldest != null ? `Feels like ${s.coldest}°C.` : 'Chilly on court.'),
@@ -445,7 +460,8 @@ export function dayStretches(hours: WeatherHour[], play?: PlayHours): DayStretch
   }[] = [];
   for (const h of playableHours(hours, play)) {
     const look = lookOf(h);
-    const reason = look === 'PLAY' ? '' : look === 'HOT' ? 'COMFORT_HOT' : mainReason(h);
+    const heat = look === 'HOT' || look === 'TOO_HOT';
+    const reason = look === 'PLAY' ? '' : heat ? `COMFORT_${look}` : mainReason(h);
     const start = minutesOf(h.start);
     let run = runs[runs.length - 1];
     if (!run || run.look !== look || run.reason !== reason || run.to !== start) {
@@ -471,7 +487,7 @@ export function dayStretches(hours: WeatherHour[], play?: PlayHours): DayStretch
       coldest: minOf(run.stretch.coldest, feels(h)),
     };
     h.reasons.forEach((r) => run.seen.add(r));
-    const caution = look === 'HOT' && h.verdict === 'CAUTION' && CAUTIONS.find((code) => h.reasons.includes(code));
+    const caution = heat && h.verdict === 'CAUTION' && CAUTIONS.find((code) => h.reasons.includes(code));
     if (caution) run.beside.add(caution);
   }
 
@@ -483,8 +499,8 @@ export function dayStretches(hours: WeatherHour[], play?: PlayHours): DayStretch
     let extra = '';
     if (reason === 'RAIN_RISK' && seen.has('ONSHORE_FLOW')) extra += ' Onshore showers likely.';
     if (reason === 'RAIN_RISK' && seen.has('WETTER_TREND')) extra += ' Trending wetter.';
-    // Playable hours, hot ones included, say nothing about the models.
-    if (look !== 'HOT' && seen.has('MODEL_DISAGREEMENT') && reason !== 'MODEL_DISAGREEMENT') extra += ' Models disagree.';
+    // Playable and heat lines say nothing about the models.
+    if (look !== 'HOT' && look !== 'TOO_HOT' && seen.has('MODEL_DISAGREEMENT') && reason !== 'MODEL_DISAGREEMENT') extra += ' Models disagree.';
     // A rain caution is a "rain risk": "Also rain." would read as if it were raining.
     const names = [...beside].map((code) => REASONS[code].name);
     if (names.length) extra += ` Also ${names.join(', ')}.`;

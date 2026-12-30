@@ -2,6 +2,7 @@ import {
   dayLabel,
   dayStretches,
   headline,
+  lookLabel,
   lookOf,
   mainReason,
   OutlookError,
@@ -445,6 +446,50 @@ describe('a hot day is not a cancel day', () => {
     );
     expect(dayStretches(hours).filter((i) => i.look === 'CANCEL')).toMatchObject([{ reason: 'RAIN_RISK', from: 840, to: 900 }]);
     expect(headline(windows(hours))).toEqual({ verdict: 'PLAY', word: 'Play', range: '07:00–14:00', also: 'Also 15:00–22:00' });
+  });
+});
+
+describe('too hot', () => {
+  const BOTH = ['WIND_OK', 'COMFORT_HOT', 'COMFORT_TOO_HOT'];
+  const tooHot = (h: number, feelsLikeC = 35, reasons = BOTH) => hour(h, 'CAUTION', reasons, { feelsLikeC });
+
+  it.each<[Verdict, string[], string]>([
+    ['CAUTION', BOTH, 'TOO_HOT'],
+    ['CAUTION', ['WIND_CAUTION', ...BOTH], 'TOO_HOT'],
+    ['CANCEL', ['RAIN_RISK', ...BOTH], 'CANCEL'],
+  ])('shows a %s hour with %p as %s', (verdict, reasons, look) => {
+    expect(lookOf(hour(12, verdict, reasons))).toBe(look);
+  });
+
+  it('is labelled Too hot', () => {
+    expect(lookLabel('TOO_HOT')).toBe('Too hot');
+  });
+
+  it('splits the Play window and does not count as play', () => {
+    const ws = windows([hour(12, 'PLAY'), tooHot(13), hour(14, 'PLAY', ['COMFORT_HOT']), hour(15, 'PLAY')]);
+    expect(headline(ws)).toEqual({ verdict: 'PLAY', word: 'Play', range: '14:00–16:00', also: 'Also 12:00–13:00' });
+  });
+
+  it('says why, apart from the merely hot hours beside it', () => {
+    const items = dayStretches([tooHot(12, 34), tooHot(13, 36), hour(14, 'PLAY', ['COMFORT_HOT'], { feelsLikeC: 35 })]);
+    expect(items.map((i) => [i.look, i.from / 60, i.to / 60, i.why, i.todo])).toEqual([
+      ['TOO_HOT', 12, 14, 'High heat stress, feels like 36°C.', 'Pick a cooler hour.'],
+      ['HOT', 14, 15, 'Feels like 35°C.', 'Bring extra water.'],
+    ]);
+  });
+
+  it('copes without a feels-like', () => {
+    expect(dayStretches([hour(12, 'CAUTION', BOTH)])[0].why).toBe('High heat stress.');
+  });
+
+  it('names other cautions beside it, and says nothing about the models', () => {
+    const [line] = dayStretches([tooHot(12, 35, ['WIND_CAUTION', 'MODEL_DISAGREEMENT', ...BOTH])]);
+    expect(line.why).toBe('High heat stress, feels like 35°C. Also strong wind.');
+  });
+
+  it('leaves a cancelled hour blamed on what cancelled it', () => {
+    const [line] = dayStretches([hour(12, 'CANCEL', [...BOTH, 'COURT_WET'])]);
+    expect(line).toMatchObject({ look: 'CANCEL', reason: 'COURT_WET', why: 'Recent rain soaked the court.', todo: '' });
   });
 });
 

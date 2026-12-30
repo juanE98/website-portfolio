@@ -575,6 +575,32 @@ test.describe('Padel weather page on a hot day', () => {
     await outlined(page.getByRole('button', { name: 'All' }));
   });
 
+  for (const width of [320, 1280]) {
+    test(`shows a too hot day inside the screen at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 812 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await mockApi(page);
+      // Too hot 12:00–17:00 with strong wind at 14:00, mild after.
+      await mockToday(page, (hours) =>
+        hours.map((h, i) => ({
+          ...h,
+          verdict: i < 5 ? 'CAUTION' : 'PLAY',
+          reasons: i < 5 ? [i === 2 ? 'WIND_CAUTION' : 'WIND_OK', 'COMFORT_HOT', 'COMFORT_TOO_HOT'] : ['WIND_OK'],
+          feelsLikeC: i < 5 ? 36 : 30,
+        })),
+      );
+      await page.goto('/website-portfolio/padel');
+
+      await expect(headline(page)).toHaveText('Play 17:00–22:00');
+      await expect(stretches(page)).toHaveText([
+        /^12:00–17:00\s*Too hot\s*High heat stress, feels like 36°C\. Also strong wind\. Pick a cooler hour\./,
+        /^17:00–22:00\s*Good to play/,
+      ]);
+      expect(await crossingText(page, width)).toEqual([]);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+    });
+  }
+
   for (const width of [320, 375, 430, 768, 769, 1024, 1280]) {
     test(`keeps a day of many stretches inside the screen at ${width}px`, async ({ page }) => {
       await page.setViewportSize({ width, height: 812 });

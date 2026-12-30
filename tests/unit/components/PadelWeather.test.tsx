@@ -200,6 +200,20 @@ describe('PadelWeather', () => {
     expect(within(list()).getAllByRole('listitem')[1]).toHaveClass('hot');
   });
 
+  it('shows hours of high heat stress as too hot, outside the play window', async () => {
+    todayWith([
+      cell(TODAY, 15, 'CAUTION', ['COMFORT_HOT', 'COMFORT_TOO_HOT'], { tempC: 33, feelsLikeC: 36 }),
+      cell(TODAY, 16, 'PLAY', ['COMFORT_HOT'], { tempC: 32, feelsLikeC: 34 }),
+    ]);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Play 16:00–17:00' })).toBeInTheDocument();
+    expect(lines()).toEqual([
+      '15:00–16:00|Too hot|High heat stress, feels like 36°C. Pick a cooler hour.|Up to 33°',
+      '16:00–17:00|Hot but playable|Feels like 34°C. Bring extra water.|Up to 32°',
+    ]);
+    expect(within(list()).getAllByRole('listitem')[0]).toHaveClass('caution');
+  });
+
   it('names the caution hours on a mostly cancelled day', async () => {
     const wet = Array.from({ length: 14 }, (_, i) => cell(TODAY, 7 + i, 'CANCEL', ['COURT_WET']));
     todayWith([...wet, cell(TODAY, 21, 'CAUTION', ['COURT_DAMP'])]);
