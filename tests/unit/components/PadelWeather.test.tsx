@@ -231,6 +231,44 @@ describe('PadelWeather', () => {
     expect(within(list()).getAllByRole('listitem')[0].style.getPropertyValue('--i')).toBe('4');
   });
 
+  const todayAt = (sunset: string, hours: ReturnType<typeof cell>[]) =>
+    mockApi((url) =>
+      url.pathname.endsWith(TODAY)
+        ? { status: 200, body: { ...dayFor('landers-pocket', TODAY), sunset, hours } }
+        : api(url),
+    );
+
+  it('shows the nicest time and sunset, above sun protection', async () => {
+    todayAt('18:45', [
+      cell(TODAY, 16, 'PLAY', [], { uvIndex: 3 }),
+      cell(TODAY, 17, 'PLAY', [], { uvIndex: 1 }),
+      cell(TODAY, 18, 'PLAY', [], { uvIndex: 0 }),
+    ]);
+    renderPage();
+    await loaded();
+    expect(summaryText()).toEqual([
+      'Today at Landers Pocket',
+      'Forecast confidence 84%.',
+      'Nicest 17:00–18:45: low UV and still light. Sunset at 18:45.',
+      'Sun protection 16:00–17:00, UV up to 3.',
+    ]);
+    expect(within(list()).getAllByRole('listitem')[0].style.getPropertyValue('--i')).toBe('5');
+  });
+
+  it('shows the sunset alone when no time is nicest', async () => {
+    todayAt('18:45', [cell(TODAY, 18, 'PLAY')]);
+    renderPage();
+    await loaded();
+    expect(summaryText()).toEqual(['Today at Landers Pocket', 'Forecast confidence 84%.', 'Sunset at 18:45.']);
+  });
+
+  it('keeps the sunset once no full hour is left before it', async () => {
+    todayAt('18:45', [cell(TODAY, 19, 'PLAY', [], { uvIndex: 0 })]);
+    renderPage();
+    await loaded();
+    expect(summaryText()).toEqual(['Today at Landers Pocket', 'Forecast confidence 84%.', 'Sunset at 18:45.']);
+  });
+
   it('names the caution hours on a mostly cancelled day', async () => {
     const wet = Array.from({ length: 14 }, (_, i) => cell(TODAY, 7 + i, 'CANCEL', ['COURT_WET']));
     todayWith([...wet, cell(TODAY, 21, 'CAUTION', ['COURT_DAMP'])]);

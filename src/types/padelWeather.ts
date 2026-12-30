@@ -70,5 +70,7 @@ export interface DayOutlook {
   date: string;
   pending: boolean;
   confidence: number | null;
+  /** `HH:mm`. */
+  sunset: string | null;
   hours: WeatherHour[];
 }

@@ -181,6 +181,7 @@ export function parseDayOutlook(v: unknown): DayOutlook {
     date: v.date,
     pending: v.pending,
     confidence: (v.confidence as number | null | undefined) ?? null,
+    sunset: isClock(v.sunset) ? v.sunset : null,
     hours: v.hours.map((h, i) => parseHour(h, `hour ${i}`)),
   };
 }
@@ -296,6 +297,25 @@ export function sunProtection(hours: WeatherHour[], play?: PlayHours) {
     to: minutesOf(sunny[sunny.length - 1].end),
     uv: Math.max(...sunny.map((h) => h.uvIndex!)),
   };
+}
+
+/**
+ * The last unbroken run of good hours from midday with the UV below that, up to sunset; null when it
+ * is under an hour, or the sunset or UV is unknown.
+ */
+export function nicestWindow(hours: WeatherHour[], sunset: string | null, play?: PlayHours) {
+  if (!sunset) return null;
+  const dusk = minutesOfClock(sunset);
+  let run: { from: number; to: number } | null = null;
+  for (const h of playableHours(hours, play)) {
+    const from = minutesOf(h.start);
+    // Never inside the hours that need sun protection.
+    if (h.uvIndex !== null && h.uvIndex >= UV_PROTECT) run = null;
+    if (lookOf(h) !== 'PLAY' || h.uvIndex === null || h.uvIndex >= UV_PROTECT || from < 12 * 60 || from >= dusk) continue;
+    const to = Math.min(minutesOf(h.end), dusk);
+    run = { from: run && run.to === from ? run.from : from, to };
+  }
+  return run && run.to - run.from >= 60 ? run : null;
 }
 
 export interface Headline {

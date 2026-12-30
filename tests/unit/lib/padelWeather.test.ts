@@ -5,6 +5,7 @@ import {
   lookLabel,
   lookOf,
   mainReason,
+  nicestWindow,
   OutlookError,
   parseDayOutlook,
   parseOutlook,
@@ -528,6 +529,69 @@ describe('UV index', () => {
 
   it('ignores hours outside the play window', () => {
     expect(sunProtection([uv(6, 5), uv(7, 4)])).toEqual({ from: 420, to: 480, uv: 4 });
+  });
+});
+
+describe('sunset', () => {
+  const parse = (extra: object) => parseDayOutlook({ date: DATE, pending: false, hours: [], ...extra }).sunset;
+
+  it.each<[string, object, string | null]>([
+    ['a time', { sunset: '18:45' }, '18:45'],
+    ['missing', {}, null],
+    ['null', { sunset: null }, null],
+    ['not a time', { sunset: '6.45pm' }, null],
+    ['the wrong type', { sunset: 1845 }, null],
+  ])('reads %s', (_, extra, sunset) => {
+    expect(parse(extra)).toBe(sunset);
+  });
+});
+
+describe('nicestWindow', () => {
+  const low = (h: number, extra: Partial<WeatherHour> = {}, reasons: string[] = []) =>
+    hour(h, 'PLAY', reasons, { uvIndex: 1, ...extra });
+  const late = [low(15, { uvIndex: 4 }), low(16), low(17), low(18), low(19)];
+
+  it('is the hours of low UV from midday, clipped at sunset', () => {
+    expect(nicestWindow(late, '18:45')).toEqual({ from: 960, to: 1125 });
+  });
+
+  it('takes the last unbroken run', () => {
+    const hours = [low(12), low(13), low(14, { uvIndex: 3 }), low(16), low(17), low(18)];
+    expect(nicestWindow(hours, '18:45')).toEqual({ from: 960, to: 1125 });
+  });
+
+  it('is never before an hour that needs sun protection', () => {
+    expect(nicestWindow([low(12), low(13), low(14, { uvIndex: 3 }), low(15, { verdict: 'CANCEL' })], '18:45')).toBeNull();
+  });
+
+  it('ignores the morning', () => {
+    expect(nicestWindow([low(7), low(8)], '18:45')).toBeNull();
+    expect(nicestWindow([low(11), low(12)], '18:45')).toEqual({ from: 720, to: 780 });
+  });
+
+  it.each([
+    ['wet', low(17, { verdict: 'CANCEL' })],
+    ['hot', low(17, {}, ['COMFORT_HOT'])],
+    ['missing its UV', low(17, { uvIndex: null })],
+  ])('is split by an hour that is %s', (_, broken) => {
+    expect(nicestWindow([low(16), broken, low(18), low(19)], '19:30')).toEqual({ from: 1080, to: 1170 });
+  });
+
+  it('is split by a gap in the hours', () => {
+    expect(nicestWindow([low(14), low(16)], '18:45')).toEqual({ from: 960, to: 1020 });
+  });
+
+  it('is null under 60 minutes', () => {
+    expect(nicestWindow([low(18)], '18:45')).toBeNull();
+  });
+
+  it('is null without a sunset or any UV', () => {
+    expect(nicestWindow(late, null)).toBeNull();
+    expect(nicestWindow([hour(16, 'PLAY'), hour(17, 'PLAY')], '18:45')).toBeNull();
+  });
+
+  it('is null when only hours after sunset are left', () => {
+    expect(nicestWindow([low(19), low(20)], '18:45')).toBeNull();
   });
 });
 
