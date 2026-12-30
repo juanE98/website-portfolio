@@ -473,6 +473,17 @@ describe('too hot', () => {
     expect(headline(ws)).toEqual({ verdict: 'PLAY', word: 'Play', range: '14:00–16:00', also: 'Also 12:00–13:00' });
   });
 
+  it.each([
+    ['too hot is longest', [12, 13, 14], [18], 'TOO_HOT', 'Too hot', '12:00–15:00', 'Take care 18:00–19:00'],
+    ['care is longest', [12], [17, 18], 'CAUTION', 'Take care', '17:00–19:00', 'Too hot 12:00–13:00'],
+    ['they touch', [12, 13], [14], 'TOO_HOT', 'Too hot', '12:00–14:00', 'Take care 14:00–15:00'],
+    ['too hot twice', [8, 12, 13], [18], 'TOO_HOT', 'Too hot', '12:00–14:00', 'Also 08:00–09:00. Take care 18:00–19:00'],
+    ['only too hot', [12, 13], [], 'TOO_HOT', 'Too hot', '12:00–14:00', null],
+  ])('names the heat in the headline of a day with nothing to play in: %s', (_, heat, care, verdict, word, range, also) => {
+    const ws = windows([...heat.map((h) => tooHot(h)), ...care.map((h) => hour(h, 'CAUTION', ['COURT_DAMP'])), hour(21, 'CANCEL')]);
+    expect(headline(ws)).toEqual({ verdict, word, range, also });
+  });
+
   it('says why, apart from the merely hot hours beside it', () => {
     const items = dayStretches([tooHot(12, 34), tooHot(13, 36), hour(14, 'PLAY', ['COMFORT_HOT'], { feelsLikeC: 35 })]);
     expect(items.map((i) => [i.look, i.from / 60, i.to / 60, i.why, i.todo])).toEqual([

@@ -260,19 +260,19 @@ const LOOK_LABELS: Record<Look, string> = {
 export const lookLabel = (look: Look): string => LOOK_LABELS[look];
 
 export interface TimeWindow {
-  verdict: Verdict;
+  verdict: Verdict | 'TOO_HOT';
   /** Minutes after midnight. */
   from: number;
   to: number;
 }
 
-/** Back-to-back hours with the same verdict; a hot hour counts as PLAY, a too hot one as CAUTION. */
+/** Back-to-back hours with the same verdict; a hot hour counts as PLAY, a too hot one stands apart. */
 export function windows(hours: WeatherHour[], play?: PlayHours): TimeWindow[] {
   const out: TimeWindow[] = [];
   for (const h of playableHours(hours, play)) {
     const start = minutesOf(h.start);
     const look = lookOf(h);
-    const verdict = look === 'HOT' ? 'PLAY' : look === 'TOO_HOT' ? 'CAUTION' : look;
+    const verdict = look === 'HOT' ? 'PLAY' : look;
     const prev = out[out.length - 1];
     if (prev && prev.verdict === verdict && prev.to === start) {
       prev.to = minutesOf(h.end);
@@ -319,29 +319,34 @@ export function nicestWindow(hours: WeatherHour[], sunset: string | null, play?:
 }
 
 export interface Headline {
-  verdict: Verdict;
+  verdict: TimeWindow['verdict'];
   word: string;
   /** The window the word applies to; null when there is none to play in. */
   range: string | null;
   also: string | null;
 }
 
-/** Names the longest window to play in, or failing that the longest to take care in. */
+const HEADLINE_WORDS = { PLAY: 'Play', CAUTION: 'Take care', TOO_HOT: 'Too hot', CANCEL: 'Not a playing day' };
+
+/** Names the longest window to play in, or failing that the longest that is not cancelled. */
 export function headline(ws: TimeWindow[]): Headline {
-  for (const [verdict, word] of [['PLAY', 'Play'], ['CAUTION', 'Take care']] as const) {
-    const [longest, ...others] = ws
-      .filter((w) => w.verdict === verdict)
-      .sort((a, b) => b.to - b.from - (a.to - a.from) || a.from - b.from);
-    if (!longest) continue;
-    others.sort((a, b) => a.from - b.from);
-    return {
-      verdict,
-      word,
-      range: span(longest),
-      also: others.length ? `Also ${others.map(span).join(', ')}` : null,
-    };
-  }
-  return { verdict: 'CANCEL', word: 'Not a playing day', range: null, also: null };
+  const play = ws.filter((w) => w.verdict === 'PLAY');
+  const pool = play.length ? play : ws.filter((w) => w.verdict !== 'CANCEL');
+  const [longest] = [...pool].sort((a, b) => b.to - b.from - (a.to - a.from) || a.from - b.from);
+  if (!longest) return { verdict: 'CANCEL', word: HEADLINE_WORDS.CANCEL, range: null, also: null };
+  const same = pool.filter((w) => w !== longest && w.verdict === longest.verdict);
+  // With nothing to play in, care and heat are named apart: "Too hot 10:00–15:00", then "Take care 18:00–19:00".
+  const other = pool.filter((w) => w.verdict !== longest.verdict);
+  const also = [
+    same.length && `Also ${same.map(span).join(', ')}`,
+    other.length && `${HEADLINE_WORDS[other[0].verdict]} ${other.map(span).join(', ')}`,
+  ].filter(Boolean);
+  return {
+    verdict: longest.verdict,
+    word: HEADLINE_WORDS[longest.verdict],
+    range: span(longest),
+    also: also.join('. ') || null,
+  };
 }
 
 // ---------------------------------------------------------------------------
