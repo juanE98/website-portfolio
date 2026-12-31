@@ -200,6 +200,75 @@ describe('PadelWeather', () => {
     expect(within(list()).getAllByRole('listitem')[1]).toHaveClass('hot');
   });
 
+  it('shows hours of high heat stress as too hot, outside the play window', async () => {
+    todayWith([
+      cell(TODAY, 15, 'CAUTION', ['COMFORT_HOT', 'COMFORT_TOO_HOT'], { tempC: 33, feelsLikeC: 36 }),
+      cell(TODAY, 16, 'PLAY', ['COMFORT_HOT'], { tempC: 32, feelsLikeC: 34 }),
+    ]);
+    renderPage();
+    expect(await screen.findByRole('heading', { name: 'Play 16:00–17:00' })).toBeInTheDocument();
+    expect(lines()).toEqual([
+      '15:00–16:00|Too hot|High heat stress, feels like 36°C. Pick a cooler hour.|Up to 33°',
+      '16:00–17:00|Hot but playable|Feels like 34°C. Bring extra water.|Up to 32°',
+    ]);
+    expect(within(list()).getAllByRole('listitem')[0]).toHaveClass('caution');
+  });
+
+  it('says when sun protection is needed, after the confidence', async () => {
+    todayWith([
+      cell(TODAY, 16, 'PLAY', [], { uvIndex: 6 }),
+      cell(TODAY, 17, 'PLAY', [], { uvIndex: 3 }),
+      cell(TODAY, 18, 'PLAY', [], { uvIndex: 1 }),
+    ]);
+    renderPage();
+    await loaded();
+    expect(summaryText()).toEqual([
+      'Today at Landers Pocket',
+      'Forecast confidence 84%.',
+      'Sun protection 16:00–18:00, UV up to 6.',
+    ]);
+    // The list comes in after the lines above it.
+    expect(within(list()).getAllByRole('listitem')[0].style.getPropertyValue('--i')).toBe('4');
+  });
+
+  const todayAt = (sunset: string, hours: ReturnType<typeof cell>[]) =>
+    mockApi((url) =>
+      url.pathname.endsWith(TODAY)
+        ? { status: 200, body: { ...dayFor('landers-pocket', TODAY), sunset, hours } }
+        : api(url),
+    );
+
+  it('shows the nicest time and sunset, above sun protection', async () => {
+    todayAt('18:45', [
+      cell(TODAY, 16, 'PLAY', [], { uvIndex: 3 }),
+      cell(TODAY, 17, 'PLAY', [], { uvIndex: 1 }),
+      cell(TODAY, 18, 'PLAY', [], { uvIndex: 0 }),
+    ]);
+    renderPage();
+    await loaded();
+    expect(summaryText()).toEqual([
+      'Today at Landers Pocket',
+      'Forecast confidence 84%.',
+      'Nicest 17:00–18:45: low UV and still light. Sunset at 18:45.',
+      'Sun protection 16:00–17:00, UV up to 3.',
+    ]);
+    expect(within(list()).getAllByRole('listitem')[0].style.getPropertyValue('--i')).toBe('5');
+  });
+
+  it('shows the sunset alone when no time is nicest', async () => {
+    todayAt('18:45', [cell(TODAY, 18, 'PLAY')]);
+    renderPage();
+    await loaded();
+    expect(summaryText()).toEqual(['Today at Landers Pocket', 'Forecast confidence 84%.', 'Sunset at 18:45.']);
+  });
+
+  it('keeps the sunset once no full hour is left before it', async () => {
+    todayAt('18:45', [cell(TODAY, 19, 'PLAY', [], { uvIndex: 0 })]);
+    renderPage();
+    await loaded();
+    expect(summaryText()).toEqual(['Today at Landers Pocket', 'Forecast confidence 84%.', 'Sunset at 18:45.']);
+  });
+
   it('names the caution hours on a mostly cancelled day', async () => {
     const wet = Array.from({ length: 14 }, (_, i) => cell(TODAY, 7 + i, 'CANCEL', ['COURT_WET']));
     todayWith([...wet, cell(TODAY, 21, 'CAUTION', ['COURT_DAMP'])]);

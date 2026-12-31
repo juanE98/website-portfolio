@@ -1,5 +1,5 @@
 import { type CSSProperties, useCallback, useState } from 'react';
-import { DayStretch, Headline, lookLabel, span } from '@/lib/padelWeather';
+import { DayStretch, Headline, lookLabel, nicestWindow, span, sunProtection } from '@/lib/padelWeather';
 import styles from './PadelWeather.module.scss';
 
 interface DaySummaryProps {
@@ -9,11 +9,15 @@ interface DaySummaryProps {
   when: string;
   stretches: DayStretch[];
   confidence: number | null;
+  nicest: ReturnType<typeof nicestWindow>;
+  /** `HH:mm`; null when unknown or already passed. */
+  sunset: string | null;
+  sun: ReturnType<typeof sunProtection>;
   /** The side the day or court was picked from: -1 left, 1 right, 0 neither. */
   way: number;
 }
 
-const LOOK_CLASS = { PLAY: styles.play, HOT: styles.hot, CAUTION: styles.caution, CANCEL: styles.cancel };
+const LOOK_CLASS = { PLAY: styles.play, HOT: styles.hot, TOO_HOT: styles.caution, CAUTION: styles.caution, CANCEL: styles.cancel };
 
 function Stretch({ look, reason, from, to, why, todo, tempC, rainPct, i }: DayStretch & { i: number }) {
   const note = [why, todo].filter(Boolean).join(' ');
@@ -31,7 +35,7 @@ function Stretch({ look, reason, from, to, why, todo, tempC, rainPct, i }: DaySt
   );
 }
 
-export default function DaySummary({ headline, when, stretches, confidence, way }: DaySummaryProps) {
+export default function DaySummary({ headline, when, stretches, confidence, nicest, sunset, sun, way }: DaySummaryProps) {
   // Measured as a day leaves, so the placeholder for the next one is the same height.
   const [height, setHeight] = useState<number>();
   const measure = useCallback((el: HTMLDivElement) => () => setHeight(el.offsetHeight), []);
@@ -39,6 +43,11 @@ export default function DaySummary({ headline, when, stretches, confidence, way 
     headline.also && `${headline.also}.`,
     confidence !== null && `Forecast confidence ${confidence}%.`,
   ].filter(Boolean).join(' ');
+  const evening = [
+    nicest && `Nicest ${span(nicest)}: low UV and still light.`,
+    sunset && `Sunset at ${sunset}.`,
+  ].filter(Boolean).join(' ');
+  const protection = sun && `Sun protection ${span(sun)}, UV up to ${sun.uv}.`;
 
   return (
     <section className={styles.summary} aria-label="Day summary">
@@ -61,10 +70,12 @@ export default function DaySummary({ headline, when, stretches, confidence, way 
             )}
           </h2>
           {extra && <p className={styles.sub}>{extra}</p>}
+          {evening && <p className={styles.sub}>{evening}</p>}
+          {protection && <p className={styles.sub}>{protection}</p>}
           <ol className={styles.stretches} aria-label="The day in order">
             {stretches.map((s, i) => (
-              // The three lines above come first.
-              <Stretch key={s.from} {...s} i={i + 3} />
+              // The lines above come first: the three always counted, then sunset and sun protection.
+              <Stretch key={s.from} {...s} i={i + 3 + Number(!!evening) + Number(!!protection)} />
             ))}
           </ol>
         </div>

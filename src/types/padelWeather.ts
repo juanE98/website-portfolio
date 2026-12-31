@@ -61,6 +61,7 @@ export interface WeatherHour {
   court: CourtState | null;
   /** `HH:mm`, the next hour that day with a dry court. */
   courtDryFrom: string | null;
+  uvIndex: number | null;
 }
 
 /** `GET /outlook/{date}?location=` */
@@ -69,5 +70,7 @@ export interface DayOutlook {
   date: string;
   pending: boolean;
   confidence: number | null;
+  /** `HH:mm`. */
+  sunset: string | null;
   hours: WeatherHour[];
 }

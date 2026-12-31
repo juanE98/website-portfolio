@@ -2,11 +2,14 @@ import {
   dayLabel,
   dayStretches,
   headline,
+  lookLabel,
   lookOf,
   mainReason,
+  nicestWindow,
   OutlookError,
   parseDayOutlook,
   parseOutlook,
+  sunProtection,
   updatedLabel,
   weatherApiBase,
   weatherApiOrigin,
@@ -35,6 +38,7 @@ function hour(h: number, verdict: Verdict, reasons: string[] = [], extra: Partia
     glass: null,
     court: null,
     courtDryFrom: null,
+    uvIndex: null,
     ...extra,
   };
 }
@@ -445,6 +449,160 @@ describe('a hot day is not a cancel day', () => {
     );
     expect(dayStretches(hours).filter((i) => i.look === 'CANCEL')).toMatchObject([{ reason: 'RAIN_RISK', from: 840, to: 900 }]);
     expect(headline(windows(hours))).toEqual({ verdict: 'PLAY', word: 'Play', range: '07:00–14:00', also: 'Also 15:00–22:00' });
+  });
+});
+
+describe('too hot', () => {
+  const BOTH = ['WIND_OK', 'COMFORT_HOT', 'COMFORT_TOO_HOT'];
+  const tooHot = (h: number, feelsLikeC = 35, reasons = BOTH) => hour(h, 'CAUTION', reasons, { feelsLikeC });
+
+  it.each<[Verdict, string[], string]>([
+    ['CAUTION', BOTH, 'TOO_HOT'],
+    ['CAUTION', ['WIND_CAUTION', ...BOTH], 'TOO_HOT'],
+    ['CANCEL', ['RAIN_RISK', ...BOTH], 'CANCEL'],
+  ])('shows a %s hour with %p as %s', (verdict, reasons, look) => {
+    expect(lookOf(hour(12, verdict, reasons))).toBe(look);
+  });
+
+  it('is labelled Too hot', () => {
+    expect(lookLabel('TOO_HOT')).toBe('Too hot');
+  });
+
+  it('splits the Play window and does not count as play', () => {
+    const ws = windows([hour(12, 'PLAY'), tooHot(13), hour(14, 'PLAY', ['COMFORT_HOT']), hour(15, 'PLAY')]);
+    expect(headline(ws)).toEqual({ verdict: 'PLAY', word: 'Play', range: '14:00–16:00', also: 'Also 12:00–13:00' });
+  });
+
+  it.each([
+    ['too hot is longest', [12, 13, 14], [18], 'TOO_HOT', 'Too hot', '12:00–15:00', 'Take care 18:00–19:00'],
+    ['care is longest', [12], [17, 18], 'CAUTION', 'Take care', '17:00–19:00', 'Too hot 12:00–13:00'],
+    ['they touch', [12, 13], [14], 'TOO_HOT', 'Too hot', '12:00–14:00', 'Take care 14:00–15:00'],
+    ['too hot twice', [8, 12, 13], [18], 'TOO_HOT', 'Too hot', '12:00–14:00', 'Also 08:00–09:00. Take care 18:00–19:00'],
+    ['only too hot', [12, 13], [], 'TOO_HOT', 'Too hot', '12:00–14:00', null],
+  ])('names the heat in the headline of a day with nothing to play in: %s', (_, heat, care, verdict, word, range, also) => {
+    const ws = windows([...heat.map((h) => tooHot(h)), ...care.map((h) => hour(h, 'CAUTION', ['COURT_DAMP'])), hour(21, 'CANCEL')]);
+    expect(headline(ws)).toEqual({ verdict, word, range, also });
+  });
+
+  it('says why, apart from the merely hot hours beside it', () => {
+    const items = dayStretches([tooHot(12, 34), tooHot(13, 36), hour(14, 'PLAY', ['COMFORT_HOT'], { feelsLikeC: 35 })]);
+    expect(items.map((i) => [i.look, i.from / 60, i.to / 60, i.why, i.todo])).toEqual([
+      ['TOO_HOT', 12, 14, 'High heat stress, feels like 36°C.', 'Pick a cooler hour.'],
+      ['HOT', 14, 15, 'Feels like 35°C.', 'Bring extra water.'],
+    ]);
+  });
+
+  it('copes without a feels-like', () => {
+    expect(dayStretches([hour(12, 'CAUTION', BOTH)])[0].why).toBe('High heat stress.');
+  });
+
+  it('names other cautions beside it, and says nothing about the models', () => {
+    const [line] = dayStretches([tooHot(12, 35, ['WIND_CAUTION', 'MODEL_DISAGREEMENT', ...BOTH])]);
+    expect(line.why).toBe('High heat stress, feels like 35°C. Also strong wind.');
+  });
+
+  it('leaves a cancelled hour blamed on what cancelled it', () => {
+    const [line] = dayStretches([hour(12, 'CANCEL', [...BOTH, 'COURT_WET'])]);
+    expect(line).toMatchObject({ look: 'CANCEL', reason: 'COURT_WET', why: 'Recent rain soaked the court.', todo: '' });
+  });
+});
+
+describe('UV index', () => {
+  const parse = (extra: object) =>
+    parseDayOutlook({
+      date: DATE,
+      pending: false,
+      hours: [{ start: `${DATE}T07:00`, end: `${DATE}T08:00`, verdict: 'PLAY', confidence: 90, ...extra }],
+    }).hours[0].uvIndex;
+
+  it.each<[string, object, number | null]>([
+    ['a number', { uvIndex: 7 }, 7],
+    ['zero', { uvIndex: 0 }, 0],
+    ['missing', {}, null],
+    ['null', { uvIndex: null }, null],
+    ['the wrong type', { uvIndex: '7' }, null],
+    ['negative', { uvIndex: -1 }, null],
+  ])('reads %s', (_, extra, uv) => {
+    expect(parse(extra)).toBe(uv);
+  });
+
+  const uv = (h: number, uvIndex: number | null) => hour(h, 'PLAY', [], { uvIndex });
+
+  it('spans the hours of UV 3 or more, with the highest', () => {
+    const hours = [uv(17, 2), uv(8, 3), uv(7, 2), uv(12, 10), uv(16, 3), uv(13, null)];
+    expect(sunProtection(hours)).toEqual({ from: 480, to: 1020, uv: 10 });
+  });
+
+  it('is null without an hour of UV 3 or more', () => {
+    expect(sunProtection([uv(7, 0), uv(8, 2), uv(9, null)])).toBeNull();
+    expect(sunProtection([])).toBeNull();
+  });
+
+  it('ignores hours outside the play window', () => {
+    expect(sunProtection([uv(6, 5), uv(7, 4)])).toEqual({ from: 420, to: 480, uv: 4 });
+  });
+});
+
+describe('sunset', () => {
+  const parse = (extra: object) => parseDayOutlook({ date: DATE, pending: false, hours: [], ...extra }).sunset;
+
+  it.each<[string, object, string | null]>([
+    ['a time', { sunset: '18:45' }, '18:45'],
+    ['missing', {}, null],
+    ['null', { sunset: null }, null],
+    ['not a time', { sunset: '6.45pm' }, null],
+    ['the wrong type', { sunset: 1845 }, null],
+  ])('reads %s', (_, extra, sunset) => {
+    expect(parse(extra)).toBe(sunset);
+  });
+});
+
+describe('nicestWindow', () => {
+  const low = (h: number, extra: Partial<WeatherHour> = {}, reasons: string[] = []) =>
+    hour(h, 'PLAY', reasons, { uvIndex: 1, ...extra });
+  const late = [low(15, { uvIndex: 4 }), low(16), low(17), low(18), low(19)];
+
+  it('is the hours of low UV from midday, clipped at sunset', () => {
+    expect(nicestWindow(late, '18:45')).toEqual({ from: 960, to: 1125 });
+  });
+
+  it('takes the last unbroken run', () => {
+    const hours = [low(12), low(13), low(14, { uvIndex: 3 }), low(16), low(17), low(18)];
+    expect(nicestWindow(hours, '18:45')).toEqual({ from: 960, to: 1125 });
+  });
+
+  it('is never before an hour that needs sun protection', () => {
+    expect(nicestWindow([low(12), low(13), low(14, { uvIndex: 3 }), low(15, { verdict: 'CANCEL' })], '18:45')).toBeNull();
+  });
+
+  it('ignores the morning', () => {
+    expect(nicestWindow([low(7), low(8)], '18:45')).toBeNull();
+    expect(nicestWindow([low(11), low(12)], '18:45')).toEqual({ from: 720, to: 780 });
+  });
+
+  it.each([
+    ['wet', low(17, { verdict: 'CANCEL' })],
+    ['hot', low(17, {}, ['COMFORT_HOT'])],
+    ['missing its UV', low(17, { uvIndex: null })],
+  ])('is split by an hour that is %s', (_, broken) => {
+    expect(nicestWindow([low(16), broken, low(18), low(19)], '19:30')).toEqual({ from: 1080, to: 1170 });
+  });
+
+  it('is split by a gap in the hours', () => {
+    expect(nicestWindow([low(14), low(16)], '18:45')).toEqual({ from: 960, to: 1020 });
+  });
+
+  it('is null under 60 minutes', () => {
+    expect(nicestWindow([low(18)], '18:45')).toBeNull();
+  });
+
+  it('is null without a sunset or any UV', () => {
+    expect(nicestWindow(late, null)).toBeNull();
+    expect(nicestWindow([hour(16, 'PLAY'), hour(17, 'PLAY')], '18:45')).toBeNull();
+  });
+
+  it('is null when only hours after sunset are left', () => {
+    expect(nicestWindow([low(19), low(20)], '18:45')).toBeNull();
   });
 });
 

@@ -152,6 +152,7 @@ function parseHour(v: unknown, where: string): WeatherHour {
   if (!isDateTime(start) || !isDateTime(end) || !(end > start) || !isVerdict(verdict) || !isPercent(confidence)) {
     bad(where);
   }
+  const uvIndex = finite(v.uvIndex);
   return {
     start,
     end,
@@ -168,6 +169,7 @@ function parseHour(v: unknown, where: string): WeatherHour {
     glass: isGlassState(v.glass) ? v.glass : null,
     court: isCourtState(v.court) ? v.court : null,
     courtDryFrom: isClock(v.courtDryFrom) ? v.courtDryFrom : null,
+    uvIndex: uvIndex !== null && uvIndex >= 0 ? uvIndex : null,
   };
 }
 
@@ -179,6 +181,7 @@ export function parseDayOutlook(v: unknown): DayOutlook {
     date: v.date,
     pending: v.pending,
     confidence: (v.confidence as number | null | undefined) ?? null,
+    sunset: isClock(v.sunset) ? v.sunset : null,
     hours: v.hours.map((h, i) => parseHour(h, `hour ${i}`)),
   };
 }
@@ -238,28 +241,38 @@ export const playableHours = (hours: WeatherHour[], play: PlayHours = DEFAULT_PL
     .filter((h) => minutesOf(h.start) >= play.start && minutesOf(h.end) <= play.end)
     .sort((a, b) => minutesOf(a.start) - minutesOf(b.start));
 
-export type Look = Verdict | 'HOT';
+export type Look = Verdict | 'HOT' | 'TOO_HOT';
 
-/** How an hour is shown, and the only place that decides HOT: heat outranks a caution, never a cancel. */
-export const lookOf = (hour: WeatherHour): Look =>
-  hour.verdict !== 'CANCEL' && hour.reasons.includes('COMFORT_HOT') ? 'HOT' : hour.verdict;
+/** How an hour is shown, and the only place that decides heat: it outranks a caution, never a cancel. */
+export const lookOf = (hour: WeatherHour): Look => {
+  if (hour.verdict === 'CANCEL') return 'CANCEL';
+  if (hour.reasons.includes('COMFORT_TOO_HOT')) return 'TOO_HOT';
+  return hour.reasons.includes('COMFORT_HOT') ? 'HOT' : hour.verdict;
+};
 
-const LOOK_LABELS: Record<Look, string> = { PLAY: 'Good to play', HOT: 'Hot but playable', CAUTION: 'Take care', CANCEL: 'Avoid' };
+const LOOK_LABELS: Record<Look, string> = {
+  PLAY: 'Good to play',
+  HOT: 'Hot but playable',
+  TOO_HOT: 'Too hot',
+  CAUTION: 'Take care',
+  CANCEL: 'Avoid',
+};
 export const lookLabel = (look: Look): string => LOOK_LABELS[look];
 
 export interface TimeWindow {
-  verdict: Verdict;
+  verdict: Verdict | 'TOO_HOT';
   /** Minutes after midnight. */
   from: number;
   to: number;
 }
 
-/** Back-to-back hours with the same verdict; a hot hour counts as PLAY. */
+/** Back-to-back hours with the same verdict; a hot hour counts as PLAY, a too hot one stands apart. */
 export function windows(hours: WeatherHour[], play?: PlayHours): TimeWindow[] {
   const out: TimeWindow[] = [];
   for (const h of playableHours(hours, play)) {
     const start = minutesOf(h.start);
-    const verdict = lookOf(h) === 'HOT' ? 'PLAY' : h.verdict;
+    const look = lookOf(h);
+    const verdict = look === 'HOT' ? 'PLAY' : look;
     const prev = out[out.length - 1];
     if (prev && prev.verdict === verdict && prev.to === start) {
       prev.to = minutesOf(h.end);
@@ -272,30 +285,68 @@ export function windows(hours: WeatherHour[], play?: PlayHours): TimeWindow[] {
 
 export const span = (w: { from: number; to: number }): string => `${clock(w.from)}–${clock(w.to)}`;
 
+/** BOM and ARPANSA advise sun protection from this UV index up. */
+const UV_PROTECT = 3;
+
+/** From the first hour that needs sun protection to the last, with the highest UV; null when none does. */
+export function sunProtection(hours: WeatherHour[], play?: PlayHours) {
+  const sunny = playableHours(hours, play).filter((h) => h.uvIndex !== null && h.uvIndex >= UV_PROTECT);
+  if (!sunny.length) return null;
+  return {
+    from: minutesOf(sunny[0].start),
+    to: minutesOf(sunny[sunny.length - 1].end),
+    uv: Math.max(...sunny.map((h) => h.uvIndex!)),
+  };
+}
+
+/**
+ * The last unbroken run of good hours from midday with the UV below that, up to sunset; null when it
+ * is under an hour, or the sunset or UV is unknown.
+ */
+export function nicestWindow(hours: WeatherHour[], sunset: string | null, play?: PlayHours) {
+  if (!sunset) return null;
+  const dusk = minutesOfClock(sunset);
+  let run: { from: number; to: number } | null = null;
+  for (const h of playableHours(hours, play)) {
+    const from = minutesOf(h.start);
+    // Never inside the hours that need sun protection.
+    if (h.uvIndex !== null && h.uvIndex >= UV_PROTECT) run = null;
+    if (lookOf(h) !== 'PLAY' || h.uvIndex === null || h.uvIndex >= UV_PROTECT || from < 12 * 60 || from >= dusk) continue;
+    const to = Math.min(minutesOf(h.end), dusk);
+    run = { from: run && run.to === from ? run.from : from, to };
+  }
+  return run && run.to - run.from >= 60 ? run : null;
+}
+
 export interface Headline {
-  verdict: Verdict;
+  verdict: TimeWindow['verdict'];
   word: string;
   /** The window the word applies to; null when there is none to play in. */
   range: string | null;
   also: string | null;
 }
 
-/** Names the longest window to play in, or failing that the longest to take care in. */
+const HEADLINE_WORDS = { PLAY: 'Play', CAUTION: 'Take care', TOO_HOT: 'Too hot', CANCEL: 'Not a playing day' };
+
+/** Names the longest window to play in, or failing that the longest that is not cancelled. */
 export function headline(ws: TimeWindow[]): Headline {
-  for (const [verdict, word] of [['PLAY', 'Play'], ['CAUTION', 'Take care']] as const) {
-    const [longest, ...others] = ws
-      .filter((w) => w.verdict === verdict)
-      .sort((a, b) => b.to - b.from - (a.to - a.from) || a.from - b.from);
-    if (!longest) continue;
-    others.sort((a, b) => a.from - b.from);
-    return {
-      verdict,
-      word,
-      range: span(longest),
-      also: others.length ? `Also ${others.map(span).join(', ')}` : null,
-    };
-  }
-  return { verdict: 'CANCEL', word: 'Not a playing day', range: null, also: null };
+  const play = ws.filter((w) => w.verdict === 'PLAY');
+  const pool = play.length ? play : ws.filter((w) => w.verdict !== 'CANCEL');
+  const [longest] = [...pool].sort((a, b) => b.to - b.from - (a.to - a.from) || a.from - b.from);
+  if (!longest) return { verdict: 'CANCEL', word: HEADLINE_WORDS.CANCEL, range: null, also: null };
+  const same = pool.filter((w) => w !== longest && w.verdict === longest.verdict);
+  // With nothing to play in, care and heat are named apart: "Too hot 10:00–15:00", then "Take care 18:00–19:00".
+  const other = pool.filter((w) => w.verdict !== longest.verdict);
+  const also = [
+    same.length && `Also ${same.map(span).join(', ')}`,
+    other.length && `${HEADLINE_WORDS[other[0].verdict]} ${other.map(span).join(', ')}`,
+  ].filter(Boolean);
+  return {
+    verdict: longest.verdict,
+    word: HEADLINE_WORDS[longest.verdict],
+    range: span(longest),
+    also: also.join('. ') || null,
+  };
 }
 
 // ---------------------------------------------------------------------------
@@ -341,6 +392,7 @@ const UNCERTAIN: ReasonCopy = {
  * verdict, so a stretch is shown under the first listed reason in this order. COURT_WET and
  * GLASS_WET only appear on CANCEL hours (as did WIND_CANCEL, from an older service), so they lead;
  * rain can be caution-level on a cancel hour. Every caution a hot hour can carry is ahead of COMFORT_HOT.
+ * A too hot hour is also a hot one; its copy is picked by look, not by this order.
  */
 const REASONS: Record<string, ReasonCopy> = {
   WIND_CANCEL: {
@@ -380,6 +432,10 @@ const REASONS: Record<string, ReasonCopy> = {
   COMFORT_HOT: {
     why: (s) => (s.hottest != null ? `Feels like ${s.hottest}°C.` : 'High heat on court.'),
     todo: 'Bring extra water.',
+  },
+  COMFORT_TOO_HOT: {
+    why: (s) => (s.hottest != null ? `High heat stress, feels like ${s.hottest}°C.` : 'High heat stress.'),
+    todo: 'Pick a cooler hour.',
   },
   COMFORT_COLD: {
     why: (s) => (s.coldest != null ? `Feels like ${s.coldest}°C.` : 'Chilly on court.'),
@@ -445,7 +501,8 @@ export function dayStretches(hours: WeatherHour[], play?: PlayHours): DayStretch
   }[] = [];
   for (const h of playableHours(hours, play)) {
     const look = lookOf(h);
-    const reason = look === 'PLAY' ? '' : look === 'HOT' ? 'COMFORT_HOT' : mainReason(h);
+    const heat = look === 'HOT' || look === 'TOO_HOT';
+    const reason = look === 'PLAY' ? '' : heat ? `COMFORT_${look}` : mainReason(h);
     const start = minutesOf(h.start);
     let run = runs[runs.length - 1];
     if (!run || run.look !== look || run.reason !== reason || run.to !== start) {
@@ -471,7 +528,7 @@ export function dayStretches(hours: WeatherHour[], play?: PlayHours): DayStretch
       coldest: minOf(run.stretch.coldest, feels(h)),
     };
     h.reasons.forEach((r) => run.seen.add(r));
-    const caution = look === 'HOT' && h.verdict === 'CAUTION' && CAUTIONS.find((code) => h.reasons.includes(code));
+    const caution = heat && h.verdict === 'CAUTION' && CAUTIONS.find((code) => h.reasons.includes(code));
     if (caution) run.beside.add(caution);
   }
 
@@ -483,8 +540,8 @@ export function dayStretches(hours: WeatherHour[], play?: PlayHours): DayStretch
     let extra = '';
     if (reason === 'RAIN_RISK' && seen.has('ONSHORE_FLOW')) extra += ' Onshore showers likely.';
     if (reason === 'RAIN_RISK' && seen.has('WETTER_TREND')) extra += ' Trending wetter.';
-    // Playable hours, hot ones included, say nothing about the models.
-    if (look !== 'HOT' && seen.has('MODEL_DISAGREEMENT') && reason !== 'MODEL_DISAGREEMENT') extra += ' Models disagree.';
+    // Playable and heat lines say nothing about the models.
+    if (look !== 'HOT' && look !== 'TOO_HOT' && seen.has('MODEL_DISAGREEMENT') && reason !== 'MODEL_DISAGREEMENT') extra += ' Models disagree.';
     // A rain caution is a "rain risk": "Also rain." would read as if it were raining.
     const names = [...beside].map((code) => REASONS[code].name);
     if (names.length) extra += ` Also ${names.join(', ')}.`;

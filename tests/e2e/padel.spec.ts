@@ -88,11 +88,11 @@ async function mockApi(page: Page, requests: string[] = []) {
   });
 }
 
-/** Today at Landers Pocket with these hours in place of the usual ones. */
-const mockToday = (page: Page, change: (hours: ReturnType<typeof day>['hours']) => unknown[]) =>
+/** Today at Landers Pocket with these hours in place of the usual ones, and any extra day fields. */
+const mockToday = (page: Page, change: (hours: ReturnType<typeof day>['hours']) => unknown[], extra = {}) =>
   page.route(`${WEATHER_API_ORIGIN}/outlook/**`, (route) => {
     const body = day('landers-pocket', TODAY);
-    return json(route, 200, { ...body, hours: change(body.hours) });
+    return json(route, 200, { ...body, ...extra, hours: change(body.hours) });
   });
 
 const calendar = (page: Page) => page.getByRole('group', { name: 'Day' });
@@ -123,6 +123,8 @@ test.describe('Padel weather page', () => {
     expect(requests).toContain('/outlook?location=landers-pocket');
     expect(requests).toContain(`/outlook/${TODAY}?location=landers-pocket`);
     expect(requests.filter((r) => !r.endsWith('location=landers-pocket'))).toEqual([]);
+    // The mock sends no sunset or UV, as the service does today: nothing is said about either.
+    await expect(summary(page).locator('p')).toHaveText(['Today at Landers Pocket', 'Also 13:00–14:00. Forecast confidence 84%.']);
   });
 
   test('switches court', async ({ page }) => {
@@ -574,6 +576,38 @@ test.describe('Padel weather page on a hot day', () => {
     await page.goto('/website-portfolio/fpl');
     await outlined(page.getByRole('button', { name: 'All' }));
   });
+
+  for (const width of [320, 1280]) {
+    test(`shows a too hot day inside the screen at ${width}px`, async ({ page }) => {
+      await page.setViewportSize({ width, height: 812 });
+      await page.emulateMedia({ reducedMotion: 'reduce' });
+      await mockApi(page);
+      // Too hot 12:00–17:00 with strong wind at 14:00, mild after.
+      await mockToday(
+        page,
+        (hours) =>
+          hours.map((h, i) => ({
+            ...h,
+            verdict: i < 5 ? 'CAUTION' : 'PLAY',
+            reasons: i < 5 ? [i === 2 ? 'WIND_CAUTION' : 'WIND_OK', 'COMFORT_HOT', 'COMFORT_TOO_HOT'] : ['WIND_OK'],
+            feelsLikeC: i < 5 ? 36 : 30,
+            uvIndex: i < 5 ? 10 : 1,
+          })),
+        { sunset: '18:45' },
+      );
+      await page.goto('/website-portfolio/padel');
+
+      await expect(headline(page)).toHaveText('Play 17:00–22:00');
+      await expect(stretches(page)).toHaveText([
+        /^12:00–17:00\s*Too hot\s*High heat stress, feels like 36°C\. Also strong wind\. Pick a cooler hour\./,
+        /^17:00–22:00\s*Good to play/,
+      ]);
+      await expect(summary(page).getByText('Nicest 17:00–18:45: low UV and still light. Sunset at 18:45.')).toBeVisible();
+      await expect(summary(page).getByText('Sun protection 12:00–17:00, UV up to 10.')).toBeVisible();
+      expect(await crossingText(page, width)).toEqual([]);
+      expect(await sideways(page)).toBeLessThanOrEqual(0);
+    });
+  }
 
   for (const width of [320, 375, 430, 768, 769, 1024, 1280]) {
     test(`keeps a day of many stretches inside the screen at ${width}px`, async ({ page }) => {
